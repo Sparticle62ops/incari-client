@@ -2351,6 +2351,26 @@ public final class SmokeTest {
      */
     private void hudEditorScenario() throws Exception {
         waitForTitle();
+        // From the title screen in Potato: the menus' photo every frame, no kept blur (a kept blur
+        // of the empty screen flashed black between refreshes).
+        onGameThread(() -> {
+            incari.client.ui.Look.set(incari.client.ui.GuiPreset.POTATO);
+            incari.client.modules.IncariModules.openHudEditor(minecraft.gui.screen());
+            return null;
+        });
+        sleep(Duration.ofSeconds(1));
+        int titleRefreshes = incari.client.gui.BackdropCache.refreshes();
+        sleep(Duration.ofMillis(1500));
+        titleRefreshes = incari.client.gui.BackdropCache.refreshes() - titleRefreshes;
+        screenshot("hudeditor-title-a");
+        sleep(Duration.ofMillis(37));
+        screenshot("hudeditor-title-b");
+        report.check("hud editor from the title keeps no backdrop", titleRefreshes == 0, titleRefreshes + " refreshes");
+        onGameThread(() -> {
+            minecraft.gui.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
+            return null;
+        });
+        sleep(Duration.ofMillis(500));
         newSurvivalWorld();
         boolean loaded = waitUntil(Duration.ofMinutes(3), () -> inWorld() && player().tickCount > 60);
         report.check("singleplayer world", loaded, loaded ? "" : stateDescription());

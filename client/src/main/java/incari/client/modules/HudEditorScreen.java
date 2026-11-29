@@ -251,12 +251,15 @@ final class HudEditorScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        // The world (or the menus' photo) and the game's HUD, blurred in either preset: they're
-        // the backdrop the elements are placed against, not what's being placed.
-        if (minecraft.level == null && !BackdropCache.reusing()) {
+        // The world and the game's HUD, blurred in either preset: they're the backdrop the
+        // elements are placed against, not what's being placed. Out of a world it's the menus'
+        // photo, already blurred and drawn every frame. It's drawn in this stratum, after the
+        // blur, so blurring would keep an empty screen and show it between refreshes.
+        if (minecraft.level == null) {
             MenuBackdrop.extract(graphics, width, height);
+        } else {
+            Panels.blurBehind(graphics);
         }
-        Panels.blurBehind(graphics);
         graphics.fillGradient(0, 0, width, height, Theme.EDITOR_TINT_TOP, Theme.EDITOR_TINT_BOTTOM);
     }
 
