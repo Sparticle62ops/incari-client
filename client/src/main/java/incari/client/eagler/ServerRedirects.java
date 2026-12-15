@@ -2,6 +2,7 @@ package incari.client.eagler;
 
 import com.mojang.logging.LogUtils;
 import incari.client.net.ServerVersions;
+import incari.framework.lang.Lang;
 import incari.net.WebSocketUrl;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConnectScreen;
@@ -47,7 +48,7 @@ public final class ServerRedirects {
         Minecraft minecraft = Minecraft.getInstance();
         minecraft.execute(() -> {
             if (minecraft.level != null) {
-                minecraft.disconnectFromWorld(net.minecraft.network.chat.Component.literal("Redirected"));
+                minecraft.disconnectFromWorld(net.minecraft.network.chat.Component.literal(Lang.tr("Redirected")));
             }
             join(minecraft, new JoinMultiplayerScreen(new TitleScreen()), address);
         });

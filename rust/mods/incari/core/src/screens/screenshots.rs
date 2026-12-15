@@ -11,6 +11,7 @@ use crate::canvas::{Image, Key};
 use crate::draw::{Rect, contains};
 use crate::host_extras::HostExtras;
 use crate::input::{Key as InputKey, keys};
+use crate::lang::{self, tr};
 use crate::paint::Painter;
 use crate::panels;
 use crate::screen::{Cx, Go, Screen};
@@ -60,9 +61,9 @@ pub enum Sort {
 impl Sort {
     fn label(self) -> &'static str {
         match self {
-            Sort::Newest => "Newest first",
-            Sort::Oldest => "Oldest first",
-            Sort::Name => "By name",
+            Sort::Newest => "Newest first", // lang
+            Sort::Oldest => "Oldest first", // lang
+            Sort::Name => "By name",        // lang
         }
     }
 
@@ -270,7 +271,7 @@ impl Screenshots {
         };
         let wanted = clean_name(&self.name);
         if wanted.is_empty() {
-            self.status = Some("A name needs a letter or a number".into());
+            self.status = Some(tr("A name needs a letter or a number").to_string());
             return;
         }
         let file = format!("{wanted}.png");
@@ -279,16 +280,19 @@ impl Screenshots {
         }
         let target = format!("{FOLDER}/{file}");
         if self.extras.file_exists(&target) {
-            self.status = Some(format!("There's already a screenshot called {wanted}"));
+            self.status = Some(lang::format(
+                "There's already a screenshot called %s",
+                &[&wanted],
+            ));
             return;
         }
         if self.extras.rename_file(&self.shots[i].path(), &target) {
             self.shots[i].name = file;
             self.name = wanted;
-            self.status = Some("Renamed".into());
+            self.status = Some(tr("Renamed").to_string());
             self.order();
         } else {
-            self.status = Some("Couldn't rename it".into());
+            self.status = Some(tr("Couldn't rename it").to_string());
         }
     }
 
@@ -297,7 +301,7 @@ impl Screenshots {
             return;
         };
         if !self.extras.delete_file(&self.shots[i].path()) {
-            self.status = Some("Couldn't delete it".into());
+            self.status = Some(tr("Couldn't delete it").to_string());
             return;
         }
         let shot = self.shots.remove(i);
@@ -324,12 +328,12 @@ impl Screenshots {
         self.status = Some(match self.extras.read_file(&shot.path()) {
             Some(bytes) => {
                 if self.extras.download(&name, bytes) {
-                    format!("Downloading {name}")
+                    lang::format("Downloading %s", &[&name])
                 } else {
-                    "This platform can't download files".into()
+                    tr("This platform can't download files").to_string()
                 }
             }
-            None => "Couldn't read it".into(),
+            None => tr("Couldn't read it").to_string(),
         });
     }
 
@@ -340,11 +344,11 @@ impl Screenshots {
             .is_some_and(|png| self.extras.set_clipboard_image(&png));
         self.status = Some(
             if copied {
-                "Copied to the clipboard"
+                tr("Copied to the clipboard")
             } else {
-                "This platform can't copy pictures"
+                tr("This platform can't copy pictures")
             }
-            .into(),
+            .to_string(),
         );
     }
 
@@ -364,16 +368,16 @@ impl Screenshots {
         let mut files = Vec::with_capacity(chosen.len());
         for &i in &chosen {
             let Some(bytes) = self.extras.read_file(&self.shots[i].path()) else {
-                self.status = Some("Couldn't zip them".into());
+                self.status = Some(tr("Couldn't zip them").to_string());
                 return;
             };
             files.push((self.shots[i].name.clone(), bytes));
         }
         let zip = stored_zip(&files);
         self.status = Some(if self.extras.download("screenshots.zip", zip) {
-            format!("Downloading {} screenshots", chosen.len())
+            lang::format("Downloading %s screenshots", &[&chosen.len()])
         } else {
-            "This platform can't download files".into()
+            tr("This platform can't download files").to_string()
         });
     }
 
@@ -395,24 +399,14 @@ impl Screenshots {
         let [w, h] = cx.size;
         let th = cx.p.theme;
         self.bottom = BOTTOM;
-        cx.p.centered("Screenshots", w / 2.0, 12.0, th.text, true);
+        cx.p.centered(&tr("Screenshots"), w / 2.0, 12.0, th.text, true);
         let n = self.shots.len();
-        let caption = if n == 0 {
-            "No screenshots yet. Press F2 in a world to take one.".to_owned()
-        } else {
-            format!(
-                "{n}{}{}",
-                if n == 1 {
-                    " screenshot"
-                } else {
-                    " screenshots"
-                },
-                if self.selecting {
-                    " - click to pick, then download"
-                } else {
-                    ""
-                }
-            )
+        let caption = match (n, self.selecting) {
+            (0, _) => tr("No screenshots yet. Press F2 in a world to take one.").to_string(),
+            (1, true) => tr("1 screenshot - click to pick, then download").to_string(),
+            (1, false) => tr("1 screenshot").to_string(),
+            (_, true) => lang::format("%s screenshots - click to pick, then download", &[&n]),
+            (_, false) => lang::format("%s screenshots", &[&n]),
         };
         let shown = cx.p.fit(&caption, w - 20.0).into_owned();
         cx.p.centered(&shown, w / 2.0, 24.0, th.muted, true);
@@ -450,9 +444,13 @@ impl Screenshots {
             if let Some(thumb) = &shot.thumb {
                 picture(cx.p, &mut self.painted, shot.id, thumb, cell);
             } else {
-                let text = if shot.failed { "Can't read" } else { "..." };
+                let text = if shot.failed {
+                    tr("Can't read")
+                } else {
+                    "...".into()
+                };
                 cx.p.centered(
-                    text,
+                    &text,
                     x + CELL_WIDTH / 2.0,
                     y + CELL_HEIGHT / 2.0 - 4.0,
                     th.muted,
@@ -490,18 +488,20 @@ impl Screenshots {
 
         // The footer: sort, select, download or open the folder, done.
         let selected = self.selected_count();
-        let download = format!("Download {selected}");
+        let download = lang::format("Download %s", &[&selected]);
         let select = if self.selecting {
-            "Done selecting"
+            tr("Done selecting")
         } else {
-            "Select"
+            tr("Select")
         };
         let done = cx.host.translate("gui.done");
-        let mut labels: Vec<(&str, bool)> = vec![(self.sort.label(), true), (select, true)];
+        let sort = tr(self.sort.label());
+        let open_folder = tr("Open folder");
+        let mut labels: Vec<(&str, bool)> = vec![(&sort, true), (&select, true)];
         if self.selecting {
             labels.push((&download, selected > 0));
         } else if self.extras.shows_folders() {
-            labels.push(("Open folder", true));
+            labels.push((&open_folder, true));
         }
         labels.push((&done, true));
         let count = labels.len() as f32;
@@ -559,15 +559,16 @@ impl Screenshots {
         // The buttons: the name and Rename, then Show or Download, Copy, Delete and Back; on two
         // rows when one is too narrow for the name.
         let show = if self.extras.shows_folders() {
-            "Show"
+            tr("Show")
         } else {
-            "Download"
+            tr("Download")
         };
         let back = cx.host.translate("gui.back");
+        let (copy, delete) = (tr("Copy"), tr("Delete"));
         let actions = [
-            (show, 70.0),
-            ("Copy", 50.0),
-            ("Delete", 55.0),
+            (&*show, 70.0),
+            (&*copy, 50.0),
+            (&*delete, 55.0),
             (back.as_str(), 55.0),
         ];
         let room = w - GAP * 2.0;
@@ -593,7 +594,7 @@ impl Screenshots {
         let shot = &self.shots[index];
         let name = cx.p.fit(&shot.name, w - 20.0).into_owned();
         cx.p.centered(&name, w / 2.0, 12.0, th.text, true);
-        let caption = format!("{} of {}", index + 1, self.shots.len());
+        let caption = lang::format("%s of %s", &[&(index + 1), &self.shots.len()]);
         cx.p.centered(&caption, w / 2.0, 24.0, th.muted, true);
         if self.full.is_none() && !shot.failed {
             // Once: a picture that can't be read isn't read again every frame.
@@ -603,7 +604,13 @@ impl Screenshots {
         if let Some(full) = &self.full {
             picture(cx.p, &mut self.painted, full.id, &full.image, area);
         } else {
-            cx.p.centered("Can't read this picture", w / 2.0, h / 2.0, th.muted, true);
+            cx.p.centered(
+                &tr("Can't read this picture"),
+                w / 2.0,
+                h / 2.0,
+                th.muted,
+                true,
+            );
         }
 
         ui::text_field(
@@ -612,11 +619,11 @@ impl Screenshots {
             ui::id(NAME_ID, 0),
             field,
             &mut self.name,
-            "Name",
+            &tr("Name"),
             120,
         );
         let mut do_rename = enter;
-        if ui::button(cx.p, cx.ui, rename, "Rename", true) {
+        if ui::button(cx.p, cx.ui, rename, &tr("Rename"), true) {
             do_rename = true;
         }
         let mut pressed = None;
@@ -661,10 +668,10 @@ impl Screenshots {
             self.confirm_delete = false;
             return;
         };
-        let title = format!("Delete {}?", self.shots[i].name);
+        let title = lang::format("Delete %s?", &[&self.shots[i].name]);
         let title = cx.p.fit(&title, w - 20.0).into_owned();
         cx.p.centered(&title, w / 2.0, 70.0, th.text, true);
-        let lines = cx.p.wrap("This can't be undone.", w - 50.0, 6);
+        let lines = cx.p.wrap(&tr("This can't be undone."), w - 50.0, 6);
         for (n, line) in lines.iter().enumerate() {
             cx.p.centered(line, w / 2.0, 90.0 + n as f32 * 9.0, th.text, true);
         }

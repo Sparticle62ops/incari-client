@@ -4,6 +4,7 @@ import incari.client.IncariBuild;
 import incari.client.online.IncariOnline;
 import incari.client.ui.RoundRects;
 import incari.client.ui.Theme;
+import incari.framework.lang.Lang;
 import incari.online.OnlineService;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -29,9 +30,6 @@ import org.jspecify.annotations.Nullable;
  * <p>Game thread.
  */
 public final class FeaturedServers {
-
-    /** The label on each featured entry. */
-    public static final String LABEL = "Sponsored";
 
     /**
      * Every featured entry made and still in use, told apart from the player's by identity
@@ -157,8 +155,9 @@ public final class FeaturedServers {
         if (!is(server)) {
             return;
         }
-        int width = font.width(LABEL) + 8;
+        String label = Lang.tr("Sponsored");
+        int width = font.width(label) + 8;
         RoundRects.fill(graphics, x, y - 1, width, 10, 3, Theme.ACCENT & 0x40FFFFFF);
-        graphics.text(font, LABEL, x + 4, y, Theme.ACCENT, false);
+        graphics.text(font, label, x + 4, y, Theme.ACCENT, false);
     }
 }

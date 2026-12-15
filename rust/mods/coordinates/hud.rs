@@ -34,7 +34,7 @@ fn incari_coordinates_hud(
             };
             let width = rows
                 .iter()
-                .map(|(label, value)| label_width(&*canvas, label) + canvas.text_width(value))
+                .map(|(label, value)| label_width(&*canvas, &**label) + canvas.text_width(value))
                 .fold(0.0, f32::max);
             let w = width + pad * 2.0;
             let h = rows.len() as f32 * LINE + if background { pad_y * 2.0 - 1.0 } else { -1.0 };
@@ -45,10 +45,10 @@ fn incari_coordinates_hud(
             for (i, (label, value)) in rows.iter().enumerate() {
                 let mut x = pad;
                 if !label.is_empty() {
-                    canvas.text(label, x, y, Tone::Accent);
-                    x += label_width(&*canvas, label);
+                    canvas.text(&**label, x, y, Tone::Accent);
+                    x += label_width(&*canvas, &**label);
                 }
-                let tone = if m::muted(i, label) { Tone::Muted } else { Tone::Text };
+                let tone = if m::muted(i, &**label) { Tone::Muted } else { Tone::Text };
                 canvas.text(value, x, y, tone);
                 y += LINE;
             }

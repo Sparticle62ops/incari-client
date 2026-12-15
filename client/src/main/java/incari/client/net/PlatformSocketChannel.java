@@ -26,6 +26,10 @@ public final class PlatformSocketChannel extends NetConnectionChannel {
             // A shared world's guest, in singleplayer's worker (ADR 0062): the server takes its end.
             return guest.open(listener);
         }
+        if (remote instanceof incari.client.replay.ReplayLink.Address replay) {
+            // A replay being watched (ADR 0078): the recording plays the server.
+            return replay.open(listener);
+        }
         if (remote instanceof RelayWorldAddress world) {
             // A shared world's data channel, already open (ADR 0019): the channel takes it over.
             return world.open(listener);

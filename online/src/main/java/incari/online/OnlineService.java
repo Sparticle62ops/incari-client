@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import incari.framework.config.ConfigStorage;
+import incari.framework.lang.Lang;
 import incari.framework.online.IncariPlayer;
 import incari.framework.online.Online;
 import incari.platform.api.net.NetConnection;
@@ -58,11 +59,21 @@ public final class OnlineService implements Online {
 
     /** The reasons a report may give: the service accepts these and no others. */
     public enum ReportReason {
-        HARASSMENT("harassment", "Harassment or bullying"),
-        INAPPROPRIATE_NAME("inappropriate_name", "Inappropriate name"),
-        SPAM("spam", "Spam or scams"),
-        IMPERSONATION("impersonation", "Pretending to be someone"),
-        OTHER("other", "Something else");
+        HARASSMENT(
+                "harassment", // wire
+                "Harassment or bullying"), // lang
+        INAPPROPRIATE_NAME(
+                "inappropriate_name", // wire
+                "Inappropriate name"), // lang
+        SPAM(
+                "spam", // wire
+                "Spam or scams"), // lang
+        IMPERSONATION(
+                "impersonation", // wire
+                "Pretending to be someone"), // lang
+        OTHER(
+                "other", // wire
+                "Something else"); // lang
 
         private final String wire;
         private final String label;
@@ -1197,7 +1208,7 @@ public final class OnlineService implements Online {
         if (message.has("fid")) {
             String fid = message.get("fid").getAsString();
             Social.Friend friend = social.friend(fid);
-            peer = new Social.Peer(true, fid, friend == null ? "A friend" : friend.username());
+            peer = new Social.Peer(true, fid, friend == null ? Lang.tr("A friend") : friend.username());
         } else {
             peer = new Social.Peer(
                     false, message.get("pid").getAsString(), message.get("name").getAsString());

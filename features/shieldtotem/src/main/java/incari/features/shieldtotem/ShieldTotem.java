@@ -9,6 +9,7 @@ import incari.framework.hud.Anchor;
 import incari.framework.hud.HudCanvas;
 import incari.framework.hud.HudElement;
 import incari.framework.hud.Tone;
+import incari.framework.lang.Lang;
 import incari.framework.setting.BooleanSetting;
 import org.jspecify.annotations.Nullable;
 
@@ -120,7 +121,7 @@ public final class ShieldTotem extends Module {
 
         private String text(ItemView shield) {
             if (shield.cooldown() > 0) {
-                return "Disabled";
+                return Lang.tr("Disabled");
             }
             int percent = percent(shield.remaining(), shield.maxDamage());
             if (shield.maxDamage() <= 0) {
@@ -156,7 +157,7 @@ public final class ShieldTotem extends Module {
             canvas.text(text(shield), ICON + TEXT_GAP, textY, tone(shield, cooldown));
             if (cooldown > 0) {
                 // What's left of the cooldown, as a bar under the word.
-                int width = canvas.textWidth("Disabled");
+                int width = canvas.textWidth(Lang.tr("Disabled"));
                 canvas.fill(ICON + TEXT_GAP, ICON - 1, Math.round(width * cooldown), 1, Tone.NEGATIVE);
             }
         }

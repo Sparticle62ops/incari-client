@@ -62,6 +62,10 @@ public final class ModuleNoRender {
 
     /** Hook ({@code EntityRenderDispatcher.shouldRender}): whether {@code entity} is left undrawn. */
     public static boolean hides(Entity entity) {
+        // A replay's players the viewer hid (Replay's player list).
+        if (incari.client.replay.Replays.hides(entity)) {
+            return true;
+        }
         if (!held) {
             return false;
         }

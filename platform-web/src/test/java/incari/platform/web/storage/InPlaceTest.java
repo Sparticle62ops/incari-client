@@ -20,12 +20,15 @@ class InPlaceTest {
 
     private static final String WORLD = "/incari/game/saves/World";
     private static final String REGION = WORLD + "/region/r.0.0.mca";
+    private static final String REPLAYS = "/incari/game/replays";
+    private static final String REPLAY = REPLAYS + "/2026-12-08 World.ireplay";
 
     /** The store: files by path, opened handles counted. */
     private static final class Store implements InPlaceStore {
         final Map<String, byte[]> files = new HashMap<>();
         final boolean inPlace;
         int reads;
+        int rangeReads;
         int open;
         final List<String> opened = new ArrayList<>();
 
@@ -43,6 +46,14 @@ class InPlaceTest {
             reads++;
             byte[] bytes = files.get(path);
             return bytes == null ? new byte[0] : bytes.clone();
+        }
+
+        @Override
+        public byte[] read(String path, int at, int length) {
+            rangeReads++;
+            byte[] bytes = files.getOrDefault(path, new byte[0]);
+            int from = Math.min(at, bytes.length);
+            return Arrays.copyOfRange(bytes, from, Math.min(bytes.length, from + length));
         }
 
         @Override
@@ -236,6 +247,129 @@ class InPlaceTest {
         assertThat(worker.collectChanges())
                 .extracting(StoreOp::kind, StoreOp::path)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(StoreOp.Kind.DELETE, REGION));
+    }
+
+    @Test
+    void replaysAreInPlaceAndStreamedAndRegionFilesOnlyInPlace() {
+        assertThat(InPlaceFiles.matches(REPLAY)).isTrue();
+        assertThat(InPlaceFiles.streamed(REPLAY)).isTrue();
+        assertThat(InPlaceFiles.matches(REGION)).isTrue();
+        assertThat(InPlaceFiles.streamed(REGION)).isFalse();
+        assertThat(InPlaceFiles.matches(REPLAYS + "/notes.txt")).isFalse();
+        assertThat(InPlaceFiles.matches("/incari/game/World.ireplay")).isFalse();
+    }
+
+    @Test
+    void thePageReadsAReplayABlockAtATimeAndKeepsNoneOfIt() throws IOException {
+        Store store = new Store(false);
+        int size = StreamedFileAccessor.BLOCK * 2 + 1000;
+        byte[] replay = new byte[size];
+        for (int i = 0; i < size; i++) {
+            replay[i] = (byte) (i * 31);
+        }
+        store.files.put(REPLAY, replay);
+        TreeFileSystem page = tree(store);
+        page.loadStored(REPLAY, 700, size);
+        page.collectChanges();
+
+        VirtualFileAccessor file = page.getFile(REPLAY).createAccessor(true, false, false);
+        assertThat(file.size()).isEqualTo(size);
+        byte[] all = new byte[size];
+        int at = 0;
+        byte[] buffer = new byte[8192];
+        int count;
+        while ((count = file.read(buffer, 0, buffer.length)) > 0) {
+            System.arraycopy(buffer, 0, all, at, count);
+            at += count;
+        }
+        assertThat(at).isEqualTo(size);
+        assertThat(all).isEqualTo(replay);
+        assertThat(store.reads).isZero();
+        assertThat(store.rangeReads).isEqualTo(3);
+
+        // Back to the start (watching jumps back): its block is read again.
+        file.seek(10);
+        assertThat(file.read(buffer, 0, 4)).isEqualTo(4);
+        assertThat(Arrays.copyOf(buffer, 4)).isEqualTo(Arrays.copyOfRange(replay, 10, 14));
+        assertThat(store.rangeReads).isEqualTo(4);
+        file.close();
+
+        // Still in the store only: its size, nothing for the store.
+        assertThat(page.getFile(REPLAY).length()).isEqualTo(size);
+        assertThat(page.measure("/incari")[2]).isEqualTo(1);
+        assertThat(page.collectChanges()).isEmpty();
+    }
+
+    @Test
+    void openedToWriteAReplayIsReadWhole() throws IOException {
+        Store store = new Store(false);
+        store.files.put(REPLAY, bytes("packets"));
+        TreeFileSystem page = tree(store);
+        page.loadStored(REPLAY, 700, 7);
+
+        VirtualFileAccessor file = page.getFile(REPLAY).createAccessor(true, true, false);
+        file.seek(7);
+        file.write(bytes("+extras"), 0, 7);
+        file.close();
+
+        assertThat(store.reads).isEqualTo(1);
+        assertThat(read(page, REPLAY)).isEqualTo("packets+extras");
+    }
+
+    @Test
+    void aReplayWrittenOnThePageIsLetGoOfOnceStored() throws IOException {
+        Store store = new Store(false);
+        TreeFileSystem page = tree(store);
+        page.load(REPLAYS, true, 1, null);
+        page.collectChanges();
+        page.getFile(REPLAYS).createFile("2026-12-08 World.ireplay");
+        VirtualFileAccessor file = page.getFile(REPLAY).createAccessor(true, true, false);
+        file.write(bytes("recorded"), 0, 8);
+        file.close();
+
+        // A change still to send: kept.
+        assertThat(page.release(REPLAY)).isFalse();
+        List<StoreOp> sent = page.collectChanges();
+        assertThat(sent).extracting(StoreOp::path).contains(REPLAY);
+        store.files.put(REPLAY, bytes("recorded"));
+
+        assertThat(page.release(REPLAY)).isTrue();
+        assertThat(page.measure("/incari")).containsExactly(0, 0, 1, 8);
+        assertThat(page.getFile(REPLAY).length()).isEqualTo(8);
+        assertThat(page.collectChanges()).isEmpty();
+        assertThat(read(page, REPLAY)).isEqualTo("recorded");
+        assertThat(store.reads).isZero();
+        // Already let go of, or not an in-place file: nothing to do.
+        assertThat(page.release(REPLAY)).isFalse();
+        page.load("/incari/game/options.txt", false, 1, bytes("o"));
+        assertThat(page.release("/incari/game/options.txt")).isFalse();
+    }
+
+    @Test
+    void thePageRenamesAndDeletesAReplayLeftInTheStore() throws IOException {
+        Store store = new Store(false);
+        store.files.put(REPLAY, bytes("packets"));
+        TreeFileSystem page = tree(store);
+        page.load(REPLAYS, true, 1, null);
+        page.loadStored(REPLAY, 700, 7);
+        page.collectChanges();
+
+        String renamed = REPLAYS + "/Fight.ireplay";
+        assertThat(page.getFile(REPLAYS).adopt(page.getFile(REPLAY), "Fight.ireplay"))
+                .isTrue();
+        assertThat(page.collectChanges())
+                .extracting(StoreOp::kind, StoreOp::path)
+                .contains(
+                        org.assertj.core.groups.Tuple.tuple(StoreOp.Kind.WRITE, renamed),
+                        org.assertj.core.groups.Tuple.tuple(StoreOp.Kind.DELETE, REPLAY));
+        assertThat(read(page, renamed)).isEqualTo("packets");
+
+        store.files.put(renamed, bytes("packets"));
+        assertThat(page.release(renamed)).isTrue();
+        assertThat(page.getFile(renamed).delete()).isTrue();
+        assertThat(page.collectChanges())
+                .extracting(StoreOp::kind, StoreOp::path)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(StoreOp.Kind.DELETE, renamed));
     }
 
     private static byte[] bytes(String text) {

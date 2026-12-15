@@ -1,6 +1,7 @@
 package incari.client.online;
 
 import incari.client.ui.Theme;
+import incari.framework.lang.Lang;
 import incari.online.Credentials;
 import java.util.Objects;
 import net.minecraft.client.gui.components.EditBox;
@@ -17,23 +18,23 @@ final class ChangePasswordScreen extends FormScreen {
     private boolean changed;
 
     ChangePasswordScreen(Screen parent) {
-        super("Change Password", parent);
+        super(Lang.tr("Change Password"), parent);
     }
 
     @Override
     protected void build() {
         if (changed) {
-            text("Your password is changed. Every other device was signed out.", Theme.POSITIVE);
+            text(Lang.tr("Your password is changed. Every other device was signed out."), Theme.POSITIVE);
             button(CommonComponents.GUI_DONE.getString(), this::onClose);
             onSubmit(this::onClose);
             return;
         }
-        current = passwordField("Current password");
-        password = passwordField("New password");
-        again = passwordField("New password again");
+        current = passwordField(Lang.tr("Current password"));
+        password = passwordField(Lang.tr("New password"));
+        again = passwordField(Lang.tr("New password again"));
         statusLine();
         row(
-                new String[] {CommonComponents.GUI_CANCEL.getString(), "Change Password"},
+                new String[] {CommonComponents.GUI_CANCEL.getString(), Lang.tr("Change Password")},
                 new Runnable[] {this::onClose, this::change});
         onSubmit(this::change);
         setInitialFocus(current);
@@ -49,14 +50,14 @@ final class ChangePasswordScreen extends FormScreen {
         String passwordProblem =
                 Credentials.passwordProblem(secret.getValue(), Objects.requireNonNullElse(online.accountName(), ""));
         if (passwordProblem != null) {
-            problem("New password: " + passwordProblem + ".");
+            problem(Lang.format("New password: %s.", passwordProblem));
             return;
         }
         if (!secret.getValue().equals(confirm.getValue())) {
-            problem("The two new passwords don't match.");
+            problem(Lang.tr("The two new passwords don't match."));
             return;
         }
-        sending("Changing your password...");
+        sending(Lang.tr("Changing your password..."));
         online.changePassword(old.getValue(), secret.getValue(), result -> {
             if (answered(result)) {
                 changed = true;

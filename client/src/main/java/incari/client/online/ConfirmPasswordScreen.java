@@ -1,6 +1,7 @@
 package incari.client.online;
 
 import incari.client.ui.Theme;
+import incari.framework.lang.Lang;
 import incari.online.OnlineService;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -44,12 +45,12 @@ final class ConfirmPasswordScreen extends FormScreen {
     /** New Recovery Codes: ten new ones, shown once; the old ten stop working. */
     static ConfirmPasswordScreen newCodes(Screen parent) {
         return new ConfirmPasswordScreen(
-                "New Recovery Codes",
+                Lang.tr("New Recovery Codes"),
                 parent,
-                "You'll get ten new recovery codes, and the ones you have now will stop working.",
+                Lang.tr("You'll get ten new recovery codes, and the ones you have now will stop working."),
                 Theme.MUTED,
-                "Get New Codes",
-                "Making new codes...",
+                Lang.tr("Get New Codes"),
+                Lang.tr("Making new codes..."),
                 (screen, online, password) -> online.newRecoveryCodes(password, result -> {
                     if (screen.answered(result)) {
                         screen.show(new RecoveryCodesScreen(screen.parent, result.value(), false));
@@ -60,13 +61,13 @@ final class ConfirmPasswordScreen extends FormScreen {
     /** Delete Account: the account and everything tied to it, at once and for good. */
     static ConfirmPasswordScreen delete(Screen parent) {
         return new ConfirmPasswordScreen(
-                "Delete Account",
+                Lang.tr("Delete Account"),
                 parent,
-                "This deletes your Incari account with its friends, blocks and cosmetics. "
-                        + "It can't be undone, and someone else may take the username.",
+                Lang.tr(
+                        "This deletes your Incari account with its friends, blocks and cosmetics. It can't be undone, and someone else may take the username."),
                 Theme.NEGATIVE,
-                "Delete Account",
-                "Deleting your account...",
+                Lang.tr("Delete Account"),
+                Lang.tr("Deleting your account..."),
                 (screen, online, password) -> online.deleteAccount(password, result -> {
                     if (screen.answered(result)) {
                         screen.show(screen.parent);
@@ -77,7 +78,7 @@ final class ConfirmPasswordScreen extends FormScreen {
     @Override
     protected void build() {
         text(warning, warningColor);
-        password = passwordField("Your password");
+        password = passwordField(Lang.tr("Your password"));
         statusLine();
         row(new String[] {CommonComponents.GUI_CANCEL.getString(), confirm}, new Runnable[] {this::onClose, this::run});
         onSubmit(this::run);
@@ -90,7 +91,7 @@ final class ConfirmPasswordScreen extends FormScreen {
             return;
         }
         if (box.getValue().isEmpty()) {
-            problem("Type your password.");
+            problem(Lang.tr("Type your password."));
             return;
         }
         sending(waiting);

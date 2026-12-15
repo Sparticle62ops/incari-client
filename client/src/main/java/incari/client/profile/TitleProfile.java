@@ -6,6 +6,7 @@ import incari.client.cosmetics.WardrobeScreen;
 import incari.client.online.AccountScreen;
 import incari.client.skins.OwnSkin;
 import incari.client.startup.DeferredModels;
+import incari.framework.lang.Lang;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ComponentPath;
@@ -77,11 +78,12 @@ public final class TitleProfile {
         int modelTop = top + NAME_TAG_HEIGHT + GAP;
         addWidget.accept(new PlayerView(
                 centre - modelWidth / 2, modelTop, modelWidth, modelHeight, true, () -> open(minecraft, title)));
-        addWidget.accept(Button.builder(Component.literal("Edit Profile"), button -> open(minecraft, title))
+        addWidget.accept(Button.builder(Component.literal(Lang.tr("Edit Profile")), button -> open(minecraft, title))
                 .bounds(centre - buttonWidth / 2, modelTop + modelHeight + GAP, buttonWidth, BUTTON_HEIGHT)
                 .build());
         addWidget.accept(Button.builder(
-                        Component.literal("Cosmetics"), button -> minecraft.gui.setScreen(new WardrobeScreen(title)))
+                        Component.literal(Lang.tr("Cosmetics")),
+                        button -> minecraft.gui.setScreen(new WardrobeScreen(title)))
                 .bounds(
                         centre - buttonWidth / 2,
                         modelTop + modelHeight + 2 * GAP + BUTTON_HEIGHT,
@@ -89,7 +91,7 @@ public final class TitleProfile {
                         BUTTON_HEIGHT)
                 .build());
         addWidget.accept(Button.builder(
-                        Component.literal("Incari Account"),
+                        Component.literal(Lang.tr("Incari Account")),
                         button -> minecraft.gui.setScreen(new AccountScreen(title)))
                 .bounds(
                         centre - buttonWidth / 2,
@@ -120,7 +122,7 @@ public final class TitleProfile {
     /** The small screens' link in the top left corner. */
     public static PlainTextButton link(Screen title) {
         Minecraft minecraft = Minecraft.getInstance();
-        Component text = Component.literal("Edit Profile (" + PlayerName.name() + ")");
+        Component text = Component.literal(Lang.format("Edit Profile (%s)", PlayerName.name()));
         return new PlainTextButton(
                 2, 2, minecraft.font.width(text), 10, text, button -> open(minecraft, title), minecraft.font);
     }
@@ -128,7 +130,7 @@ public final class TitleProfile {
     /** The small screens' Cosmetics link, under {@link #link}. */
     public static PlainTextButton cosmeticsLink(Screen title) {
         Minecraft minecraft = Minecraft.getInstance();
-        Component text = Component.literal("Cosmetics");
+        Component text = Component.literal(Lang.tr("Cosmetics"));
         return new PlainTextButton(
                 2,
                 13,
@@ -142,7 +144,7 @@ public final class TitleProfile {
     /** The small screens' Incari Account link, under {@link #cosmeticsLink}. */
     public static PlainTextButton accountLink(Screen title) {
         Minecraft minecraft = Minecraft.getInstance();
-        Component text = Component.literal("Incari Account");
+        Component text = Component.literal(Lang.tr("Incari Account"));
         return new PlainTextButton(
                 2,
                 24,
@@ -172,7 +174,7 @@ public final class TitleProfile {
         private float pitch = -5;
 
         PlayerView(int x, int y, int width, int height, boolean nameTag, Runnable onClick) {
-            super(x, y, width, height, Component.literal("Edit Profile"));
+            super(x, y, width, height, Component.literal(Lang.tr("Edit Profile")));
             this.nameTag = nameTag;
             this.onClick = onClick;
         }

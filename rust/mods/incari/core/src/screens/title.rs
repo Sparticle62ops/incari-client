@@ -3,6 +3,7 @@
 //! on a glass card on the right, and in Normal, falling snow and the menu rising in.
 use crate::color::alpha;
 use crate::icons::Icon;
+use crate::lang::tr;
 use crate::motion::ease_out;
 use crate::panels;
 use crate::screen::{Cx, Go, Screen};
@@ -106,11 +107,11 @@ impl Screen for Title {
         }
         y += ROW + ROW_GAP;
         // Incari Settings and modules' own buttons on a row under Multiplayer.
-        let mut extra: Vec<(&str, &str, Option<Icon>)> =
-            vec![("incari", "Incari Settings", Some(Icon::Incari))];
+        let mut extra: Vec<(&str, std::rc::Rc<str>, Option<Icon>)> =
+            vec![("incari", tr("Incari Settings"), Some(Icon::Incari))];
         for m in cx.modules.modules.iter().filter(|m| m.enabled) {
             for b in &m.menu_buttons {
-                extra.push((b.id, b.label, Icon::named(b.icon)));
+                extra.push((b.id, b.label_tr(), Icon::named(b.icon)));
             }
         }
         let count = extra.len().min(3);
@@ -230,16 +231,21 @@ impl Title {
         if card_x < column_x + 168.0 + 24.0 || card_height > height - 40.0 {
             // A narrow screen: the profile's links in the top left corner instead.
             let mut x = 6.0;
-            for (label, go) in [
+            for (english, go) in [
                 ("Edit Profile", "profile"),
                 ("Cosmetics", ""),
                 ("Incari Account", ""),
             ] {
-                let w = cx.p.width(label) + 12.0;
-                if ui::button(cx.p, cx.ui, [x, 6.0, w, 14.0], label, true) {
-                    if label == "Incari Account" {
+                let label = match english {
+                    "Edit Profile" => tr("Edit Profile"),
+                    "Cosmetics" => tr("Cosmetics"),
+                    _ => tr("Incari Account"),
+                };
+                let w = cx.p.width(&label) + 12.0;
+                if ui::button(cx.p, cx.ui, [x, 6.0, w, 14.0], &label, true) {
+                    if english == "Incari Account" {
                         cx.open(crate::screens::account::Account::default());
-                    } else if label == "Cosmetics" {
+                    } else if english == "Cosmetics" {
                         cx.open(crate::screens::wardrobe::Wardrobe::new());
                     } else if !go.is_empty() {
                         cx.go = Some(Go::Game("profile"));
@@ -264,7 +270,7 @@ impl Title {
         }
         panels::panel(cx.p, card_x, card_y, card_width, card_height, 1.0);
         cx.p.centered(
-            "OFFLINE MODE",
+            &tr("OFFLINE MODE"),
             card_x + card_width / 2.0,
             card_y + 12.0,
             th.muted,
@@ -293,11 +299,11 @@ impl Title {
         let bx = card_x + 12.0;
         let bw = card_width - 24.0;
         let mut by = model_bottom + 8.0 + 9.0 + 8.0;
-        if ui::button(cx.p, cx.ui, [bx, by, bw, ROW], "Edit Profile", true) {
+        if ui::button(cx.p, cx.ui, [bx, by, bw, ROW], &tr("Edit Profile"), true) {
             cx.go = Some(Go::Game("profile"));
         }
         by += ROW + ROW_GAP;
-        if ui::button(cx.p, cx.ui, [bx, by, bw, ROW], "Cosmetics", true) {
+        if ui::button(cx.p, cx.ui, [bx, by, bw, ROW], &tr("Cosmetics"), true) {
             cx.open(crate::screens::wardrobe::Wardrobe::new());
         }
         by += ROW + ROW_GAP;

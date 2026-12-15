@@ -3,6 +3,7 @@ package incari.client.net;
 import com.mojang.logging.LogUtils;
 import incari.client.ui.EditedScreen;
 import incari.client.ui.Theme;
+import incari.framework.lang.Lang;
 import incari.net.WebSocketUrl;
 import incari.net.wisp.WispAddress;
 import java.net.InetSocketAddress;
@@ -183,6 +184,6 @@ public final class WispServers {
 
     // Literal English until Incari has its own language files.
     private static Component label(WispChoice choice) {
-        return Component.literal("Wispcraft: " + (choice.on() ? "On" : "Off"));
+        return Component.literal(choice.on() ? Lang.tr("Wispcraft: On") : Lang.tr("Wispcraft: Off"));
     }
 }

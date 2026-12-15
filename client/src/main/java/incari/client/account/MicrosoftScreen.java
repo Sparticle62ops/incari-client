@@ -1,6 +1,7 @@
 package incari.client.account;
 
 import incari.client.ui.Theme;
+import incari.framework.lang.Lang;
 import incari.net.msa.DeviceCode;
 import incari.net.msa.MicrosoftAccount;
 import incari.net.msa.MicrosoftSignIn;
@@ -26,7 +27,7 @@ import org.jspecify.annotations.Nullable;
  * typed on Microsoft's own page, on any device, never into the game. Shows the code, waits for the
  * player to enter it, then signs in to Minecraft; or shows who's signed in, with Sign Out.
  *
- * <p>English only for now; Incari's screens don't have language files yet.
+ * <p>Text is in the player's language ({@link Lang}), made again on each init.
  */
 public final class MicrosoftScreen extends Screen {
 
@@ -63,7 +64,7 @@ public final class MicrosoftScreen extends Screen {
     private static final long MAX_RETRY_MILLIS = 30_000;
 
     public MicrosoftScreen(Screen parent) {
-        super(Component.literal("Microsoft Account"));
+        super(Component.literal(Lang.tr("Microsoft Account")));
         this.parent = parent;
     }
 
@@ -80,68 +81,73 @@ public final class MicrosoftScreen extends Screen {
         switch (state) {
             case IDLE -> {
                 if (account != null) {
-                    contents.addChild(text(Component.literal("Signed in as ")
-                            .append(Component.literal(account.name()).withStyle(ChatFormatting.YELLOW))));
+                    contents.addChild(text(withName(
+                            Lang.tr("Signed in as %s"),
+                            Component.literal(account.name()).withStyle(ChatFormatting.YELLOW))));
                     contents.addChild(
                             text(
                                     Component.literal(
-                                            "Servers that check accounts see you as this player. Your password never passes through Incari.")));
-                    Button signOut = footer.addChild(Button.builder(Component.literal("Sign Out"), button -> signOut())
-                            .build());
+                                            Lang.tr(
+                                                    "Servers that check accounts see you as this player. Your password never passes through Incari."))));
+                    Button signOut =
+                            footer.addChild(Button.builder(Component.literal(Lang.tr("Sign Out")), button -> signOut())
+                                    .build());
                     signOut.active = !inWorld;
                 } else {
-                    contents.addChild(text(Component.literal(
-                            "Sign in to join servers that check Minecraft accounts (online mode). You sign in on"
-                                    + " Microsoft's own page, on this or any other device.")));
-                    contents.addChild(text(
-                            Component.literal("Sign-in goes " + MicrosoftAccounts.route() + ", encrypted end to end.")
-                                    .withStyle(ChatFormatting.GRAY)));
-                    Button start = footer.addChild(Button.builder(Component.literal("Sign In"), button -> start())
-                            .build());
+                    contents.addChild(
+                            text(
+                                    Component.literal(
+                                            Lang.tr(
+                                                    "Sign in to join servers that check Minecraft accounts (online mode). You sign in on Microsoft's own page, on this or any other device."))));
+                    contents.addChild(
+                            text(Component.literal(MicrosoftAccounts.route()).withStyle(ChatFormatting.GRAY)));
+                    Button start =
+                            footer.addChild(Button.builder(Component.literal(Lang.tr("Sign In")), button -> start())
+                                    .build());
                     start.active = !inWorld;
                 }
                 if (inWorld) {
-                    contents.addChild(text(Component.literal("Leave the world to change accounts.")
+                    contents.addChild(text(Component.literal(Lang.tr("Leave the world to change accounts."))
                             .withStyle(ChatFormatting.GRAY)));
                 }
                 footer.addChild(Button.builder(CommonComponents.GUI_DONE, button -> onClose())
                         .build());
             }
             case REQUESTING -> {
-                contents.addChild(text(Component.literal("Asking Microsoft for a sign-in code...")));
+                contents.addChild(text(Component.literal(Lang.tr("Asking Microsoft for a sign-in code..."))));
                 footer.addChild(Button.builder(CommonComponents.GUI_CANCEL, button -> cancel())
                         .build());
             }
             case CODE -> {
                 DeviceCode current = code;
                 if (current != null) {
-                    contents.addChild(
-                            text(Component.literal("On any device, open microsoft.com/link and enter this code:")));
+                    contents.addChild(text(
+                            Component.literal(Lang.tr("On any device, open microsoft.com/link and enter this code:"))));
                     contents.addChild(new StringWidget(
                             Component.literal(current.userCode()).withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD),
                             this.font));
                     LinearLayout actions =
                             contents.addChild(LinearLayout.horizontal().spacing(8));
                     actions.addChild(Button.builder(
-                                    Component.literal("Open Page"),
+                                    Component.literal(Lang.tr("Open Page")),
                                     ConfirmLinkScreen.confirmLink(this, URI.create(current.pageWithCode())))
                             .width(BUTTON_WIDTH / 2 + 20)
                             .build());
-                    actions.addChild(Button.builder(Component.literal("Copy Code"), button -> {
+                    actions.addChild(Button.builder(Component.literal(Lang.tr("Copy Code")), button -> {
                                 this.minecraft.keyboardHandler.setClipboard(current.userCode());
-                                message = Component.literal("Code copied.");
+                                message = Component.literal(Lang.tr("Code copied."));
                                 rebuildWidgets();
                             })
                             .width(BUTTON_WIDTH / 2 + 20)
                             .build());
-                    contents.addChild(text(
-                            Component.literal("Waiting for you to sign in...").withStyle(ChatFormatting.GRAY)));
+                    contents.addChild(text(Component.literal(Lang.tr("Waiting for you to sign in..."))
+                            .withStyle(ChatFormatting.GRAY)));
                 }
                 footer.addChild(Button.builder(CommonComponents.GUI_CANCEL, button -> cancel())
                         .build());
             }
             case SIGNING_IN -> {
-                contents.addChild(text(Component.literal("Signing in to Minecraft...")));
+                contents.addChild(text(Component.literal(Lang.tr("Signing in to Minecraft..."))));
                 footer.addChild(Button.builder(CommonComponents.GUI_CANCEL, button -> cancel())
                         .build());
             }
@@ -152,6 +158,21 @@ public final class MicrosoftScreen extends Screen {
 
         layout.visitWidgets(this::addRenderableWidget);
         repositionElements();
+    }
+
+    /**
+     * A translated sentence with a styled name in its {@code %s} (or {@code %1$s}): the words around
+     * the name stay in the order the language puts them.
+     */
+    private static Component withName(String template, Component name) {
+        String slot = template.contains("%1$s") ? "%1$s" : "%s";
+        int at = template.indexOf(slot);
+        if (at < 0) {
+            return Component.literal(template);
+        }
+        return Component.literal(template.substring(0, at))
+                .append(name)
+                .append(Component.literal(template.substring(at + slot.length())));
     }
 
     private MultiLineTextWidget text(Component text) {
@@ -244,7 +265,7 @@ public final class MicrosoftScreen extends Screen {
             polling = false;
             long wait = Math.min(MAX_RETRY_MILLIS, (intervalSeconds * 1000L) << Math.min(pollFailures, 4));
             nextPollMillis = System.currentTimeMillis() + wait;
-            message = Component.literal("Can't reach Microsoft right now. Still trying...")
+            message = Component.literal(Lang.tr("Can't reach Microsoft right now. Still trying..."))
                     .withStyle(ChatFormatting.GRAY);
             rebuildWidgets();
             return;
@@ -263,13 +284,13 @@ public final class MicrosoftScreen extends Screen {
     private void signedIn(MicrosoftAccount account) {
         MicrosoftAccounts.signedIn(account);
         code = null;
-        message = Component.literal("Signed in.").withStyle(ChatFormatting.GREEN);
+        message = Component.literal(Lang.tr("Signed in.")).withStyle(ChatFormatting.GREEN);
         show(State.IDLE);
     }
 
     private void signOut() {
         MicrosoftAccounts.signOut();
-        message = Component.literal("Signed out. Your saved sign-in was deleted.");
+        message = Component.literal(Lang.tr("Signed out. Your saved sign-in was deleted."));
         show(State.IDLE);
     }
 
@@ -303,7 +324,7 @@ public final class MicrosoftScreen extends Screen {
         Throwable cause = unwrap(failure);
         String reason = cause instanceof SignInException && cause.getMessage() != null
                 ? cause.getMessage()
-                : "Sign-in failed. Try again.";
+                : Lang.tr("Sign-in failed. Try again.");
         attempt++;
         code = null;
         polling = false;

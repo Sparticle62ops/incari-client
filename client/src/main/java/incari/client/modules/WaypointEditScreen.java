@@ -10,6 +10,7 @@ import incari.client.ui.Ui;
 import incari.framework.ModuleSystem;
 import incari.framework.game.PlayerView;
 import incari.framework.hud.Shape;
+import incari.framework.lang.Lang;
 import incari.framework.waypoint.Waypoint;
 import incari.framework.waypoint.Waypoints;
 import java.util.ArrayList;
@@ -74,7 +75,7 @@ final class WaypointEditScreen extends Screen {
     private record Row(String text, int y) {}
 
     WaypointEditScreen(@Nullable Screen parent, ModuleSystem system, Waypoint waypoint, boolean adding) {
-        super(Component.literal(adding ? "New waypoint" : "Edit waypoint"));
+        super(Component.literal(adding ? Lang.tr("New waypoint") : Lang.tr("Edit waypoint")));
         this.parent = parent;
         this.system = system;
         this.waypoints = system.waypoints();
@@ -99,11 +100,11 @@ final class WaypointEditScreen extends Screen {
         int y = previewY + 34;
 
         // Name.
-        labels.add(new Row("Name", y));
-        EditBox field = Ui.textField(font, Component.literal("Name"), right - left, Waypoint.MAX_NAME);
+        labels.add(new Row(Lang.tr("Name"), y));
+        EditBox field = Ui.textField(font, Component.literal(Lang.tr("Name")), right - left, Waypoint.MAX_NAME);
         field.setPosition(left, y);
         field.setValue(edited.name());
-        field.setHint(Component.literal("Name this place").withColor(Theme.MUTED));
+        field.setHint(Component.literal(Lang.tr("Name this place")).withColor(Theme.MUTED));
         field.setResponder(text -> {
             edited.setName(text);
             validate();
@@ -112,14 +113,14 @@ final class WaypointEditScreen extends Screen {
         y += LINE + LINE_GAP;
 
         // Color: the palette, then any color by hex.
-        labels.add(new Row("Color", y));
+        labels.add(new Row(Lang.tr("Color"), y));
         int x = left;
         for (int rgb : Waypoint.COLORS) {
             addRenderableWidget(new Swatch(x, y + (LINE - SWATCH) / 2, rgb));
             x += SWATCH + SWATCH_GAP;
         }
         Ui.ColorField color =
-                Ui.colorField(font, Component.literal("Color"), edited.argb(), false, right - x - 2, rgb -> {
+                Ui.colorField(font, Component.literal(Lang.tr("Color")), edited.argb(), false, right - x - 2, rgb -> {
                     edited.setRgb(rgb);
                 });
         color.setPosition(x + 2, y);
@@ -128,7 +129,7 @@ final class WaypointEditScreen extends Screen {
         y += LINE + LINE_GAP;
 
         // Icon.
-        labels.add(new Row("Icon", y));
+        labels.add(new Row(Lang.tr("Icon"), y));
         x = left;
         for (Shape shape : Shape.MARKERS) {
             addRenderableWidget(new ShapeButton(x, y, shape));
@@ -137,7 +138,7 @@ final class WaypointEditScreen extends Screen {
         y += LINE + LINE_GAP;
 
         // Position: x, y and z, and where the player stands.
-        labels.add(new Row("Position", y));
+        labels.add(new Row(Lang.tr("Position"), y));
         int hereWidth = 58;
         int fieldWidth = (right - left - hereWidth - 3 * 14) / 3;
         int[] values = {edited.x(), edited.y(), edited.z()};
@@ -151,25 +152,25 @@ final class WaypointEditScreen extends Screen {
             addRenderableWidget(coordinate);
             x += 10 + fieldWidth + 4;
         }
-        var here = Ui.menuButton(Component.literal("Here"), Icons.TARGET, right - x, this::useHere);
+        var here = Ui.menuButton(Component.literal(Lang.tr("Here")), Icons.TARGET, right - x, this::useHere);
         here.setPosition(x, y);
-        here.setTooltip(Tooltip.create(Component.literal("Where you stand now")));
+        here.setTooltip(Tooltip.create(Component.literal(Lang.tr("Where you stand now"))));
         here.active = system.game().player() != null;
         addRenderableWidget(here);
         y += LINE + LINE_GAP;
 
         // Shown, and the beam.
-        labels.add(new Row("Show", y));
+        labels.add(new Row(Lang.tr("Show"), y));
         int half = (right - left - Theme.GAP) / 2;
-        addRenderableWidget(
-                new Switch(left, y, half, "On the map and screen", edited::isVisible, on -> edited.setVisible(on)));
-        addRenderableWidget(
-                new Switch(left + half + Theme.GAP, y, half, "Beacon beam", edited::hasBeam, on -> edited.setBeam(on)));
+        addRenderableWidget(new Switch(
+                left, y, half, Lang.tr("On the map and screen"), edited::isVisible, on -> edited.setVisible(on)));
+        addRenderableWidget(new Switch(
+                left + half + Theme.GAP, y, half, Lang.tr("Beacon beam"), edited::hasBeam, on -> edited.setBeam(on)));
 
         // Delete (an existing one), Cancel, Save.
         int bottom = panelY + panelHeight - PADDING - LINE;
         int buttonWidth = 76;
-        Button keep = Ui.button(Component.literal(adding ? "Add" : "Save"), buttonWidth, this::save);
+        Button keep = Ui.button(Component.literal(adding ? Lang.tr("Add") : Lang.tr("Save")), buttonWidth, this::save);
         keep.setPosition(right - buttonWidth, bottom);
         save = keep;
         addRenderableWidget(keep);
@@ -177,7 +178,7 @@ final class WaypointEditScreen extends Screen {
         cancel.setPosition(right - 2 * buttonWidth - Theme.GAP, bottom);
         addRenderableWidget(cancel);
         if (!adding) {
-            Button delete = Ui.menuButton(Component.literal("Delete"), Icons.TRASH, buttonWidth, this::delete);
+            Button delete = Ui.menuButton(Component.literal(Lang.tr("Delete")), Icons.TRASH, buttonWidth, this::delete);
             delete.setPosition(panelX + PADDING, bottom);
             addRenderableWidget(delete);
         }
@@ -287,7 +288,7 @@ final class WaypointEditScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         graphics.text(font, title, panelX + PADDING, panelY + PADDING, Theme.TEXT, false);
-        String where = "In " + WaypointListScreen.dimensionName(edited.dimension());
+        String where = WaypointListScreen.inDimension(edited.dimension());
         graphics.text(
                 font, where, panelX + panelWidth - PADDING - font.width(where), panelY + PADDING, Theme.MUTED, false);
         drawPreview(graphics);
@@ -308,7 +309,7 @@ final class WaypointEditScreen extends Screen {
         int left = panelX + PADDING;
         int wellWidth = panelWidth - 2 * PADDING;
         RoundRects.fill(graphics, left, previewY, wellWidth, 28, Theme.RADIUS + 1, Theme.FIELD);
-        String shownName = edited.name().isEmpty() ? "Name this place" : edited.name();
+        String shownName = edited.name().isEmpty() ? Lang.tr("Name this place") : edited.name();
         PlayerView player = system.game().player();
         int[] position = typedPosition();
         String far = "";
@@ -317,7 +318,7 @@ final class WaypointEditScreen extends Screen {
             double dy = position[1] + 0.5 - player.y();
             double dz = position[2] + 0.5 - player.z();
             double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            far = distance < 2 ? "here" : WaypointListScreen.distance(distance);
+            far = distance < 2 ? Lang.tr("here") : WaypointListScreen.distance(distance);
         }
         Font font = this.font;
         int nameWidth = font.width(shownName);

@@ -1,5 +1,6 @@
 package incari.client.ui;
 
+import incari.framework.lang.Lang;
 import incari.framework.setting.ActionSetting;
 import incari.framework.setting.BooleanSetting;
 import incari.framework.setting.ChoiceSetting;
@@ -150,7 +151,8 @@ public final class SettingControls implements SettingVisitor<SettingControls.Con
             button.setTooltip(
                     conflicts.isEmpty()
                             ? null
-                            : Tooltip.create(Component.literal("Also bound to " + String.join(", ", conflicts))));
+                            : Tooltip.create(
+                                    Component.literal(Lang.format("Also bound to %s", String.join(", ", conflicts)))));
         };
         refresh.run();
         return new Control(button, refresh);
@@ -168,7 +170,7 @@ public final class SettingControls implements SettingVisitor<SettingControls.Con
 
     @Override
     public Control visit(GridSetting setting) {
-        Button button = Ui.button(Component.literal("Edit..."), Theme.CONTROL_WIDTH, () -> {
+        Button button = Ui.button(Component.literal(Lang.tr("Edit...")), Theme.CONTROL_WIDTH, () -> {
             Minecraft minecraft = Minecraft.getInstance();
             minecraft.gui.setScreen(new GridScreen(minecraft.gui.screen(), setting));
         });

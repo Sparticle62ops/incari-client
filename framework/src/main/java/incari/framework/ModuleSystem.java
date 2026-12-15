@@ -11,6 +11,7 @@ import incari.framework.game.GamePart;
 import incari.framework.hud.GamePartElement;
 import incari.framework.hud.HudCanvas;
 import incari.framework.hud.HudElement;
+import incari.framework.lang.Lang;
 import incari.framework.online.Online;
 import incari.framework.setting.KeySetting;
 import incari.framework.setting.Setting;
@@ -578,7 +579,9 @@ public final class ModuleSystem {
         }
         if (wasOn) {
             try {
-                game.showMessage(module.name() + " was turned off", "It hit a problem. You can turn it on again.");
+                game.showMessage(
+                        Lang.format("%s was turned off", module.name()),
+                        Lang.tr("It hit a problem. You can turn it on again."));
             } catch (RuntimeException e) {
                 log.warn("Couldn't tell the player module " + module.id() + " was turned off", e);
             }

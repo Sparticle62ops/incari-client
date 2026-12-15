@@ -13,10 +13,8 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  *
- *  Modified for Incari (tools/teavm-patches/README.md): %% and %n no longer take an argument (a
- *  %d after %% read the argument after its own, and past the end of the arguments threw
- *  ArrayIndexOutOfBoundsException); %% honours its width and '-' flag, %n writes the line
- *  separator; and %d of Long.MIN_VALUE or Integer.MIN_VALUE no longer prints two minus signs.
+ *  Modified for Incari (tools/teavm-patches/README.md): %d of Long.MIN_VALUE or
+ *  Integer.MIN_VALUE no longer prints two minus signs.
  */
 package org.teavm.classlib.java.util;
 
@@ -193,27 +191,13 @@ public final class TFormatter implements Closeable, Flushable {
 
                 formatSpecifierStart = index;
                 char specifier = parseFormatSpecifier();
-                if (specifier == '%') {
-                    // Takes no argument, as the JDK's: '%%' mustn't move the argument index.
-                    verifyFlags(specifier, TFormattableFlags.LEFT_JUSTIFY);
-                    if ((flags & TFormattableFlags.LEFT_JUSTIFY) != 0 && width < 0) {
-                        throw new TMissingFormatWidthException(format.substring(formatSpecifierStart, index));
-                    }
-                    if (precision >= 0) {
-                        throw new TIllegalFormatPrecisionException(precision);
-                    }
-                    formatGivenString(false, "%");
+                // %n and %% do not correspond to any argument
+                if (specifier == 'n') {
+                    formatLineSeparator();
                     continue;
                 }
-                if (specifier == 'n') {
-                    // TeaVM has no IllegalFormatWidthException; a width is reported as a flag.
-                    if (flags != 0 || width >= 0) {
-                        throw new TIllegalFormatFlagsException(format.substring(formatSpecifierStart, index));
-                    }
-                    if (precision >= 0) {
-                        throw new TIllegalFormatPrecisionException(precision);
-                    }
-                    out.append(System.lineSeparator());
+                if (specifier == '%') {
+                    formatPercent();
                     continue;
                 }
                 configureFormat();
@@ -274,12 +258,45 @@ public final class TFormatter implements Closeable, Flushable {
                     formatFloat(specifier, false);
                     break;
 
-                case '%':
-                    out.append("%");
-                    break;
                 default:
                     throw new UnknownFormatConversionException(String.valueOf(specifier));
             }
+        }
+
+        private void formatLineSeparator() throws IOException {
+            if (flags != 0) {
+                throw new TIllegalFormatFlagsException(allFlagsToString());
+            }
+            if (width != -1) {
+                throw new TIllegalFormatWidthException(width);
+            }
+            if (precision != -1) {
+                throw new TIllegalFormatPrecisionException(precision);
+            }
+            out.append(System.lineSeparator());
+        }
+
+        private void formatPercent() throws IOException {
+            if ((flags & ~TFormattableFlags.LEFT_JUSTIFY) != 0) {
+                throw new TIllegalFormatFlagsException(allFlagsToString());
+            }
+            if (precision != -1) {
+                throw new TIllegalFormatPrecisionException(precision);
+            }
+            if ((flags & TFormattableFlags.LEFT_JUSTIFY) != 0 && width == -1) {
+                throw new TMissingFormatWidthException("%-%");
+            }
+            formatGivenString(false, "%");
+        }
+
+        private String allFlagsToString() {
+            StringBuilder result = new StringBuilder();
+            for (int i = 0; i < FORMAT_FLAGS.length(); ++i) {
+                if ((flags & (1 << i)) != 0) {
+                    result.append(FORMAT_FLAGS.charAt(i));
+                }
+            }
+            return result.toString();
         }
 
         private void formatFloat(char specifier, boolean upperCase) throws IOException {

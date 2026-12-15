@@ -86,14 +86,16 @@ final class BrowserStore {
 
     private static void open(JSObject store, String root, String lock, AsyncCallback<JSObject> callback) {
         JSObject message = request("open", "root", root, "lock", lock);
-        setInPlace(message, InPlaceFiles.WITHIN);
+        setInPlace(message, InPlaceFiles.WITHIN, InPlaceFiles.REPLAYS, InPlaceFiles.REPLAY);
         call(store, message, callback::complete);
     }
 
+    /** {@link InPlaceFiles}'s rules, as the worker reads them. */
     @JSBody(
-            params = {"message", "within"},
-            script = "message.inPlace = {within: within, suffixes: ['.mca', '.mcc']};")
-    private static native void setInPlace(JSObject message, String within);
+            params = {"message", "within", "replays", "replay"},
+            script = "message.inPlace = [{within: within, suffixes: ['.mca', '.mcc']},"
+                    + " {within: replays, suffixes: [replay]}];")
+    private static native void setInPlace(JSObject message, String within, String replays, String replay);
 
     @JSBody(
             params = {"reply", "index"},
@@ -114,6 +116,25 @@ final class BrowserStore {
     private static void read(JSObject store, String path, AsyncCallback<@Nullable ArrayBuffer> callback) {
         call(store, request("read", "path", path, "path", path), reply -> callback.complete(dataOrNull(reply)));
     }
+
+    /**
+     * {@code length} bytes of a stored file from {@code at} (fewer at its end), or null if it isn't
+     * stored; suspends until read. Only those bytes are read.
+     */
+    @Async
+    static native @Nullable ArrayBuffer readRange(JSObject store, String path, int at, int length);
+
+    private static void readRange(
+            JSObject store, String path, int at, int length, AsyncCallback<@Nullable ArrayBuffer> callback) {
+        JSObject message = request("read", "path", path, "path", path);
+        setRange(message, at, length);
+        call(store, message, reply -> callback.complete(dataOrNull(reply)));
+    }
+
+    @JSBody(
+            params = {"message", "at", "length"},
+            script = "message.at = at; message.length = length;")
+    private static native void setRange(JSObject message, int at, int length);
 
     @JSBody(params = "reply", script = "return reply.data || null;")
     private static native @Nullable ArrayBuffer dataOrNull(JSObject reply);

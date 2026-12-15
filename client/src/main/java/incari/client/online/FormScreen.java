@@ -32,7 +32,7 @@ import org.jspecify.annotations.Nullable;
  * <p>While a request is out, the screen is busy: its main action does nothing and the status line
  * says what it's waiting for. Answers come back on a later tick, on the game thread.
  *
- * <p>English only for now; Incari's screens don't have language files yet.
+ * <p>Text comes in already in the player's language: callers translate it with {@code Lang}.
  */
 abstract class FormScreen extends Screen {
 
@@ -141,7 +141,11 @@ abstract class FormScreen extends Screen {
 
     private void applyScroll() {
         for (int i = 0; i < stacked.size(); i++) {
-            stacked.get(i).setY(baseY[i] - scroll);
+            AbstractWidget widget = stacked.get(i);
+            widget.setY(baseY[i] - scroll);
+            // Wholly off the screen, a widget isn't drawn: a label too long for its button (some
+            // languages') is clipped to the button, and a clip off the window stops the game.
+            widget.visible = widget.getBottom() > 0 && widget.getY() < this.height;
         }
         ScreenPanels.clear(this);
         ScreenPanels.add(this, left - PADDING, top - scroll, CONTENT_WIDTH + 2 * PADDING, panelHeight);

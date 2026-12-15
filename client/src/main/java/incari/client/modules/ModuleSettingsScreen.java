@@ -9,6 +9,7 @@ import incari.client.ui.Ui;
 import incari.framework.Module;
 import incari.framework.ModuleSystem;
 import incari.framework.hud.HudElement;
+import incari.framework.lang.Lang;
 import incari.framework.setting.ActionSetting;
 import incari.framework.setting.Key;
 import incari.framework.setting.KeySetting;
@@ -79,7 +80,7 @@ final class ModuleSettingsScreen extends ListScreen implements SettingControls.K
         addRows(list, controls, module.settings(), rows);
         for (HudElement element : module.hudElements()) {
             if (element.settings().anyShown()) {
-                rows.add(list.heading(Component.literal("HUD: " + element.name())));
+                rows.add(list.heading(Component.literal(Lang.format("HUD: %s", element.name()))));
                 addRows(list, controls, element.settings(), rows);
             }
         }
@@ -101,7 +102,7 @@ final class ModuleSettingsScreen extends ListScreen implements SettingControls.K
                         control.refresh()));
                 continue;
             }
-            Button reset = Ui.button(Component.literal("Reset"), Theme.SMALL_BUTTON_WIDTH, setting::reset);
+            Button reset = Ui.button(Component.literal(Lang.tr("Reset")), Theme.SMALL_BUTTON_WIDTH, setting::reset);
             reset.active = !setting.isDefault();
             rows.add(list.row(
                     Component.literal(setting.name()), setting.description(), List.of(control.widget(), reset), () -> {
@@ -117,7 +118,7 @@ final class ModuleSettingsScreen extends ListScreen implements SettingControls.K
         // Three buttons share the footer's width when the module has a HUD element to place.
         int width = hud ? Theme.FOOTER_BUTTON_WIDTH * 2 / 3 : Theme.FOOTER_BUTTON_WIDTH;
         if (hud) {
-            footer.addChild(Ui.button(Component.literal("Edit HUD"), width, () -> {
+            footer.addChild(Ui.button(Component.literal(Lang.tr("Edit HUD")), width, () -> {
                 // Back to the editor if that's where this came from, rather than one over another.
                 if (parent instanceof HudEditorScreen) {
                     onClose();
@@ -126,7 +127,7 @@ final class ModuleSettingsScreen extends ListScreen implements SettingControls.K
                 }
             }));
         }
-        footer.addChild(Ui.button(Component.literal("Reset All"), width, () -> {
+        footer.addChild(Ui.button(Component.literal(Lang.tr("Reset All")), width, () -> {
             module.settings().resetAll();
             for (HudElement element : module.hudElements()) {
                 element.settings().resetAll();

@@ -14,12 +14,24 @@ public record Cosmetic(String id, Slot slot, String name, boolean free) {
 
     /** Where a cosmetic is worn. An account wears at most one per slot; emotes are played, not worn. */
     public enum Slot {
-        CAPE("cape", "Capes"),
-        HAT("hat", "Hats"),
-        BACK("back", "Wings & Back"),
-        NAMETAG("nametag", "Name Tags"),
-        TRAIL("trail", "Trails"),
-        EMOTE("emote", "Emotes");
+        CAPE(
+                "cape", // wire
+                "Capes"), // lang
+        HAT(
+                "hat", // wire
+                "Hats"), // lang
+        BACK(
+                "back", // wire
+                "Wings & Back"), // lang
+        NAMETAG(
+                "nametag", // wire
+                "Name Tags"), // lang
+        TRAIL(
+                "trail", // wire
+                "Trails"), // lang
+        EMOTE(
+                "emote", // wire
+                "Emotes"); // lang
 
         private final String prefix;
         private final String label;

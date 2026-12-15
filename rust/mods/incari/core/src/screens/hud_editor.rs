@@ -8,6 +8,7 @@ use crate::framework::hud::{ANCHORS, Anchor};
 use crate::framework::setting::Val;
 use crate::icons::Icon;
 use crate::input::{self, keys};
+use crate::lang::{self, tr};
 use crate::panels;
 use crate::screen::{Cx, Go, Screen};
 use crate::theme::{CONTROL_HEIGHT, GAP as CONTROL_GAP};
@@ -31,9 +32,6 @@ const EMPTY_WIDTH: f32 = 224.0;
 const EMPTY_HEIGHT: f32 = 96.0;
 const UNDO_LIMIT: usize = 64;
 const MERGE_MILLIS: f64 = 700.0;
-const HINT: &str =
-    "Drag to move  ·  Scroll to resize  ·  Shift places freely  ·  Right-click for settings";
-const SHORT_HINT: &str = "Drag to move  ·  Scroll to resize";
 /// The size an element is taken to have before it has drawn.
 const UNKNOWN: [f32; 2] = [40.0, 12.0];
 
@@ -178,8 +176,9 @@ impl Screen for HudEditor {
 
         // The toolbar: the title, the snap switch, Reset and Done on one glass bar at the top. It
         // fades away while an element is dragged across it.
-        let title = "HUD Layout";
-        let snap_w = 12.0 + cx.p.width("Snap") + 6.0 + panels::SWITCH_WIDTH;
+        let (title, snap) = (tr("HUD Layout"), tr("Snap"));
+        let title = &*title;
+        let snap_w = 12.0 + cx.p.width(&snap) + 6.0 + panels::SWITCH_WIDTH;
         let bar_w = BAR_PADDING
             + 12.0
             + 5.0
@@ -228,15 +227,15 @@ impl Screen for HudEditor {
         }
         x -= CONTROL_GAP + BUTTON_WIDTH;
         let reset = if self.selected.is_some() {
-            "Reset"
+            tr("Reset")
         } else {
-            "Reset all"
+            tr("Reset all")
         };
         if ui::button(
             cx.p,
             cx.ui,
             [x, cy, BUTTON_WIDTH, CONTROL_HEIGHT],
-            reset,
+            &reset,
             true,
         ) {
             self.reset(cx, &shown);
@@ -254,7 +253,7 @@ impl Screen for HudEditor {
                 if hot { th.button } else { 0 },
             );
         }
-        cx.p.text("Snap", x + 6.0, ty, th.text, false);
+        cx.p.text(&snap, x + 6.0, ty, th.text, false);
         panels::toggle(
             cx.p,
             x + snap_w - 6.0 - panels::SWITCH_WIDTH,
@@ -263,10 +262,9 @@ impl Screen for HudEditor {
             fade,
         );
         if hot {
-            cx.ui.tooltip(
-                "Snap to the screen's sides and middle and to other elements. Hold Shift while \
-                 dragging to place freely.",
-            );
+            cx.ui.tooltip(&*tr(
+                "Snap to the screen's sides and middle and to other elements. Hold Shift while dragging to place freely.",
+            ));
         }
         if cx.ui.clicked(snap_r) {
             self.snapping = !self.snapping;
@@ -608,7 +606,7 @@ impl HudEditor {
         let text = match (self.drag, chosen) {
             (Drag::Move, Some(e)) => {
                 let el = &cx.modules.modules[e.at.0].hud[e.at.1];
-                let label = ANCHORS[anchor_index(el.anchor())].1;
+                let label = tr(ANCHORS[anchor_index(el.anchor())].1);
                 format!(
                     "{label}  ·  {}, {}",
                     el.settings.int("x"),
@@ -617,21 +615,29 @@ impl HudEditor {
             }
             (Drag::Scale, Some(e)) => {
                 let el = &cx.modules.modules[e.at.0].hud[e.at.1];
-                format!(
-                    "Size {}",
-                    crate::framework::hud::format_scale(el.scale() as f64)
+                lang::format(
+                    "Size %s",
+                    &[&crate::framework::hud::format_scale(el.scale() as f64)],
                 )
             }
             (_, Some(e)) => {
                 let el = &cx.modules.modules[e.at.0].hud[e.at.1];
-                let label = ANCHORS[anchor_index(el.anchor())].1;
-                format!(
-                    "{}  ·  {label}  ·  Arrows nudge  ·  Ctrl+Z undoes",
-                    tag_text(cx, e.at)
+                let label = tr(ANCHORS[anchor_index(el.anchor())].1);
+                lang::format(
+                    "%s  ·  %s  ·  Arrows nudge  ·  Ctrl+Z undoes",
+                    &[&tag_text(cx, e.at), &label],
                 )
             }
-            _ if cx.p.width(HINT) + 24.0 <= cx.size[0] => HINT.to_owned(),
-            _ => SHORT_HINT.to_owned(),
+            _ => {
+                let hint = tr(
+                    "Drag to move  ·  Scroll to resize  ·  Shift places freely  ·  Right-click for settings",
+                );
+                if cx.p.width(&hint) + 24.0 <= cx.size[0] {
+                    hint.to_string()
+                } else {
+                    tr("Drag to move  ·  Scroll to resize").to_string()
+                }
+            }
         };
         let w = cx.p.width(&text) + 16.0;
         let x = ((cx.size[0] - w) / 2.0).floor();
@@ -647,9 +653,15 @@ impl HudEditor {
         let y = ((cx.size[1] - EMPTY_HEIGHT) / 2.0).floor();
         panels::panel(cx.p, x, y, EMPTY_WIDTH, EMPTY_HEIGHT, 1.0);
         cx.p.icon(Icon::Layout, x + 12.0, y + 11.0, 12.0, th.accent);
-        cx.p.text("Nothing on the HUD yet", x + 30.0, y + 14.0, th.text, false);
+        cx.p.text(
+            &tr("Nothing on the HUD yet"),
+            x + 30.0,
+            y + 14.0,
+            th.text,
+            false,
+        );
         let lines = cx.p.wrap(
-            "Turn on a module that shows something on the HUD, then place it here.",
+            &tr("Turn on a HUD module, like Toggle Sprint, to place it here."),
             EMPTY_WIDTH - 24.0,
             3,
         );
@@ -662,7 +674,7 @@ impl HudEditor {
             96.0,
             CONTROL_HEIGHT,
         ];
-        if ui::button(cx.p, cx.ui, r, "Modules", true) {
+        if ui::button(cx.p, cx.ui, r, &tr("Modules"), true) {
             cx.go(Go::Replace(Box::new(super::modules::ModuleList::default())));
         }
     }
@@ -678,9 +690,9 @@ fn tag_text(cx: &Cx, at: (usize, usize)) -> String {
     let m = &cx.modules.modules[at.0];
     let e = &m.hud[at.1];
     let name = if m.hud.len() > 1 {
-        format!("{} · {}", m.name, e.name)
+        format!("{} · {}", m.name_tr(), e.name_tr())
     } else {
-        m.name.to_owned()
+        m.name_tr().to_string()
     };
     let scale = e.scale();
     if scale == 1.0 {

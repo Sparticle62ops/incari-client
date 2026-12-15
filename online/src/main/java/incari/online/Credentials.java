@@ -1,5 +1,6 @@
 package incari.online;
 
+import incari.framework.lang.Lang;
 import java.util.Locale;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
@@ -76,33 +77,39 @@ public final class Credentials {
         return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
     }
 
-    /** What's wrong with {@code username}, or null if it's one the service could take. */
+    /**
+     * What's wrong with {@code username}, in the player's language, or null if it's one the service
+     * could take.
+     */
     public static @Nullable String usernameProblem(String username) {
         if (username.length() < MIN_USERNAME || username.length() > MAX_USERNAME) {
-            return "A username is " + MIN_USERNAME + " to " + MAX_USERNAME + " characters";
+            return Lang.format("A username is %s to %s characters", MIN_USERNAME, MAX_USERNAME);
         }
         for (int i = 0; i < username.length(); i++) {
             if (!usernameCharacter(username.charAt(i))) {
-                return "Only letters, digits and underscores";
+                return Lang.tr("Only letters, digits and underscores");
             }
         }
         return null;
     }
 
-    /** What's wrong with {@code password} for {@code username}'s account, or null if it's fine. */
+    /**
+     * What's wrong with {@code password} for {@code username}'s account, in the player's language, or
+     * null if it's fine.
+     */
     public static @Nullable String passwordProblem(String password, String username) {
         if (password.length() < MIN_PASSWORD) {
-            return "At least " + MIN_PASSWORD + " characters";
+            return Lang.format("At least %s characters", MIN_PASSWORD);
         }
         if (password.length() > MAX_PASSWORD) {
-            return "At most " + MAX_PASSWORD + " characters";
+            return Lang.format("At most %s characters", MAX_PASSWORD);
         }
         String lower = password.toLowerCase(Locale.ROOT);
         if (COMMON.contains(lower) || oneCharacter(lower) || counting(lower)) {
-            return "Too common: anyone could guess it";
+            return Lang.tr("Too common: anyone could guess it");
         }
         if (!username.isEmpty() && lower.contains(username.toLowerCase(Locale.ROOT))) {
-            return "Don't put your username in it";
+            return Lang.tr("Don't put your username in it");
         }
         return null;
     }

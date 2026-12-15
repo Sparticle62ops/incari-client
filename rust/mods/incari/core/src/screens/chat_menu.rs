@@ -11,6 +11,7 @@ use crate::color::alpha;
 use crate::draw::Rect;
 use crate::icons::Icon;
 use crate::input::keys;
+use crate::lang::{self, tr};
 use crate::online::social::{Delivery, MessagesFrom, Peer, Request};
 use crate::online::{self, Failure, Outcome, Status, Ticket, avatars, rules, toast};
 use crate::paint::Painter;
@@ -98,7 +99,7 @@ enum Then {
 /// One of the chat header's actions; `warn` for Block's armed second click.
 struct Action {
     icon: Icon,
-    label: &'static str,
+    label: std::rc::Rc<str>,
     kind: ActionKind,
     warn: bool,
 }
@@ -257,7 +258,8 @@ impl ChatMenu {
 
     /// The list, made again when anything online changes: requests, friends, then players here.
     fn build_rows(&mut self) {
-        let revision = online::with(|o| o.revision());
+        // Remade in another language too: the rows hold translated text.
+        let revision = online::with(|o| o.revision()).wrapping_add(lang::generation());
         if revision == self.rows_revision {
             return;
         }
@@ -288,15 +290,15 @@ impl ChatMenu {
 
     fn answered(&mut self, then: Then, outcome: Outcome, now: f64, th: crate::theme::Theme) {
         let failure = outcome.as_ref().err().copied();
-        let message = |f: Option<Failure>| f.map_or("", Failure::message).to_owned();
+        let message = |f: Option<Failure>| f.map_or(String::new(), |f| tr(f.message()).to_string());
         match then {
             Then::Say(success) => match failure {
                 None => self.say(&success, th.positive, now),
-                Some(f) => self.say(f.message(), th.negative, now),
+                Some(f) => self.say(&tr(f.message()), th.negative, now),
             },
             Then::Saved => match failure {
-                None => self.say("Saved.", th.positive, now),
-                Some(f) => self.say(f.message(), th.negative, now),
+                None => self.say(&tr("Saved."), th.positive, now),
+                Some(f) => self.say(&tr(f.message()), th.negative, now),
             },
             Then::BefriendByName(username) => match failure {
                 None => {
@@ -304,22 +306,24 @@ impl ChatMenu {
                         self.friend_draft.clear();
                     }
                     self.say(
-                        &format!("Friend request sent to {username}."),
+                        &lang::format("Friend request sent to %s.", &[&username]),
                         th.positive,
                         now,
                     );
                 }
-                Some(Failure::Rejected) => {
-                    self.say("No Incari account has that username.", th.negative, now)
-                }
-                Some(f) => self.say(f.message(), th.negative, now),
+                Some(Failure::Rejected) => self.say(
+                    &tr("No Incari account has that username."),
+                    th.negative,
+                    now,
+                ),
+                Some(f) => self.say(&tr(f.message()), th.negative, now),
             },
             Then::Unfriend(username) => match failure {
                 None => {
                     self.select(None);
                     self.view = View::Home;
                     self.say(
-                        &format!("Removed {username} from your friends."),
+                        &lang::format("Removed %s from your friends.", &[&username]),
                         th.muted,
                         now,
                     );
@@ -331,7 +335,7 @@ impl ChatMenu {
                     self.select(None);
                     self.view = View::Home;
                     self.say(
-                        &format!("Blocked {label}. Unblock them in Chat Settings."),
+                        &lang::format("Blocked %s. Unblock them in Chat Settings.", &[&label]),
                         th.muted,
                         now,
                     );
@@ -340,7 +344,7 @@ impl ChatMenu {
             },
             Then::Send => {
                 if let Some(f) = failure {
-                    self.say(f.message(), th.negative, now);
+                    self.say(&tr(f.message()), th.negative, now);
                 }
             }
         }
@@ -364,7 +368,7 @@ impl ChatMenu {
         let username = self.friend_draft.clone();
         if rules::username_problem(&username).is_some() {
             self.say(
-                "Type an Incari username: 3 to 16 letters, digits or _.",
+                &tr("Type an Incari username: 3 to 16 letters, digits or _."),
                 th.negative,
                 now,
             );
@@ -422,13 +426,13 @@ impl ChatMenu {
                 let pid =
                     online::with(|o| o.world_players().get(&peer.label).map(|p| p.pid.clone()));
                 let Some(pid) = pid else {
-                    self.say("They've left this server.", th.negative, now);
+                    self.say(&tr("They've left this server."), th.negative, now);
                     return;
                 };
                 let t = online::with(|o| o.befriend_player(&peer.label, &pid));
                 self.pending.push((
                     t,
-                    Then::Say(format!("Friend request sent to {}.", peer.label)),
+                    Then::Say(lang::format("Friend request sent to %s.", &[&peer.label])),
                 ));
             }
             ActionKind::CancelRequest => {
@@ -443,18 +447,21 @@ impl ChatMenu {
         let t = online::with(|o| o.accept(&request.rid));
         self.pending.push((
             t,
-            Then::Say(format!("You and {} are friends now.", request.label)),
+            Then::Say(lang::format(
+                "You and %s are friends now.",
+                &[&request.label],
+            )),
         ));
     }
 
     fn decline(&mut self, request: &Request) {
         let t = online::with(|o| o.decline(&request.rid));
         let said = if request.incoming {
-            "Request declined."
+            tr("Request declined.")
         } else {
-            "Request cancelled."
+            tr("Request cancelled.")
         };
-        self.pending.push((t, Then::Say(said.into())));
+        self.pending.push((t, Then::Say(said.to_string())));
     }
 }
 
@@ -485,17 +492,17 @@ fn rows(o: &online::Online) -> Vec<Row> {
     };
     let requests = social.requests();
     if !requests.is_empty() {
-        rows.push(header("Friend Requests", requests.len()));
+        rows.push(header(&tr("Friend Requests"), requests.len()));
         for request in requests {
             rows.push(Row {
                 header: false,
                 label: request.label.clone(),
                 detail: if request.incoming {
-                    "Wants to be friends"
+                    tr("Wants to be friends")
                 } else {
-                    "Request sent"
+                    tr("Request sent")
                 }
-                .into(),
+                .to_string(),
                 peer: None,
                 request: Some(request),
                 friend: false,
@@ -513,18 +520,21 @@ fn rows(o: &online::Online) -> Vec<Row> {
         } else {
             format!("{on}/{}", friends.len())
         },
-        ..header("Friends", 0)
+        ..header(&tr("Friends"), 0)
     });
     if friends.is_empty() {
-        rows.push(note("No friends yet"));
+        rows.push(note(&tr("No friends yet")));
     }
     for friend in &friends {
         let peer = Peer::new(true, &friend.fid, &friend.username);
         let unread = social.existing(&peer).map_or(0, |c| c.unread());
         let detail = if !friend.online {
-            "Offline".to_owned()
+            tr("Offline").to_string()
         } else {
-            friend.server.clone().unwrap_or_else(|| "Online".into())
+            friend
+                .server
+                .clone()
+                .unwrap_or_else(|| tr("Online").to_string())
         };
         rows.push(Row {
             header: false,
@@ -552,10 +562,10 @@ fn rows(o: &online::Online) -> Vec<Row> {
     }
     names.sort_by(|a, b| online::social::case_insensitive(a, b));
     if !names.is_empty() || o.in_world() {
-        rows.push(header("On This Server", names.len()));
+        rows.push(header(&tr("On This Server"), names.len()));
     }
     if names.is_empty() && o.in_world() {
-        rows.push(note("No other Incari players"));
+        rows.push(note(&tr("No other Incari players")));
     }
     for name in names {
         let player = here.get(&name);
@@ -572,11 +582,11 @@ fn rows(o: &online::Online) -> Vec<Row> {
             header: false,
             label: name,
             detail: if player.is_some() {
-                "Incari player"
+                tr("Incari player")
             } else {
-                "Left the server"
+                tr("Left the server")
             }
-            .into(),
+            .to_string(),
             peer: Some(peer),
             request: None,
             friend: false,
@@ -658,7 +668,7 @@ impl Screen for ChatMenu {
                 cx.p,
                 cx.ui,
                 r,
-                "Add Friend",
+                &tr("Add Friend"),
                 Some(Icon::PersonAdd),
                 "",
                 true,
@@ -671,7 +681,7 @@ impl Screen for ChatMenu {
                 l.px + l.side - PAD - ICON_BUTTON,
                 gy,
                 Icon::Gear,
-                "Chat settings",
+                &tr("Chat settings"),
                 None,
             ) {
                 self.show(View::Settings);
@@ -683,7 +693,7 @@ impl Screen for ChatMenu {
             l.px + l.pw - PAD - ICON_BUTTON,
             close_y,
             Icon::Close,
-            "Close",
+            &tr("Close"),
             None,
         ) {
             cx.go(Go::Back);
@@ -812,27 +822,30 @@ impl ChatMenu {
         let status = online::with(|o| o.status());
         let (title, text) = match status {
             Status::Off => (
-                "Chat isn't available",
-                "Incari accounts aren't available in this version.",
+                tr("Chat isn't available"),
+                tr("Incari accounts aren't available in this version."),
             ),
-            Status::UpdateNeeded => ("Update required", "Update Incari Client to use chat."),
+            Status::UpdateNeeded => (
+                tr("Update required"),
+                tr("Update Incari Client to use chat."),
+            ),
             Status::Connecting => (
-                "Connecting...",
-                "Your network may be blocking Incari. The game works the same without it.",
+                tr("Connecting..."),
+                tr("Your network may be blocking Incari. The game works the same without it."),
             ),
             _ => (
-                "Incari Chat",
-                "Sign in to add friends and message them on any server.",
+                tr("Incari Chat"),
+                tr("Sign in to add friends and message them on any server."),
             ),
         };
-        let lines = cx.p.wrap(text, (l.main_width - 40.0).min(260.0), 64);
+        let lines = cx.p.wrap(&text, (l.main_width - 40.0).min(260.0), 64);
         let button = matches!(status, Status::SignedOut | Status::Connecting);
         let height =
             46.0 + lines.len() as f32 * 10.0 + if button { 6.0 + CONTROL_HEIGHT } else { 0.0 };
         let top = l.py + ((l.ph - height) / 2.0).floor().max(4.0);
         let center = l.main_x + l.main_width / 2.0;
         cx.p.icon(Icon::Chat, center - 12.0, top, 24.0, alpha(th.accent, 0.9));
-        cx.p.centered(title, center, top + 32.0, th.text, false);
+        cx.p.centered(&title, center, top + 32.0, th.text, false);
         let mut y = top + 46.0;
         for line in &lines {
             cx.p.centered(line, center, y, th.muted, false);
@@ -840,10 +853,10 @@ impl ChatMenu {
         }
         let r = [(center - 60.0).floor(), y + 6.0, 120.0, CONTROL_HEIGHT];
         match status {
-            Status::SignedOut if ui::button(cx.p, cx.ui, r, "Sign In", true) => {
+            Status::SignedOut if ui::button(cx.p, cx.ui, r, &tr("Sign In"), true) => {
                 cx.open(Account::default())
             }
-            Status::Connecting if ui::button(cx.p, cx.ui, r, "Try Again", true) => {
+            Status::Connecting if ui::button(cx.p, cx.ui, r, &tr("Try Again"), true) => {
                 online::with(|o| o.retry())
             }
             _ => {}
@@ -853,7 +866,7 @@ impl ChatMenu {
     fn draw_home(&self, p: &mut Painter, l: &Layout) {
         let th = p.theme;
         p.text(
-            "Incari Chat",
+            &tr("Incari Chat"),
             l.main_x + PAD + 4.0,
             l.py + ((HEADER - 8.0) / 2.0).floor(),
             th.text,
@@ -871,20 +884,22 @@ impl ChatMenu {
             )
         });
         let body = if available == Some(false) {
-            "Friends and messages aren't available yet. You can still block and report players."
+            tr("Friends and messages aren't available yet. You can still block and report players.")
         } else if empty {
-            "No friends yet. Add one by their Incari username, or pick an Incari player on this server."
+            tr(
+                "No friends yet. Add one by their Incari username, or pick an Incari player on this server.",
+            )
         } else {
-            "Pick someone on the left to chat."
+            tr("Pick someone on the left to chat.")
         };
         let mut line_y = y + 38.0;
-        for line in p.wrap(body, (l.main_width - 40.0).min(280.0), 64) {
+        for line in p.wrap(&body, (l.main_width - 40.0).min(280.0), 64) {
             p.centered(&line, center, line_y, th.muted, false);
             line_y += 10.0;
         }
         if nobody {
             p.centered(
-                "Messages are off. Turn them on in Chat Settings.",
+                &tr("Messages are off. Turn them on in Chat Settings."),
                 center,
                 line_y + 8.0,
                 th.warning,
@@ -896,7 +911,7 @@ impl ChatMenu {
     fn draw_add_friend(&mut self, cx: &mut Cx, l: &Layout, now: f64) {
         let th = cx.p.theme;
         cx.p.text(
-            "Add Friend",
+            &tr("Add Friend"),
             l.main_x + PAD + 4.0,
             l.py + ((HEADER - 8.0) / 2.0).floor(),
             th.text,
@@ -905,14 +920,16 @@ impl ChatMenu {
         let form_width = (l.main_width - 4.0 * PAD).min(260.0);
         let x = (l.main_x + (l.main_width - form_width) / 2.0).floor();
         let mut y = l.py + HEADER + 16.0;
-        let help = "Ask your friend for their Incari username, or pick a player on this server from the left.";
-        for line in cx.p.wrap(help, form_width, 64) {
+        let help = tr(
+            "Ask your friend for their Incari username, or pick a player on this server from the left.",
+        );
+        for line in cx.p.wrap(&help, form_width, 64) {
             cx.p.text(&line, x, y, th.muted, false);
             y += 10.0;
         }
         if !online::with(|o| o.social().friend_requests()) {
-            let warning = "Your friend requests are off, so nobody can add you.";
-            cx.p.text(warning, x, l.py + HEADER + 112.0, th.warning, false);
+            let warning = tr("Your friend requests are off, so nobody can add you.");
+            cx.p.text(&warning, x, l.py + HEADER + 112.0, th.warning, false);
         }
         if std::mem::take(&mut self.focus_next) {
             cx.ui.focus = Some(INPUT_ID);
@@ -926,7 +943,7 @@ impl ChatMenu {
             INPUT_ID,
             r,
             &mut self.friend_draft,
-            "Their Incari username",
+            &tr("Their Incari username"),
             rules::MAX_USERNAME,
             FieldKind::Username,
         );
@@ -941,7 +958,7 @@ impl ChatMenu {
             cx.p,
             cx.ui,
             button,
-            "Send Friend Request",
+            &tr("Send Friend Request"),
             Some(Icon::PersonAdd),
             "",
             true,
@@ -955,7 +972,7 @@ impl ChatMenu {
     fn draw_settings(&mut self, cx: &mut Cx, l: &Layout) {
         let th = cx.p.theme;
         cx.p.text(
-            "Chat Settings",
+            &tr("Chat Settings"),
             l.main_x + PAD + 4.0,
             l.py + ((HEADER - 8.0) / 2.0).floor(),
             th.text,
@@ -964,14 +981,17 @@ impl ChatMenu {
         let x = l.main_x + 2.0 * PAD;
         let y = l.py + HEADER + 30.0;
         let settings = [
-            ("Who can message you", "Choose who can send you messages."),
             (
-                "Friend requests",
-                "Off: nobody can send you one. You can still send them.",
+                tr("Who can message you"),
+                tr("Choose who can send you messages."),
             ),
             (
-                "Show friends your server",
-                "Friends can see which server you're on.",
+                tr("Friend requests"),
+                tr("Off: nobody can send you one. You can still send them."),
+            ),
+            (
+                tr("Show friends your server"),
+                tr("Friends can see which server you're on."),
             ),
         ];
         let column = l.main_x + l.main_width - PAD * 2.0 - SETTING_CONTROL_WIDTH - 6.0 - x;
@@ -1001,7 +1021,7 @@ impl ChatMenu {
         let control = |dy: f32| -> Rect { [cxr, y + dy, SETTING_CONTROL_WIDTH, CONTROL_HEIGHT] };
         let back = cx.ui.shift;
         let choice = control(0.0);
-        let stepped = if ui::button(cx.p, cx.ui, choice, from.label(), true) {
+        let stepped = if ui::button(cx.p, cx.ui, choice, &tr(from.label()), true) {
             Some(back)
         } else if cx.ui.right_clicked(choice) {
             Some(true)
@@ -1033,7 +1053,7 @@ impl ChatMenu {
             cx.p,
             cx.ui,
             blocked,
-            "Blocked Players",
+            &tr("Blocked Players"),
             Some(Icon::Block),
             "",
             true,
@@ -1050,7 +1070,7 @@ impl ChatMenu {
             cx.p,
             cx.ui,
             account,
-            "Account",
+            &tr("Account"),
             Some(Icon::Person),
             "",
             true,
@@ -1080,13 +1100,17 @@ impl ChatMenu {
         let mut actions = vec![
             Action {
                 icon: Icon::Flag,
-                label: "Report",
+                label: tr("Report"),
                 kind: ActionKind::Report,
                 warn: false,
             },
             Action {
                 icon: Icon::Block,
-                label: if armed { "Click to Block" } else { "Block" },
+                label: if armed {
+                    tr("Click to Block")
+                } else {
+                    tr("Block")
+                },
                 kind: ActionKind::Block,
                 warn: armed,
             },
@@ -1095,7 +1119,7 @@ impl ChatMenu {
             Relation::Friend => {
                 actions.push(Action {
                     icon: Icon::Close,
-                    label: "Unfriend",
+                    label: tr("Unfriend"),
                     kind: ActionKind::Unfriend,
                     warn: false,
                 });
@@ -1106,14 +1130,14 @@ impl ChatMenu {
             Relation::Player if !sent => {
                 actions.push(Action {
                     icon: Icon::PersonAdd,
-                    label: "Add Friend",
+                    label: tr("Add Friend"),
                     kind: ActionKind::AddFriend,
                     warn: false,
                 });
             }
             Relation::Player => actions.push(Action {
                 icon: Icon::Close,
-                label: "Cancel Request",
+                label: tr("Cancel Request"),
                 kind: ActionKind::CancelRequest,
                 warn: false,
             }),
@@ -1121,7 +1145,7 @@ impl ChatMenu {
         }
         let mut right = l.px + l.pw - PAD - ICON_BUTTON - 6.0;
         let width = |p: &Painter, label: &str| 24.0 + p.width(label) + 8.0;
-        let labelled: f32 = actions.iter().map(|a| width(cx.p, a.label) + 4.0).sum();
+        let labelled: f32 = actions.iter().map(|a| width(cx.p, &a.label) + 4.0).sum();
         // Labels while the name has room; on a narrow panel icons with tooltips.
         let icons_only = right - labelled < l.main_x + PAD + 2.0 + AVATAR + 7.0 + MIN_NAME;
         let mut acted = None;
@@ -1129,19 +1153,19 @@ impl ChatMenu {
             if icons_only {
                 let y = l.py + ((HEADER - ICON_BUTTON) / 2.0).floor();
                 let tint = a.warn.then_some(th.negative);
-                if icon_button(cx, right - ICON_BUTTON, y, a.icon, a.label, tint) {
+                if icon_button(cx, right - ICON_BUTTON, y, a.icon, &a.label, tint) {
                     acted = Some(a.kind);
                 }
                 right -= ICON_BUTTON + 4.0;
             } else {
-                let w = width(cx.p, a.label);
+                let w = width(cx.p, &a.label);
                 let r = [
                     right - w,
                     l.py + ((HEADER - CONTROL_HEIGHT) / 2.0).floor(),
                     w,
                     CONTROL_HEIGHT,
                 ];
-                if ui::menu_button(cx.p, cx.ui, r, a.label, Some(a.icon), "", true) {
+                if ui::menu_button(cx.p, cx.ui, r, &a.label, Some(a.icon), "", true) {
                     acted = Some(a.kind);
                 }
                 right -= w + 4.0;
@@ -1168,19 +1192,15 @@ impl ChatMenu {
         cx.p.text(&name, text_x, avatar_y - 1.0, th.text, false);
         let about = match relation {
             Relation::Friend => match &friend {
-                Some(f) if f.online => {
-                    format!(
-                        "Friend · {}",
-                        f.server
-                            .as_ref()
-                            .map_or("online".to_owned(), |s| format!("on {s}"))
-                    )
-                }
-                _ => "Friend · offline".to_owned(),
+                Some(f) if f.online => match &f.server {
+                    Some(server) => lang::format("Friend · on %s", &[server]),
+                    None => tr("Friend · online").to_string(),
+                },
+                _ => tr("Friend · offline").to_string(),
             },
-            Relation::Player if sent => "Friend request sent".into(),
-            Relation::Player => "Incari player on this server".into(),
-            Relation::Gone => "Left the server".into(),
+            Relation::Player if sent => tr("Friend request sent").to_string(),
+            Relation::Player => tr("Incari player on this server").to_string(),
+            Relation::Gone => tr("Left the server").to_string(),
         };
         let about = cx.p.fit(&about, text_width / 0.75).into_owned();
         let about_color = if relation == Relation::Friend {
@@ -1232,9 +1252,12 @@ impl ChatMenu {
                     false,
                 );
                 let start = if peer.friend {
-                    format!("This is the start of your messages with {}.", peer.label)
+                    lang::format(
+                        "This is the start of your messages with %s.",
+                        &[&peer.label],
+                    )
                 } else {
-                    "Messages with players here end when one of you leaves.".to_owned()
+                    tr("Messages with players here end when one of you leaves.").to_string()
                 };
                 let start = cx.p.fit(&start, l.main_width - 50.0).into_owned();
                 cx.p.text(
@@ -1247,7 +1270,7 @@ impl ChatMenu {
             }
         } else if loading {
             cx.p.centered(
-                "Loading...",
+                &tr("Loading..."),
                 l.main_x + l.main_width / 2.0,
                 base - 14.0,
                 th.muted,
@@ -1302,7 +1325,7 @@ impl ChatMenu {
         }
         let field_width = l.main_width - 2.0 * PAD - ICON_BUTTON - 6.0;
         let draft = self.drafts.entry(peer.key()).or_default();
-        let hint = format!("Message @{}", peer.label);
+        let hint = lang::format("Message @%s", &[&peer.label]);
         let r = [l.main_x + PAD, well_y, field_width, INPUT];
         form::field(
             cx.p,
@@ -1322,7 +1345,7 @@ impl ChatMenu {
             l.main_x + l.main_width - PAD - ICON_BUTTON,
             send_y,
             Icon::Send,
-            "Send",
+            &tr("Send"),
             None,
         );
         if send || acted.is_some() {
@@ -1341,7 +1364,8 @@ impl ChatMenu {
     /// Wraps the conversation into lines, grouping each run of one person's messages under one head.
     fn lay_out_lines(&mut self, p: &Painter, l: &Layout, peer: &Peer) {
         let text_width = l.main_width - 2.0 * PAD - 4.0 - AVATAR - 7.0 - 6.0;
-        let revision = online::with(|o| o.social().revision());
+        // The lines hold translated text ("Today at", "Not delivered"): made again in another language.
+        let revision = online::with(|o| o.social().revision()).wrapping_add(lang::generation());
         let key = (revision, text_width as i32, peer.key());
         if self.lines_key.as_ref() == Some(&key) {
             return;
@@ -1350,7 +1374,9 @@ impl ChatMenu {
         self.lines.clear();
         let th = p.theme;
         let (me, messages, now, offset) = online::with(|o| {
-            let me = o.account_name().unwrap_or("You").to_owned();
+            let me = o
+                .account_name()
+                .map_or_else(|| tr("You").to_string(), str::to_owned);
             let messages = o
                 .social()
                 .existing(peer)
@@ -1406,7 +1432,7 @@ impl ChatMenu {
                     name: String::new(),
                     mine: true,
                     time: String::new(),
-                    text: "Not delivered".into(),
+                    text: tr("Not delivered").to_string(),
                     color: alpha(th.negative, 0.7),
                     y,
                 });
@@ -1503,7 +1529,7 @@ fn draw_row(cx: &mut Cx, l: &Layout, row: &Row, y: f32, chosen: Option<&Peer>) {
     cx.p.text(&name, text_x, y + 3.0, name_color, false);
     let (detail, detail_color) = if !row.friend && row.request.is_none() && row.online {
         // A player here, not a friend: a small tag says where they're from.
-        ("On this server".to_owned(), alpha(th.accent, 0.8))
+        (tr("On this server").to_string(), alpha(th.accent, 0.8))
     } else {
         (row.detail.clone(), alpha(th.muted, 0.75))
     };
@@ -1541,16 +1567,18 @@ fn draw_strip(p: &mut Painter, l: &Layout) {
     let y = l.py + l.ph - STRIP + ((STRIP - AVATAR) / 2.0).floor();
     let x = l.px + PAD;
     let (label, signed_in, state) = online::with(|o| {
-        let label = o.account_name().unwrap_or("Not signed in").to_owned();
+        let label = o
+            .account_name()
+            .map_or_else(|| tr("Not signed in").to_string(), str::to_owned);
         let state = match o.status() {
             Status::SignedIn if o.social().messages_from() == MessagesFrom::Nobody => {
-                "Messages off"
+                tr("Messages off")
             }
-            Status::SignedIn => "Online",
-            Status::Connecting => "Connecting...",
-            Status::SignedOut => "Signed out",
-            Status::UpdateNeeded => "Update needed",
-            Status::Off => "Unavailable",
+            Status::SignedIn => tr("Online"),
+            Status::Connecting => tr("Connecting..."),
+            Status::SignedOut => tr("Signed out"),
+            Status::UpdateNeeded => tr("Update needed"),
+            Status::Off => tr("Unavailable"),
         };
         (label, o.signed_in(), state)
     });
@@ -1560,7 +1588,7 @@ fn draw_strip(p: &mut Painter, l: &Layout) {
     let shown = p.fit(&label, text_width).into_owned();
     p.text(&shown, x + AVATAR + 6.0, y - 1.0, th.text, false);
     p.text_scaled(
-        state,
+        &state,
         x + AVATAR + 6.0,
         y + 10.0,
         alpha(th.muted, 0.85),
@@ -1578,10 +1606,10 @@ pub fn time(at: i64, now: i64, offset: i64) -> String {
     let minutes = local_at.rem_euclid(DAY) / 60_000;
     let clock = format!("{:02}:{:02}", minutes / 60, minutes % 60);
     if day == today {
-        return format!("Today at {clock}");
+        return lang::format("Today at %s", &[&clock]);
     }
     if day == today - 1 {
-        return format!("Yesterday at {clock}");
+        return lang::format("Yesterday at %s", &[&clock]);
     }
     let (y, m, d) = civil(day);
     format!("{m}/{d}/{y} {clock}")

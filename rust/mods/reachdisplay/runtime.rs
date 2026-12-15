@@ -12,7 +12,8 @@ pub const ELEMENT: &str = "reach";
 /// sample too.
 pub const SURVIVAL_REACH: f64 = 3.0;
 
-/// "3.04 blocks", with `decimals` places (1 to 3), rounded half up as the Java module does.
+/// "3.04 blocks", with `decimals` places (1 to 3), rounded half up as the Java module does, in the
+/// player's language.
 pub fn text(reach: f64, decimals: i32) -> String {
     let (scale, places) = match decimals {
         ..=1 => (10, 1),
@@ -20,14 +21,18 @@ pub fn text(reach: f64, decimals: i32) -> String {
         _ => (1000, 3),
     };
     let whole = (reach * scale as f64 + 0.5).floor() as i64;
-    format!("{}.{:0places$} blocks", whole / scale, whole % scale)
+    let number = format!("{}.{:0places$}", whole / scale, whole % scale);
+    incari_core::lang::format("%s blocks", &[&number])
 }
+
+/// What the shown text was made from: the reach's bits, the decimals and the language.
+type TextKey = (u64, i32, u64);
 
 // The window's thread only: the attack, the frame and the HUD all run there. The last hit's reach
 // and its age in seconds.
 thread_local! {
     static LAST: std::cell::Cell<Option<(f64, f32)>> = const { std::cell::Cell::new(None) };
-    static TEXT: std::cell::RefCell<(Option<(u64, i32)>, String)> =
+    static TEXT: std::cell::RefCell<(Option<TextKey>, String)> =
         const { std::cell::RefCell::new((None, String::new())) };
 }
 
@@ -57,12 +62,12 @@ pub fn far(reach: Option<f64>, mark: bool) -> bool {
     mark && reach.is_some_and(|r| r > SURVIVAL_REACH)
 }
 
-/// Calls `f` with `text(reach, decimals)`, made again only when one of them changed. Hot path,
-/// don't allocate.
+/// Calls `f` with `text(reach, decimals)`, made again only when one of them (or the language)
+/// changed. Hot path, don't allocate.
 pub fn with_text<R>(reach: f64, decimals: i32, f: impl FnOnce(&str) -> R) -> R {
     TEXT.with(|cell| {
         let mut cached = cell.borrow_mut();
-        let key = (reach.to_bits(), decimals);
+        let key = (reach.to_bits(), decimals, incari_core::lang::generation());
         if cached.0 != Some(key) {
             *cached = (Some(key), text(reach, decimals));
         }

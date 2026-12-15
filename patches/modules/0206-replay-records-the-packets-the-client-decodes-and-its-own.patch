@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: incari-client <335801235+incari-client@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 09:51:00 -0500
+Subject: [PATCH] modules: Replay records the packets the client decodes and
+ its own swings
+
+Signed-off-by: bedrock3359 <181285672+nobuildersnotools@users.noreply.github.com>
+
+diff --git a/src/main/java/net/minecraft/network/PacketDecoder.java b/src/main/java/net/minecraft/network/PacketDecoder.java
+index 662c7502cbb783cfdabce874c0dadf67c80e9061..dbf8d0a3db13244d9ef73a95f0c66cda6e9ac1f5 100644
+--- a/src/main/java/net/minecraft/network/PacketDecoder.java
++++ b/src/main/java/net/minecraft/network/PacketDecoder.java
+@@ -54,2 +54,5 @@
+         out.add(packet);
++        // Incari start: a replay records what the client decodes (ADR 0078)
++        incari.client.replay.ReplayTap.decoded(ctx, this.protocolInfo, packet, input, readableBytes);
++        // Incari end
+         if (LOGGER.isDebugEnabled()) {
+diff --git a/src/main/java/net/minecraft/world/entity/LivingEntity.java b/src/main/java/net/minecraft/world/entity/LivingEntity.java
+index 4efd7513dc444c189740ac234fc07b28ddf50046..506d707938ec80086d9db9b3e20c5aeb9585595e 100644
+--- a/src/main/java/net/minecraft/world/entity/LivingEntity.java
++++ b/src/main/java/net/minecraft/world/entity/LivingEntity.java
+@@ -2039,2 +2039,5 @@
+         if (this.swingState.startIfAble(hand, animation, this.getModifiedSwingDuration(animation))) {
++            // Incari start: a replay records the player's own swings, which no server sends back (ADR 0078)
++            incari.client.replay.ReplayTap.swung(this, hand, animation);
++            // Incari end
+             if (this.level() instanceof ServerLevel serverLevel) {

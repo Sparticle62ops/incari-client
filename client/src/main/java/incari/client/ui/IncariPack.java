@@ -1,6 +1,8 @@
 package incari.client.ui;
 
 import com.mojang.logging.LogUtils;
+import incari.framework.lang.Lang;
+import incari.net.NetText;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,6 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackLocationInfo;
@@ -32,7 +35,8 @@ import org.slf4j.Logger;
 
 /**
  * Incari's own resources, as a resource pack that's always on, above the game's and any the
- * player picks: the client's font, and whatever else the look needs from the game's resource system.
+ * player picks: the client's font, its text in other languages ({@code assets/incari/lang/}, ADR
+ * 0079), and whatever else the look needs from the game's resource system.
  * Its files are class-path resources under {@value #ROOT}, listed in {@code files.txt} there (the
  * browser's class path can't be listed); a line {@code <path> = <file>} serves one of Incari's files
  * at another path, which is how the game's default font is replaced without a file under {@code
@@ -49,6 +53,15 @@ public final class IncariPack implements RepositorySource {
     private static final PackLocationInfo LOCATION =
             new PackLocationInfo("incari", Component.literal("Incari"), PackSource.BUILT_IN, Optional.empty());
 
+    static {
+        // Incari's text is keyed by its English (ADR 0079): the game's language, which reads this
+        // pack's assets/incari/lang/ with the rest, gives the English back when it has none.
+        // Language.getInstance() is looked up each time: the game makes a new one on every reload.
+        Lang.install(english -> Language.getInstance().getOrDefault(english, english));
+        // net can't see Lang (module-boundaries.txt): its text comes through here.
+        NetText.install(Lang::format);
+    }
+
     /** The pack's paths, each with the class-path file served for it. */
     private static @Nullable Map<String, String> files;
 
@@ -57,7 +70,10 @@ public final class IncariPack implements RepositorySource {
     @Override
     public void loadPacks(Consumer<Pack> result) {
         Pack.Metadata metadata = new Pack.Metadata(
-                Component.literal("The client's look"), PackCompatibility.COMPATIBLE, FeatureFlagSet.of(), List.of());
+                Component.literal(Lang.tr("The client's look")),
+                PackCompatibility.COMPATIBLE,
+                FeatureFlagSet.of(),
+                List.of());
         Pack.ResourcesSupplier resources = new Pack.ResourcesSupplier() {
             @Override
             public Resources openMetadata(PackLocationInfo location) {

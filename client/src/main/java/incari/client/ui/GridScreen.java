@@ -1,6 +1,7 @@
 package incari.client.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import incari.framework.lang.Lang;
 import incari.framework.setting.GridSetting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -46,9 +47,9 @@ public final class GridScreen extends Screen {
         int buttonsY = gridY + side + PAD + 4;
         int buttonWidth = Theme.SMALL_BUTTON_WIDTH + 10;
         int left = this.width / 2 - (buttonWidth * 3 + Theme.GAP * 2) / 2;
-        addRenderableWidget(Ui.button(Component.literal("Clear"), buttonWidth, setting::clear))
+        addRenderableWidget(Ui.button(Component.literal(Lang.tr("Clear")), buttonWidth, setting::clear))
                 .setPosition(left, buttonsY);
-        addRenderableWidget(Ui.button(Component.literal("Reset"), buttonWidth, setting::reset))
+        addRenderableWidget(Ui.button(Component.literal(Lang.tr("Reset")), buttonWidth, setting::reset))
                 .setPosition(left + buttonWidth + Theme.GAP, buttonsY);
         Button done = Ui.button(CommonComponents.GUI_DONE, buttonWidth, this::onClose);
         done.setPosition(left + (buttonWidth + Theme.GAP) * 2, buttonsY);
@@ -63,7 +64,7 @@ public final class GridScreen extends Screen {
         Ui.caption(
                 graphics,
                 this.font,
-                Component.literal("Click or drag to draw, right-click to erase"),
+                Component.literal(Lang.tr("Click or drag to draw, right-click to erase")),
                 this.width / 2,
                 22);
         Panels.panel(graphics, gridX - PAD, gridY - PAD, side + PAD * 2, side + PAD * 2, 1);

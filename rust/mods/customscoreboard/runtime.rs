@@ -13,8 +13,14 @@ pub const ELEMENT: &str = "sidebar";
 /// The editor's sample while the server sends no sidebar: its size (Java's `GameParts.measure`),
 /// title and lines.
 pub const SAMPLE: [f32; 2] = [80.0, 36.0];
-pub const SAMPLE_TITLE: &str = "Scoreboard";
-pub const SAMPLE_LINES: [(&str, &str); 3] = [("Kills", "12"), ("Deaths", "3"), ("Coins", "250")];
+/// In English (`lang::tr` where they're shown).
+pub const SAMPLE_TITLE: &str = "Scoreboard"; // lang
+pub const SAMPLE_NAMES: [&str; 3] = [
+    "Kills",  // lang
+    "Deaths", // lang
+    "Coins",  // lang
+];
+pub const SAMPLE_SCORES: [&str; 3] = ["12", "3", "250"];
 
 /// The offset that puts a sidebar the game would draw at `bounds` (`[x, y, w, h]`), scaled `s`
 /// about its top right as Horizon scales it, with its top left at `at`.

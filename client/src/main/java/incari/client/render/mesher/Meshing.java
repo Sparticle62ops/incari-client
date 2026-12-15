@@ -430,6 +430,12 @@ public final class Meshing {
             return t;
         }
         synchronized (Meshing.class) {
+            if (tablesFor != s && !failed && t != null && sameInputs(tablesFor, s)) {
+                // A new compiler over the same models: a level change (a dimension, a server
+                // switch). Rebuilding would stall every section for seconds with a player's pack,
+                // which the disk cache doesn't keep.
+                tablesFor = s;
+            }
             if (tablesFor != s && !failed) {
                 try {
                     // Read first: if the atlas is rebuilt while the tables are, they're the older ones.
@@ -457,5 +463,20 @@ public final class Meshing {
             }
             return failed ? null : tables;
         }
+    }
+
+    /**
+     * Whether tables built for {@code built} describe {@code next} too: the same model, fluid and
+     * colour objects (a resource reload makes new ones), the same options, and the same atlas.
+     */
+    @SuppressWarnings("ReferenceEquality") // a reload makes new model sets; identity is the test
+    private static boolean sameInputs(@Nullable Settings built, Settings next) {
+        return built != null
+                && built.models() == next.models()
+                && built.fluids() == next.fluids()
+                && built.colors() == next.colors()
+                && built.ambientOcclusion() == next.ambientOcclusion()
+                && built.cutoutLeaves() == next.cutoutLeaves()
+                && tablesGeneration == AnimatedSprites.generation();
     }
 }

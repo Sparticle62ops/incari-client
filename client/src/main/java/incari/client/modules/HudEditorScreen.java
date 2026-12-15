@@ -15,6 +15,7 @@ import incari.framework.ModuleSystem;
 import incari.framework.hud.Anchor;
 import incari.framework.hud.HudCanvas;
 import incari.framework.hud.HudElement;
+import incari.framework.lang.Lang;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
@@ -77,13 +78,6 @@ final class HudEditorScreen extends Screen {
     private static final long MERGE_MILLIS = 700;
 
     private static final int NO_GUIDE = Integer.MIN_VALUE;
-
-    private static final Component TITLE = Component.literal("HUD Layout");
-    private static final Component RESET_ONE = Component.literal("Reset");
-    private static final Component RESET_ALL = Component.literal("Reset all");
-    private static final String HINT =
-            "Drag to move  ·  Scroll to resize  ·  Shift places freely  ·  Right-click for settings";
-    private static final String SHORT_HINT = "Drag to move  ·  Scroll to resize";
 
     /** Whether dragging snaps; kept between visits. */
     private static boolean snapping = true;
@@ -153,10 +147,14 @@ final class HudEditorScreen extends Screen {
     private int barWidth;
     private boolean empty;
     private @Nullable Button reset;
+    /** The reset button's two words, made once a visit: the toolbar sets one each frame. */
+    private final Component resetOne = Component.literal(Lang.tr("Reset"));
+
+    private final Component resetAll = Component.literal(Lang.tr("Reset all"));
     private final List<AbstractButton> barWidgets = new ArrayList<>();
 
     HudEditorScreen(@Nullable Screen parent, ModuleSystem system) {
-        super(TITLE);
+        super(Component.literal(Lang.tr("HUD Layout")));
         this.parent = parent;
         this.system = system;
     }
@@ -191,11 +189,13 @@ final class HudEditorScreen extends Screen {
         // The toolbar: the title, the snap switch, Reset and Done on one glass bar at the top.
         barWidgets.clear();
         SnapSwitch snap = new SnapSwitch();
-        snap.setTooltip(Ui.tooltip("Snap to the screen's sides and middle and to other elements. "
-                + "Hold Shift while dragging to place freely."));
-        Button resetButton = Ui.button(RESET_ALL, BUTTON_WIDTH, this::reset);
+        snap.setTooltip(
+                Ui.tooltip(
+                        Lang.tr(
+                                "Snap to the screen's sides and middle and to other elements. Hold Shift while dragging to place freely.")));
+        Button resetButton = Ui.button(resetAll, BUTTON_WIDTH, this::reset);
         Button done = Ui.button(CommonComponents.GUI_DONE, BUTTON_WIDTH, this::onClose);
-        int titleWidth = 12 + 5 + font.width(TITLE);
+        int titleWidth = 12 + 5 + font.width(this.title);
         barWidth = BAR_PADDING + titleWidth + 14 + snap.getWidth() + 10 + BUTTON_WIDTH + Theme.GAP + BUTTON_WIDTH + 4;
         barX = (width - barWidth) / 2;
         barY = 6;
@@ -213,7 +213,7 @@ final class HudEditorScreen extends Screen {
         }
 
         if (empty) {
-            Button modules = Ui.button(Component.literal("Modules"), 96, this::backToModules);
+            Button modules = Ui.button(Component.literal(Lang.tr("Modules")), 96, this::backToModules);
             modules.setPosition(
                     (width - 96) / 2, (height - EMPTY_HEIGHT) / 2 + EMPTY_HEIGHT - 10 - Theme.CONTROL_HEIGHT);
             addRenderableWidget(modules);
@@ -251,12 +251,15 @@ final class HudEditorScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        // The world (or the menus' photo) and the game's HUD, blurred in either preset: they're
-        // the backdrop the elements are placed against, not what's being placed.
-        if (minecraft.level == null && !BackdropCache.reusing()) {
+        // The world and the game's HUD, blurred in either preset: they're the backdrop the
+        // elements are placed against, not what's being placed. Out of a world it's the menus'
+        // photo, already blurred and drawn every frame. It's drawn in this stratum, after the
+        // blur, so blurring would keep an empty screen and show it between refreshes.
+        if (minecraft.level == null) {
             MenuBackdrop.extract(graphics, width, height);
+        } else {
+            Panels.blurBehind(graphics);
         }
-        Panels.blurBehind(graphics);
         graphics.fillGradient(0, 0, width, height, Theme.EDITOR_TINT_TOP, Theme.EDITOR_TINT_BOTTOM);
     }
 
@@ -291,13 +294,13 @@ final class HudEditorScreen extends Screen {
         int textY = barY + (BAR_HEIGHT - 7) / 2;
         Icons.LAYOUT.draw(
                 graphics, barX + BAR_PADDING, barY + (BAR_HEIGHT - 12) / 2, 12, Panels.alpha(Theme.ACCENT, fade));
-        graphics.text(font, TITLE, barX + BAR_PADDING + 17, textY, Panels.alpha(Theme.TEXT, fade), false);
+        graphics.text(font, this.title, barX + BAR_PADDING + 17, textY, Panels.alpha(Theme.TEXT, fade), false);
         for (AbstractButton widget : barWidgets) {
             widget.setAlpha(fade);
         }
         Button resetButton = reset;
         if (resetButton != null) {
-            resetButton.setMessage(selected >= 0 ? RESET_ONE : RESET_ALL);
+            resetButton.setMessage(selected >= 0 ? resetOne : resetAll);
         }
         if (empty) {
             extractEmpty(graphics);
@@ -475,12 +478,17 @@ final class HudEditorScreen extends Screen {
                     + element.offsetY().get();
         } else if (drag == Drag.SCALE && selected >= 0) {
             HudElement element = elements.get(selected);
-            text = "Size " + element.scale().format(element.scale().get());
+            text = Lang.format("Size %s", element.scale().format(element.scale().get()));
         } else if (selected >= 0) {
             HudElement element = elements.get(selected);
-            text = tag(selected) + "  ·  " + element.anchor().label() + "  ·  Arrows nudge  ·  Ctrl+Z undoes";
+            text = Lang.format(
+                    "%s  ·  %s  ·  Arrows nudge  ·  Ctrl+Z undoes",
+                    tag(selected), element.anchor().label());
         } else {
-            text = font.width(HINT) + 24 <= width ? HINT : SHORT_HINT;
+            // Lang.tr doesn't allocate: fine each frame.
+            String hint =
+                    Lang.tr("Drag to move  ·  Scroll to resize  ·  Shift places freely  ·  Right-click for settings");
+            text = font.width(hint) + 24 <= width ? hint : Lang.tr("Drag to move  ·  Scroll to resize");
         }
         int w = font.width(text) + 16;
         int x = (width - w) / 2;
@@ -495,10 +503,11 @@ final class HudEditorScreen extends Screen {
         int y = (height - EMPTY_HEIGHT) / 2;
         Panels.panel(graphics, x, y, EMPTY_WIDTH, EMPTY_HEIGHT, 1.0F);
         Icons.LAYOUT.draw(graphics, x + 12, y + 11, 12, Theme.ACCENT);
-        graphics.text(font, "Nothing on the HUD yet", x + 30, y + 14, Theme.TEXT, false);
+        graphics.text(font, Lang.tr("Nothing on the HUD yet"), x + 30, y + 14, Theme.TEXT, false);
         int lineY = y + 31;
         for (FormattedCharSequence line : font.split(
-                Component.literal("Turn on a HUD module, like Toggle Sprint, to place it here."), EMPTY_WIDTH - 24)) {
+                Component.literal(Lang.tr("Turn on a HUD module, like Toggle Sprint, to place it here.")),
+                EMPTY_WIDTH - 24)) {
             graphics.text(font, line, x + 12, lineY, Theme.MUTED, false);
             lineY += 10;
         }
@@ -814,15 +823,17 @@ final class HudEditorScreen extends Screen {
     /** The toolbar's switch: whether dragging snaps. */
     private static final class SnapSwitch extends AbstractButton {
 
-        private static final Component LABEL = Component.literal("Snap");
-
         SnapSwitch() {
+            this(Component.literal(Lang.tr("Snap")));
+        }
+
+        private SnapSwitch(Component label) {
             super(
                     0,
                     0,
-                    net.minecraft.client.Minecraft.getInstance().font.width(LABEL) + 6 + Panels.SWITCH_WIDTH + 8,
+                    net.minecraft.client.Minecraft.getInstance().font.width(label) + 6 + Panels.SWITCH_WIDTH + 8,
                     Theme.CONTROL_HEIGHT,
-                    LABEL);
+                    label);
         }
 
         @Override

@@ -1,5 +1,7 @@
 package incari.framework.setting;
 
+import incari.framework.lang.Lang;
+
 /**
  * A button in the settings screen that does something rather than holding a value: Waypoints'
  * "Manage waypoints". Nothing is stored; the profile leaves it out.
@@ -23,7 +25,7 @@ public final class ActionSetting extends Setting<ActionSetting> {
 
     /** What the button says. */
     public String label() {
-        return label;
+        return Lang.tr(label);
     }
 
     /** Presses the button. */

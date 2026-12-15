@@ -1,6 +1,7 @@
 package incari.client.online;
 
 import incari.client.ui.Theme;
+import incari.framework.lang.Lang;
 import incari.online.Credentials;
 import incari.online.Failure;
 import incari.online.OnlineService;
@@ -26,7 +27,7 @@ final class BlockedPlayersScreen extends FormScreen {
     private @Nullable EditBox username;
 
     BlockedPlayersScreen(Screen parent) {
-        super("Blocked Players", parent);
+        super(Lang.tr("Blocked Players"), parent);
     }
 
     @Override
@@ -35,30 +36,32 @@ final class BlockedPlayersScreen extends FormScreen {
             load();
         }
         text(
-                "Blocked players can't send you friend requests or messages, and you won't see each "
-                        + "other as Incari players. They aren't told.",
+                Lang.tr(
+                        "Blocked players can't send you friend requests or messages, and you won't see each other as Incari players. They aren't told."),
                 Theme.MUTED);
 
-        username = usernameField("Block by Incari username");
-        row(new String[] {"Block", "Report"}, new Runnable[] {this::blockByName, this::reportByName});
+        username = usernameField(Lang.tr("Block by Incari username"));
+        row(new String[] {Lang.tr("Block"), Lang.tr("Report")}, new Runnable[] {this::blockByName, this::reportByName});
         onSubmit(this::blockByName);
         // Laid out again as the list loads: typing stays in the field.
         setInitialFocus(username);
 
         List<OnlineService.Block> list = blocks;
         if (list == null) {
-            centred("Loading...", Theme.MUTED);
+            centred(Lang.tr("Loading..."), Theme.MUTED);
         } else if (list.isEmpty()) {
-            centred("You haven't blocked anyone.", Theme.MUTED);
+            centred(Lang.tr("You haven't blocked anyone."), Theme.MUTED);
         } else {
             int pages = (list.size() + PAGE - 1) / PAGE;
             page = Math.min(page, pages - 1);
-            centred("Blocked" + (pages > 1 ? " (" + (page + 1) + " of " + pages + ")" : ""), Theme.TEXT);
+            centred(pages > 1 ? Lang.format("Blocked (%s of %s)", page + 1, pages) : Lang.tr("Blocked"), Theme.TEXT);
             for (OnlineService.Block block : list.subList(page * PAGE, Math.min(list.size(), (page + 1) * PAGE))) {
-                item(block.label(), new String[] {"Unblock"}, new Runnable[] {() -> unblock(block)});
+                item(block.label(), new String[] {Lang.tr("Unblock")}, new Runnable[] {() -> unblock(block)});
             }
             if (pages > 1) {
-                row(new String[] {"Previous", "Next"}, new Runnable[] {() -> turn(-1, pages), () -> turn(1, pages)});
+                row(
+                        new String[] {Lang.tr("Previous"), Lang.tr("Next")},
+                        new Runnable[] {() -> turn(-1, pages), () -> turn(1, pages)});
             }
         }
         statusLine();
@@ -93,16 +96,16 @@ final class BlockedPlayersScreen extends FormScreen {
         }
         String name = box.getValue();
         if (Credentials.usernameProblem(name) != null) {
-            problem("Type an Incari username.");
+            problem(Lang.tr("Type an Incari username."));
             return;
         }
-        sending("Blocking...");
+        sending(Lang.tr("Blocking..."));
         online.blockUsername(name, result -> {
             if (answered(result)) {
                 box.setValue("");
                 load();
                 // Said the same whether or not the account exists: the list shows what was blocked.
-                status("Done.", Theme.POSITIVE);
+                status(Lang.tr("Done."), Theme.POSITIVE);
             }
         });
     }
@@ -110,7 +113,7 @@ final class BlockedPlayersScreen extends FormScreen {
     private void reportByName() {
         EditBox box = username;
         if (box == null || Credentials.usernameProblem(box.getValue()) != null) {
-            problem("Type the Incari username to report.");
+            problem(Lang.tr("Type the Incari username to report."));
             return;
         }
         show(ReportScreen.username(this, box.getValue()));
@@ -120,7 +123,7 @@ final class BlockedPlayersScreen extends FormScreen {
         if (busy()) {
             return;
         }
-        sending("Unblocking...");
+        sending(Lang.tr("Unblocking..."));
         online.unblock(block, result -> {
             if (answered(result)) {
                 List<OnlineService.Block> list = blocks;
@@ -129,7 +132,7 @@ final class BlockedPlayersScreen extends FormScreen {
                     rest.remove(block);
                     blocks = List.copyOf(rest);
                 }
-                status("Unblocked " + block.label() + ".", Theme.POSITIVE);
+                status(Lang.format("Unblocked %s.", block.label()), Theme.POSITIVE);
                 rebuildWidgets();
             }
         });

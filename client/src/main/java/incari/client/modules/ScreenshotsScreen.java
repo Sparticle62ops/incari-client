@@ -8,6 +8,7 @@ import incari.client.ui.Panels;
 import incari.client.ui.RoundRects;
 import incari.client.ui.Theme;
 import incari.client.ui.Ui;
+import incari.framework.lang.Lang;
 import incari.platform.api.PlatformShell;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -68,10 +69,11 @@ final class ScreenshotsScreen extends Screen {
 
     /** How the grid is ordered. */
     private enum Sort {
-        NEWEST("Newest first"),
-        OLDEST("Oldest first"),
-        NAME("By name");
+        NEWEST("Newest first"), // lang
+        OLDEST("Oldest first"), // lang
+        NAME("By name"); // lang
 
+        /** English: translated where it's shown. */
         private final String label;
 
         Sort(String label) {
@@ -122,10 +124,13 @@ final class ScreenshotsScreen extends Screen {
     private int fullHeight;
     private @Nullable EditBox nameField;
     private @Nullable String status;
+    private @Nullable Component gridCaptionMade;
+    private @Nullable String gridCaptionTemplate;
+    private int gridCaptionCount = -1;
     private int made;
 
     ScreenshotsScreen(@Nullable Screen parent, Path gameDirectory) {
-        super(Component.literal("Screenshots"));
+        super(Component.literal(Lang.tr("Screenshots")));
         this.parent = parent;
         this.folder = gameDirectory.resolve("screenshots");
         reload();
@@ -186,7 +191,7 @@ final class ScreenshotsScreen extends Screen {
         bottom = BOTTOM;
         int y = this.height - BOTTOM + 7;
         List<Button> footer = new ArrayList<>();
-        footer.add(Ui.button(Component.literal(sort.label), FOOTER_BUTTON, () -> {
+        footer.add(Ui.button(Component.literal(Lang.tr(sort.label)), FOOTER_BUTTON, () -> {
             sort = switch (sort) {
                 case NEWEST -> Sort.OLDEST;
                 case OLDEST -> Sort.NAME;
@@ -195,20 +200,23 @@ final class ScreenshotsScreen extends Screen {
             order();
             rebuildWidgets();
         }));
-        footer.add(Ui.button(Component.literal(selecting ? "Done selecting" : "Select"), FOOTER_BUTTON, () -> {
-            selecting = !selecting;
-            if (!selecting) {
-                shots.forEach(shot -> shot.selected = false);
-            }
-            rebuildWidgets();
-        }));
+        footer.add(Ui.button(
+                Component.literal(selecting ? Lang.tr("Done selecting") : Lang.tr("Select")), FOOTER_BUTTON, () -> {
+                    selecting = !selecting;
+                    if (!selecting) {
+                        shots.forEach(shot -> shot.selected = false);
+                    }
+                    rebuildWidgets();
+                }));
         if (selecting) {
-            Button download =
-                    Ui.button(Component.literal("Download " + selectedCount()), FOOTER_BUTTON, this::downloadSelected);
+            Button download = Ui.button(
+                    Component.literal(Lang.format("Download %s", selectedCount())),
+                    FOOTER_BUTTON,
+                    this::downloadSelected);
             download.active = selectedCount() > 0;
             footer.add(download);
         } else if (shell.showsFolders()) {
-            footer.add(Ui.button(Component.literal("Open folder"), FOOTER_BUTTON, () -> {
+            footer.add(Ui.button(Component.literal(Lang.tr("Open folder")), FOOTER_BUTTON, () -> {
                 try {
                     Files.createDirectories(folder);
                 } catch (IOException e) {
@@ -246,15 +254,18 @@ final class ScreenshotsScreen extends Screen {
         if (shot == null) {
             return;
         }
-        EditBox field = Ui.textField(this.font, Component.literal("Name"), 140, 120);
+        EditBox field = Ui.textField(this.font, Component.literal(Lang.tr("Name")), 140, 120);
         String base = shot.name.substring(0, shot.name.length() - ".png".length());
         field.setValue(base);
         nameField = field;
-        Button rename = Ui.button(Component.literal("Rename"), 60, this::rename);
+        Button rename = Ui.button(Component.literal(Lang.tr("Rename")), 60, this::rename);
         List<Button> actions = List.of(
-                Ui.button(Component.literal(shell.showsFolders() ? "Show" : "Download"), 70, () -> download(shot)),
-                Ui.button(Component.literal("Copy"), 50, () -> copy(shot)),
-                Ui.button(Component.literal("Delete"), 55, () -> confirmDelete(shot)),
+                Ui.button(
+                        Component.literal(shell.showsFolders() ? Lang.tr("Show") : Lang.tr("Download")),
+                        70,
+                        () -> download(shot)),
+                Ui.button(Component.literal(Lang.tr("Copy")), 50, () -> copy(shot)),
+                Ui.button(Component.literal(Lang.tr("Delete")), 55, () -> confirmDelete(shot)),
                 Ui.button(CommonComponents.GUI_BACK, 55, this::closeViewer));
         int room = this.width - GAP * 2;
         int others = rename.getWidth() + Theme.GAP;
@@ -313,17 +324,7 @@ final class ScreenshotsScreen extends Screen {
 
     private void extractGrid(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         Ui.title(graphics, this.font, this.title, this.width / 2, 12);
-        Ui.caption(
-                graphics,
-                this.font,
-                Component.literal(
-                        shots.isEmpty()
-                                ? "No screenshots yet. Press F2 in a world to take one."
-                                : shots.size()
-                                        + (shots.size() == 1 ? " screenshot" : " screenshots")
-                                        + (selecting ? " - click to pick, then download" : "")),
-                this.width / 2,
-                24);
+        Ui.caption(graphics, this.font, gridCaption(), this.width / 2, 24);
         int bottom = this.height - this.bottom;
         graphics.enableScissor(0, TOP - 4, this.width, bottom);
         for (int i = 0; i < shots.size(); i++) {
@@ -348,7 +349,7 @@ final class ScreenshotsScreen extends Screen {
                 Ui.caption(
                         graphics,
                         this.font,
-                        Component.literal(shot.failed ? "Can't read" : "..."),
+                        Component.literal(shot.failed ? Lang.tr("Can't read") : "..."),
                         x + CELL_WIDTH / 2,
                         y + CELL_HEIGHT / 2 - 4);
             }
@@ -366,12 +367,34 @@ final class ScreenshotsScreen extends Screen {
         graphics.disableScissor();
     }
 
+    /** The grid's caption: made again only when the count, the mode or the language changes. */
+    @SuppressWarnings("ReferenceEquality") // Lang.tr gives the same instance while the language stays.
+    private Component gridCaption() {
+        int count = shots.size();
+        String template;
+        if (count == 0) {
+            template = Lang.tr("No screenshots yet. Press F2 in a world to take one.");
+        } else if (count == 1) {
+            template = selecting ? Lang.tr("1 screenshot - click to pick, then download") : Lang.tr("1 screenshot");
+        } else {
+            template = selecting ? Lang.tr("%s screenshots - click to pick, then download") : Lang.tr("%s screenshots");
+        }
+        Component made = gridCaptionMade;
+        if (made == null || template != gridCaptionTemplate || count != gridCaptionCount) {
+            made = Component.literal(Lang.fill(template, count));
+            gridCaptionMade = made;
+            gridCaptionTemplate = template;
+            gridCaptionCount = count;
+        }
+        return made;
+    }
+
     private void extractViewer(GuiGraphicsExtractor graphics, Shot shot) {
         Ui.title(graphics, this.font, Component.literal(shot.name), this.width / 2, 12);
         Ui.caption(
                 graphics,
                 this.font,
-                Component.literal((shots.indexOf(shot) + 1) + " of " + shots.size()),
+                Component.literal(Lang.format("%s of %s", shots.indexOf(shot) + 1, shots.size())),
                 this.width / 2,
                 24);
         Identifier image = full;
@@ -387,7 +410,11 @@ final class ScreenshotsScreen extends Screen {
             fit(graphics, image, fullWidth, fullHeight, areaX, TOP, areaWidth, areaHeight);
         } else {
             Ui.caption(
-                    graphics, this.font, Component.literal("Can't read this picture"), this.width / 2, this.height / 2);
+                    graphics,
+                    this.font,
+                    Component.literal(Lang.tr("Can't read this picture")),
+                    this.width / 2,
+                    this.height / 2);
         }
     }
 
@@ -607,7 +634,7 @@ final class ScreenshotsScreen extends Screen {
         }
         String wanted = cleanName(field.getValue());
         if (wanted.isEmpty()) {
-            status = "A name needs a letter or a number";
+            status = Lang.tr("A name needs a letter or a number");
             return;
         }
         String fileName = wanted + ".png";
@@ -616,18 +643,18 @@ final class ScreenshotsScreen extends Screen {
         }
         Path target = folder.resolve(fileName);
         if (Files.exists(target)) {
-            status = "There's already a screenshot called " + wanted;
+            status = Lang.format("There's already a screenshot called %s", wanted);
             return;
         }
         try {
             Files.move(shot.path, target);
             shot.path = target;
             shot.name = fileName;
-            status = "Renamed";
+            status = Lang.tr("Renamed");
             order();
         } catch (IOException e) {
             LOGGER.warn("Couldn't rename {}: {}", shot.path, e.toString());
-            status = "Couldn't rename it";
+            status = Lang.tr("Couldn't rename it");
         }
     }
 
@@ -657,8 +684,8 @@ final class ScreenshotsScreen extends Screen {
                     }
                     minecraft.gui.setScreen(this);
                 },
-                Component.literal("Delete " + shot.name + "?"),
-                Component.literal("This can't be undone.")));
+                Component.literal(Lang.format("Delete %s?", shot.name)),
+                Component.literal(Lang.tr("This can't be undone."))));
     }
 
     private void delete(Shot shot) {
@@ -667,7 +694,7 @@ final class ScreenshotsScreen extends Screen {
             Files.deleteIfExists(shot.path);
         } catch (IOException e) {
             LOGGER.warn("Couldn't delete {}: {}", shot.path, e.toString());
-            status = "Couldn't delete it";
+            status = Lang.tr("Couldn't delete it");
             return;
         }
         Identifier thumb = shot.thumb;
@@ -687,15 +714,17 @@ final class ScreenshotsScreen extends Screen {
         }
         try {
             shell.download(shot.name, Files.readAllBytes(shot.path));
-            status = "Downloading " + shot.name;
+            status = Lang.format("Downloading %s", shot.name);
         } catch (IOException e) {
             LOGGER.warn("Couldn't read {}: {}", shot.path, e.toString());
-            status = "Couldn't read it";
+            status = Lang.tr("Couldn't read it");
         }
     }
 
     private void copy(Shot shot) {
-        status = ModuleScreenshots.copy(shot.path) ? "Copied to the clipboard" : "This platform can't copy pictures";
+        status = ModuleScreenshots.copy(shot.path)
+                ? Lang.tr("Copied to the clipboard")
+                : Lang.tr("This platform can't copy pictures");
     }
 
     private void downloadSelected() {
@@ -723,11 +752,11 @@ final class ScreenshotsScreen extends Screen {
             }
         } catch (IOException e) {
             LOGGER.warn("Couldn't zip the screenshots: {}", e.toString());
-            status = "Couldn't zip them";
+            status = Lang.tr("Couldn't zip them");
             return;
         }
         shell.download("screenshots.zip", bytes.toByteArray());
-        status = "Downloading " + chosen.size() + " screenshots";
+        status = Lang.format("Downloading %s screenshots", chosen.size());
     }
 
     @Override

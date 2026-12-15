@@ -3,6 +3,7 @@ package incari.client.modules;
 import incari.client.look.HudLook;
 import incari.framework.ModuleSystem;
 import incari.framework.game.GamePart;
+import incari.framework.lang.Lang;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -33,6 +34,8 @@ public final class GameParts {
     private static int sidebarHeight;
 
     private static @Nullable Objective sample;
+    /** The sample's title as made: another instance from {@code Lang.tr} means the language changed. */
+    private static @Nullable String sampleTitle;
 
     private GameParts() {}
 
@@ -123,18 +126,20 @@ public final class GameParts {
     }
 
     /** A sidebar for the HUD editor while the server sends none. */
+    @SuppressWarnings("ReferenceEquality") // Lang.tr gives the same instance while the language stays.
     private static Objective sample() {
         Objective current = sample;
-        if (current == null) {
+        String title = Lang.tr("Scoreboard");
+        if (current == null || title != sampleTitle) {
             Scoreboard scoreboard = new Scoreboard();
             current = scoreboard.addObjective(
                     "incari_sample",
                     ObjectiveCriteria.DUMMY,
-                    Component.literal("Scoreboard"),
+                    Component.literal(title),
                     ObjectiveCriteria.RenderType.INTEGER,
                     false,
                     null);
-            String[] lines = {"Kills", "Deaths", "Coins"};
+            String[] lines = {Lang.tr("Kills"), Lang.tr("Deaths"), Lang.tr("Coins")};
             int[] scores = {12, 3, 250};
             for (int i = 0; i < lines.length; i++) {
                 scoreboard
@@ -142,6 +147,7 @@ public final class GameParts {
                         .set(scores[i]);
             }
             sample = current;
+            sampleTitle = title;
         }
         return current;
     }

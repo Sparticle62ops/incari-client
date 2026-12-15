@@ -7,12 +7,14 @@
 // Runs as a classic worker created from a Blob URL (platform-web's BrowserStore), so the page needs
 // no extra file. Messages, each answered with the same `id` except "apply" (fire and forget):
 //   {type: "open", id, root, lock, inPlace?} -> {id, backend, readOnly, entries, error?}
+//                                      (inPlace: a list of rules, see InPlace below)
 //   {type: "apply", ops}            -> {type: "applied", count, error?, failed}
 //                                      (failed: the paths not stored, which the page sends again
 //                                      whole; the batch's other changes are stored all the same)
 //   {type: "jar", id, url, key}     -> {id, data?, cached, error?}
 //   {type: "forget", id, key}       -> {id}
-//   {type: "read", id, path}        -> {id, data: ArrayBuffer | null}
+//   {type: "read", id, path, at?, length?} -> {id, data: ArrayBuffer | null} (with `at` and
+//                                      `length`, just those bytes: fewer at the file's end)
 //   {type: "list", id, path}        -> {id, paths: string[]} (everything stored under a folder)
 //   {type: "stat", id, path}        -> {id, entries} (as "open"'s, with sizes and no bytes)
 //   {type: "sync", id}              -> {id} (once everything sent before it is stored)
@@ -21,8 +23,9 @@
 // Messages are handled one at a time, in order, whichever port they come from.
 //
 // In-place files (ADR 0041): with OPFS, "open" lists the files `inPlace` describes (a world's
-// region files) with their sizes and without their bytes ({stored: true}). The page reads one only
-// when it opens it, and singleplayer's server in a worker reads and writes them where they are.
+// region files, replays) with their sizes and without their bytes ({stored: true}). The page reads
+// one only when it opens it (a replay a range at a time), and singleplayer's server in a worker
+// reads and writes region files where they are.
 
 "use strict";
 
@@ -40,9 +43,9 @@
  */
 
 /**
- * Which files stay where they are, never loaded whole: those inside a folder named `within`
- * (anywhere in the path) whose names end with one of `suffixes`.
- * @typedef {{within: string, suffixes: string[]}} InPlace
+ * Which files stay where they are, never loaded whole: for any one rule, those inside a folder
+ * named `within` (anywhere in the path) whose names end with one of `suffixes`.
+ * @typedef {{within: string, suffixes: string[]}[]} InPlace
  */
 
 /**
@@ -50,8 +53,16 @@
  * @param {string} path
  */
 function isInPlace(inPlace, path) {
-  return inPlace !== null && path.includes(inPlace.within) && inPlace.suffixes.some((suffix) => path.endsWith(suffix));
+  return (
+    inPlace?.some((rule) => path.includes(rule.within) && rule.suffixes.some((suffix) => path.endsWith(suffix))) ??
+    false
+  );
 }
+
+/**
+ * Which bytes of a file a "read" wants: all of them, or `length` from `at`.
+ * @typedef {{at: number, length: number} | null} Range
+ */
 
 /**
  * @typedef {object} Backend
@@ -62,7 +73,7 @@ function isInPlace(inPlace, path) {
  * @property {(key: string) => Promise<ArrayBuffer | null>} cached
  * @property {(key: string, data: ArrayBuffer) => Promise<void>} cache replaces the whole cache
  * @property {(key: string) => Promise<void>} forget
- * @property {(path: string) => Promise<ArrayBuffer | null>} read one file
+ * @property {(path: string, range: Range) => Promise<ArrayBuffer | null>} read one file, or a range of it
  */
 
 /**
@@ -254,8 +265,11 @@ function opfsBackend(root) {
     return entries;
   }
 
-  /** @param {string} path */
-  async function readFile(path) {
+  /**
+   * @param {string} path
+   * @param {Range} [range]
+   */
+  async function readFile(path, range = null) {
     const names = parts(path);
     const name = names.pop();
     const directory = await folder(names, false);
@@ -264,7 +278,9 @@ function opfsBackend(root) {
     }
     try {
       const handle = await directory.getFileHandle(name);
-      return await (await handle.getFile()).arrayBuffer();
+      const file = await handle.getFile();
+      // A slice reads only its own bytes: a replay is read a block at a time, never whole.
+      return await (range ? file.slice(range.at, range.at + range.length) : file).arrayBuffer();
     } catch (error) {
       if (isError(error, "NotFoundError") || isError(error, "TypeMismatchError")) {
         return null;
@@ -528,11 +544,14 @@ async function indexedDbBackend(factory, keyRange) {
       transaction.objectStore("cache").delete(key);
       await finished;
     },
-    async read(path) {
+    async read(path, range) {
       const record = /** @type {Entry | undefined} */ (
         await value(db.transaction("files", "readonly").objectStore("files").get(path))
       );
-      return record && !record.dir ? record.data : null;
+      if (!record || record.dir || !record.data) {
+        return null;
+      }
+      return range ? record.data.slice(range.at, range.at + range.length) : record.data;
     },
   };
 }
@@ -708,7 +727,14 @@ function serve(scope) {
         /** @type {ArrayBuffer | null} */
         let data;
         try {
-          data = await backend.read(String(message.path));
+          const at = message.at;
+          const length = message.length;
+          /** @type {Range} */
+          const range =
+            typeof at === "number" && typeof length === "number"
+              ? { at: Math.max(0, at), length: Math.max(0, length) }
+              : null;
+          data = await backend.read(String(message.path), range);
         } catch {
           data = null;
         }

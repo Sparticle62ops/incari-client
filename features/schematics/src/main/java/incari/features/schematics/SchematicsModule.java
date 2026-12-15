@@ -14,6 +14,7 @@ import incari.framework.game.Mirror;
 import incari.framework.game.PlayerView;
 import incari.framework.hud.BlockGhosts;
 import incari.framework.hud.WorldCanvas;
+import incari.framework.lang.Lang;
 import incari.framework.setting.ActionSetting;
 import incari.framework.setting.BooleanSetting;
 import incari.framework.setting.ChoiceSetting;
@@ -36,8 +37,6 @@ public final class SchematicsModule extends Module {
 
     /** Where in the game directory the files are. */
     static final String FOLDER = "schematics";
-
-    static final String TITLE = "Schematics";
 
     /** At most this many boxes a frame, nearest sections first: thousands would slow a Chromebook. */
     static final int MAX_BOXES = 1024;
@@ -107,7 +106,7 @@ public final class SchematicsModule extends Module {
             .describedAs("How solid the ghosts are.");
     final IntSetting range = settings()
             .integer("range", "Range", 16, 128, 48)
-            .formattedAs(value -> value + " blocks")
+            .formattedAs(value -> Lang.format("%s blocks", value))
             .describedAs("How far from you ghosts and boxes show; nearer is faster.");
     final ChoiceSetting<Layers> layers = settings()
             .choice("layers", "Layers", Layers.values(), Layers.ALL, Layers::label)
@@ -273,7 +272,7 @@ public final class SchematicsModule extends Module {
     }
 
     private void chooseFile() {
-        system().game().chooseFile("Choose a schematic", FOLDER, SchematicFiles.EXTENSIONS, this::load);
+        system().game().chooseFile(Lang.tr("Choose a schematic"), FOLDER, SchematicFiles.EXTENSIONS, this::load);
     }
 
     /** Reads {@code bytes}, the file {@code fileName}, and places it where the player stands. */
@@ -282,7 +281,8 @@ public final class SchematicsModule extends Module {
         try {
             schematic = SchematicFiles.read(fileName, bytes);
         } catch (SchematicException e) {
-            system().game().showMessage(TITLE, "Couldn't load " + fileName + ": " + e.getMessage());
+            system().game()
+                    .showMessage(name(), Lang.format("Couldn't load %s: %s", fileName, String.valueOf(e.getMessage())));
             return;
         }
         PlayerView player = system().game().player();
@@ -298,13 +298,15 @@ public final class SchematicsModule extends Module {
         inDimension = true;
         layer = y;
         ghostRevision++;
-        String size = schematic.sizeX() + " x " + schematic.sizeY() + " x " + schematic.sizeZ();
-        String message = schematic.name() + ", " + size + ", placed where you stand.";
-        if (now.unknownKinds > 0) {
-            message += " " + now.unknownKinds + (now.unknownKinds == 1 ? " block isn't" : " blocks aren't")
-                    + " in this version: left out.";
+        String message = Lang.format(
+                "%s, %s x %s x %s, placed where you stand.",
+                schematic.name(), schematic.sizeX(), schematic.sizeY(), schematic.sizeZ());
+        if (now.unknownKinds == 1) {
+            message += " " + Lang.tr("1 block isn't in this version: left out.");
+        } else if (now.unknownKinds > 1) {
+            message += " " + Lang.format("%s blocks aren't in this version: left out.", now.unknownKinds);
         }
-        system().game().showMessage(TITLE, message);
+        system().game().showMessage(name(), message);
         status.changed();
         materials.changed();
     }

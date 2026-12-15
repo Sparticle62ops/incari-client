@@ -2,6 +2,7 @@ package incari.client.skins;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
+import incari.framework.lang.Lang;
 import incari.net.eagler.EaglerLogin;
 import incari.net.eagler.EaglerTextures;
 import java.io.IOException;
@@ -12,8 +13,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.stream.Stream;
@@ -48,6 +51,9 @@ public final class OwnSkin {
     private static final String DEFAULT_PREFIX = "default:";
     private static final String CUSTOM_PREFIX = "custom:";
 
+    /** Default skins' labels with their arms named, by template then name: game thread, a few dozen. */
+    private static final Map<String, Map<String, String>> ARMS_LABELS = new HashMap<>();
+
     private static final Identifier OWN_SKIN = Identifier.fromNamespaceAndPath("incari", "skins/own");
     private static final Identifier OWN_CAPE = Identifier.fromNamespaceAndPath("incari", "skins/own_cape");
 
@@ -57,9 +63,34 @@ public final class OwnSkin {
      * One entry in the skin list.
      *
      * @param key how {@code skin.properties} names it
-     * @param label what the list shows
+     * @param label the skin's name: a default skin's, or the PNG's; {@link #label()} adds its arms
      */
     public record Choice(String key, String label) {
+
+        /**
+         * What the list shows, in the player's language: a default skin's name, with its arms when
+         * they aren't the skin's usual ones. Drawn every frame while the list is open, so kept.
+         */
+        @Override
+        public String label() {
+            String template = key.endsWith(":slim") && key.startsWith(DEFAULT_PREFIX)
+                    ? Lang.tr("%s (Slim)")
+                    : key.equals(DEFAULT_PREFIX + ALEX + ":wide") ? Lang.tr("%s (Wide)") : null;
+            if (template == null) {
+                return label;
+            }
+            Map<String, String> byName = ARMS_LABELS.get(template);
+            if (byName == null) {
+                byName = new HashMap<>();
+                ARMS_LABELS.put(template, byName);
+            }
+            String shown = byName.get(label);
+            if (shown == null) {
+                shown = Lang.fill(template, label);
+                byName.put(label, shown);
+            }
+            return shown;
+        }
 
         /** Whether it's a PNG the player added, rather than one of the game's. */
         public boolean custom() {
@@ -114,10 +145,10 @@ public final class OwnSkin {
         choices.add(new Choice(ALEX, "Alex"));
         for (String name : DEFAULT_NAMES) {
             choices.add(new Choice(DEFAULT_PREFIX + name + ":wide", title(name)));
-            choices.add(new Choice(DEFAULT_PREFIX + name + ":slim", title(name) + " (Slim)"));
+            choices.add(new Choice(DEFAULT_PREFIX + name + ":slim", title(name)));
         }
-        choices.add(new Choice(DEFAULT_PREFIX + STEVE + ":slim", "Steve (Slim)"));
-        choices.add(new Choice(DEFAULT_PREFIX + ALEX + ":wide", "Alex (Wide)"));
+        choices.add(new Choice(DEFAULT_PREFIX + STEVE + ":slim", "Steve"));
+        choices.add(new Choice(DEFAULT_PREFIX + ALEX + ":wide", "Alex"));
         return choices;
     }
 

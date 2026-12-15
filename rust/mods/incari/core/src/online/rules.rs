@@ -71,35 +71,42 @@ pub(crate) fn java_len(text: &str) -> usize {
     text.encode_utf16().count()
 }
 
-/// What's wrong with `username`, or None if it's one the service could take.
+/// What's wrong with `username`, in the player's language, or None if it's one the service could take.
 pub fn username_problem(username: &str) -> Option<String> {
     let n = java_len(username);
     if !(MIN_USERNAME..=MAX_USERNAME).contains(&n) {
-        return Some(format!(
-            "A username is {MIN_USERNAME} to {MAX_USERNAME} characters"
+        return Some(crate::lang::format(
+            "A username is %s to %s characters",
+            &[&MIN_USERNAME, &MAX_USERNAME],
         ));
     }
     if !username.chars().all(username_character) {
-        return Some("Only letters, digits and underscores".into());
+        return Some(crate::lang::tr("Only letters, digits and underscores").to_string());
     }
     None
 }
 
-/// What's wrong with `password` for `username`'s account, or None if it's fine.
+/// What's wrong with `password` for `username`'s account, in the player's language, or None if it's fine.
 pub fn password_problem(password: &str, username: &str) -> Option<String> {
     let n = java_len(password);
     if n < MIN_PASSWORD {
-        return Some(format!("At least {MIN_PASSWORD} characters"));
+        return Some(crate::lang::format(
+            "At least %s characters",
+            &[&MIN_PASSWORD],
+        ));
     }
     if n > MAX_PASSWORD {
-        return Some(format!("At most {MAX_PASSWORD} characters"));
+        return Some(crate::lang::format(
+            "At most %s characters",
+            &[&MAX_PASSWORD],
+        ));
     }
     let lower = password.to_lowercase();
     if COMMON.contains(&lower.as_str()) || one_character(&lower) || counting(&lower) {
-        return Some("Too common: anyone could guess it".into());
+        return Some(crate::lang::tr("Too common: anyone could guess it").to_string());
     }
     if !username.is_empty() && lower.contains(&username.to_lowercase()) {
-        return Some("Don't put your username in it".into());
+        return Some(crate::lang::tr("Don't put your username in it").to_string());
     }
     None
 }

@@ -1,5 +1,6 @@
 package incari.client.net;
 
+import incari.framework.lang.Lang;
 import incari.via.IncariVia;
 import java.util.ArrayList;
 import java.util.List;
@@ -149,13 +150,13 @@ public final class ServerVersions {
     /** A version's name for the player: "1.8.x", "26.3". */
     public static String name(int protocol) {
         if (protocol == UNKNOWN) {
-            return "Auto";
+            return Lang.tr("Auto");
         }
         if (protocol == gameProtocol()) {
             return SharedConstants.getCurrentVersion().name();
         }
         String name = IncariVia.versionName(protocol);
-        return name != null ? name : "protocol " + protocol;
+        return name != null ? name : Lang.format("protocol %s", protocol);
     }
 
     /**
@@ -165,10 +166,12 @@ public final class ServerVersions {
     public static Button button(ServerData server, int x, int y) {
         List<VersionSelectScreen.Choice> choices = new ArrayList<>();
         choices.add(new VersionSelectScreen.Choice(
-                OFF, "Off", "joins as " + SharedConstants.getCurrentVersion().name()));
-        choices.add(new VersionSelectScreen.Choice(AUTO, "Auto", "the server's own version"));
+                OFF,
+                Lang.tr("Off"),
+                Lang.format("joins as %s", SharedConstants.getCurrentVersion().name())));
+        choices.add(new VersionSelectScreen.Choice(AUTO, Lang.tr("Auto"), Lang.tr("the server's own version")));
         for (IncariVia.Release release : IncariVia.releases()) {
-            String note = release.protocol() == gameProtocol() ? "native" : "";
+            String note = release.protocol() == gameProtocol() ? Lang.tr("native") : "";
             choices.add(new VersionSelectScreen.Choice(release.protocol(), release.name(), note));
         }
         if (choices.stream().noneMatch(choice -> choice.protocol() == server.incariVersion)) {
@@ -206,9 +209,8 @@ public final class ServerVersions {
         }
     }
 
-    // Literal English until Incari has its own language files.
     private static Component label(int protocol) {
-        String choice = protocol == OFF ? "Off" : protocol == AUTO ? "Auto" : name(protocol);
-        return Component.literal("Via: " + choice);
+        String choice = protocol == OFF ? Lang.tr("Off") : protocol == AUTO ? Lang.tr("Auto") : name(protocol);
+        return Component.literal(Lang.format("Via: %s", choice));
     }
 }

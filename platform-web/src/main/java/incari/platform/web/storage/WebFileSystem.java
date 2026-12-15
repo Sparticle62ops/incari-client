@@ -231,7 +231,7 @@ public final class WebFileSystem {
         tree.setInPlaceStore(new PageStore(store));
         long[] loaded = tree.measure(ROOT);
         log("[Incari] Storage: " + backend + ", " + loaded[0] + " files (" + (loaded[1] / 1024) + " KiB) loaded in "
-                + Math.round(now() - start) + " ms; " + loaded[2] + " region files (" + (loaded[3] / 1024)
+                + Math.round(now() - start) + " ms; " + loaded[2] + " region files and replays (" + (loaded[3] / 1024)
                 + " KiB) left in place");
         String problems = BrowserStore.problems(reply);
         if (!problems.isEmpty()) {
@@ -295,13 +295,7 @@ public final class WebFileSystem {
      * Hot path: allocates nothing while nothing failed.
      */
     private void retryFailed(JSObject storage) {
-        String path;
-        while ((path = BrowserStore.takeFailedPath(storage)) != null) {
-            if (failedPaths.isEmpty()) {
-                retryAt = now() + RETRY_MILLIS;
-            }
-            failedPaths.add(path);
-        }
+        collectFailed(storage);
         if (failedPaths.isEmpty() || now() < retryAt) {
             return;
         }
@@ -309,6 +303,38 @@ public final class WebFileSystem {
             tree.resend(failed);
         }
         failedPaths.clear();
+    }
+
+    /** Takes the paths the store has said it couldn't keep into {@link #failedPaths}. */
+    private void collectFailed(JSObject storage) {
+        String path;
+        while ((path = BrowserStore.takeFailedPath(storage)) != null) {
+            if (failedPaths.isEmpty()) {
+                retryAt = now() + RETRY_MILLIS;
+            }
+            failedPaths.add(path);
+        }
+    }
+
+    /**
+     * Lets go of an in-place file's bytes in memory once the store has them (a replay just recorded
+     * or watched, ADR 0041): the next open reads it from the store. Only on the page, where the
+     * store is the origin private file system and this tab may write it; a file whose last change
+     * the store couldn't keep stays in memory, to be sent again. The caller has closed it. Suspends
+     * until the store has every change sent before.
+     */
+    public void release(String path) {
+        JSObject storage = store;
+        String absolute = tree.normalize(path);
+        if (detached || storage == null || readOnly || !backend.equals("opfs") || !InPlaceFiles.matches(absolute)) {
+            return;
+        }
+        flush();
+        BrowserStore.sync(storage);
+        collectFailed(storage);
+        if (!failedPaths.contains(absolute)) {
+            tree.release(absolute);
+        }
     }
 
     /** The oldest notice for the player not yet taken, or null. The page's thread, once a frame. */
@@ -379,7 +405,8 @@ public final class WebFileSystem {
 
     /**
      * The page's in-place files (ADR 0041): read whole from the storage worker when something on the
-     * page opens one (singleplayer's server on the page, a world's download or backup).
+     * page opens one (singleplayer's server on the page, a world's download or backup), or a block
+     * at a time (a replay being read).
      */
     private record PageStore(JSObject store) implements InPlaceStore {
         @Override
@@ -390,6 +417,12 @@ public final class WebFileSystem {
         @Override
         public byte[] read(String path) {
             ArrayBuffer data = BrowserStore.read(store, path);
+            return data == null ? new byte[0] : new Int8Array(data).copyToJavaArray();
+        }
+
+        @Override
+        public byte[] read(String path, int at, int length) {
+            ArrayBuffer data = BrowserStore.readRange(store, path, at, length);
             return data == null ? new byte[0] : new Int8Array(data).copyToJavaArray();
         }
 

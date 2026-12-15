@@ -9,6 +9,7 @@ use super::placement::Placement;
 use super::verifier::{self, Verifier};
 use super::{Blocks, Mirror, UNKNOWN, floor, formats};
 use crate::framework::setting::Settings;
+use crate::lang;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -117,12 +118,12 @@ pub fn dimension_key(id: &str) -> u64 {
 }
 
 /// Where a schematic in another dimension is, for the status panel: "In the Overworld".
-pub fn where_placed(dimension: Option<u64>) -> &'static str {
+pub fn where_placed(dimension: Option<u64>) -> Rc<str> {
     match dimension {
-        Some(d) if d == dimension_key("minecraft:overworld") => "In the Overworld",
-        Some(d) if d == dimension_key("minecraft:the_nether") => "In the Nether",
-        Some(d) if d == dimension_key("minecraft:the_end") => "In the End",
-        _ => "In another dimension",
+        Some(d) if d == dimension_key("minecraft:overworld") => lang::tr("In the Overworld"),
+        Some(d) if d == dimension_key("minecraft:the_nether") => lang::tr("In the Nether"),
+        Some(d) if d == dimension_key("minecraft:the_end") => lang::tr("In the End"),
+        _ => lang::tr("In another dimension"),
     }
 }
 
@@ -350,7 +351,8 @@ impl Session {
     }
 
     fn say(&mut self, text: String) {
-        self.messages.push(format!("{TITLE}: {text}"));
+        // The module's name, as Java's showMessage(name(), ...) titles it.
+        self.messages.push(format!("{}: {text}", lang::tr(TITLE)));
     }
 
     fn changed(&mut self) {
@@ -370,7 +372,7 @@ impl Session {
         let schematic = match formats::read(name, bytes, inflate) {
             Ok(s) => Rc::new(s),
             Err(e) => {
-                self.say(format!("Couldn't load {name}: {e}"));
+                self.say(lang::format("Couldn't load %s: %s", &[&name, &e]));
                 return;
             }
         };
@@ -380,14 +382,23 @@ impl Session {
         let loaded = Loaded::new(schematic.clone(), placement, blocks);
         self.away = false;
         let [sx, sy, sz] = schematic.size;
-        let mut message = format!(
-            "{}, {sx} x {sy} x {sz}, placed where you stand.",
-            schematic.name
+        let mut message = lang::format(
+            "%s, %s x %s x %s, placed where you stand.",
+            &[&schematic.name, &sx, &sy, &sz],
         );
         match loaded.unknown_kinds {
             0 => {}
-            1 => message.push_str(" 1 block isn't in this version: left out."),
-            n => message.push_str(&format!(" {n} blocks aren't in this version: left out.")),
+            1 => {
+                message.push(' ');
+                message.push_str(&lang::tr("1 block isn't in this version: left out."));
+            }
+            n => {
+                message.push(' ');
+                message.push_str(&lang::format(
+                    "%s blocks aren't in this version: left out.",
+                    &[&n],
+                ));
+            }
         }
         self.loaded = Some(loaded);
         self.layer = y;
@@ -791,7 +802,7 @@ mod tests {
         assert!(!s.is_away());
         assert_eq!(ghosts(&s, &look, &blocks).len(), 4);
         assert_eq!(
-            where_placed(Some(dimension_key("minecraft:overworld"))),
+            &*where_placed(Some(dimension_key("minecraft:overworld"))),
             "In the Overworld"
         );
     }

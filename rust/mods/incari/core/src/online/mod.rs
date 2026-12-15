@@ -50,17 +50,17 @@ pub fn with<R>(f: impl FnOnce(&mut Online) -> R) -> R {
 pub fn account_button_label() -> String {
     with(|o| match o.account_name().filter(|_| o.signed_in()) {
         Some(name) => format!("Incari: {name}"),
-        None => "Incari Account".into(),
+        None => crate::lang::tr("Incari Account").to_string(),
     })
 }
 
-/// Incari Settings' account tile's line.
-pub fn account_tile_text() -> &'static str {
+/// Incari Settings' account tile's line, in the player's language.
+pub fn account_tile_text() -> std::rc::Rc<str> {
     with(|o| {
         if o.signed_in() {
-            "Signed in. Manage your account."
+            crate::lang::tr("Signed in. Manage your account.")
         } else {
-            "Sign in to chat, add friends and save cosmetics."
+            crate::lang::tr("Sign in to chat, add friends and save cosmetics.")
         }
     })
 }
@@ -71,9 +71,10 @@ pub fn show_my_badge() -> (bool, bool) {
     with(|o| (o.shows_badge(), o.signed_in()))
 }
 
-pub const SHOW_MY_BADGE: &str = "Show others I use Incari";
-pub const SHOW_MY_BADGE_TIP: &str = "Shows Incari's badge beside your name to other Incari players. Needs an \
-                                     Incari account. Turning it off doesn't hide you from friends or messages.";
+/// In English, translated where it's shown.
+pub const SHOW_MY_BADGE: &str = "Show others I use Incari"; // lang
+#[rustfmt::skip]
+pub const SHOW_MY_BADGE_TIP: &str = "Shows Incari's badge beside your name to other Incari players. Needs an Incari account. Turning it off doesn't hide you from friends or messages."; // lang
 
 /// The count of what's unread and the friend requests waiting: the chat box button's badge.
 pub fn unread_count() -> u32 {

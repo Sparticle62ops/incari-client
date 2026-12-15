@@ -19,6 +19,7 @@ import incari.client.ui.RoundRects;
 import incari.client.ui.Theme;
 import incari.client.ui.Ui;
 import incari.framework.MenuButton;
+import incari.framework.lang.Lang;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -64,14 +65,15 @@ public final class TitleLook {
             Style.EMPTY.withFont(new FontDescription.Resource(WORDMARK_FONT)).withoutShadow();
     private static final String NAME = "INCARI";
     private static final Component[] LETTERS = new Component[NAME.length()];
-    private static final Component SUBTITLE = Component.literal("CLIENT  ·  " + IncariBuild.VERSION);
-    private static final Component CARD_LABEL = Component.literal("OFFLINE MODE");
-    private static final Component CARD_LABEL_MICROSOFT = Component.literal("MICROSOFT ACCOUNT");
     private static final Component UPDATE_HINT = Component.literal("GitHub");
-    private static final Component NOTES_HINT = Component.literal("What's new");
     private static final Component COPYRIGHT = Component.translatable("title.credits");
     private static final String VERSION =
             "Incari  ·  Minecraft " + SharedConstants.getCurrentVersion().name();
+
+    /** The line under the wordmark, made again only when the language changes (drawn each frame). */
+    private static @Nullable Component subtitle;
+
+    private static @Nullable String subtitleTemplate;
 
     private static final int WORDMARK_HEIGHT = 26;
     private static final int LETTER_SPACING = 3;
@@ -266,7 +268,7 @@ public final class TitleLook {
                 add,
                 place(
                         Ui.button(
-                                Component.literal("Edit Profile"),
+                                Component.literal(Lang.tr("Edit Profile")),
                                 cardWidth - 24,
                                 () -> TitleProfile.openProfile(title)),
                         cardX + 12,
@@ -276,12 +278,14 @@ public final class TitleLook {
                 add,
                 place(
                         Ui.button(
-                                Component.literal("Cosmetics"), cardWidth - 24, () -> open(new WardrobeScreen(title))),
+                                Component.literal(Lang.tr("Cosmetics")),
+                                cardWidth - 24,
+                                () -> open(new WardrobeScreen(title))),
                         cardX + 12,
                         modelBottom + 8 + 9 + 8 + ROW + ROW_GAP));
         // Incari accounts (ADR 0058): not a module, so here rather than in the module menu.
-        Button accountButton =
-                Ui.button(Component.literal("Incari Account"), cardWidth - 24, () -> open(new AccountScreen(title)));
+        Button accountButton = Ui.button(
+                Component.literal(Lang.tr("Incari Account")), cardWidth - 24, () -> open(new AccountScreen(title)));
         account = accountButton;
         accountRevision = -1;
         rise(add, place(accountButton, cardX + 12, modelBottom + 8 + 9 + 8 + 2 * (ROW + ROW_GAP)));
@@ -304,7 +308,7 @@ public final class TitleLook {
         }
         accountRevision = revision;
         String name = online.signedIn() ? online.accountName() : null;
-        button.setMessage(Component.literal(name == null ? "Incari Account" : "Incari: " + name));
+        button.setMessage(Component.literal(name == null ? Lang.tr("Incari Account") : "Incari: " + name));
     }
 
     /**
@@ -328,12 +332,14 @@ public final class TitleLook {
             return;
         }
         Component label = Component.literal(
-                newer.isEmpty() ? "A new Incari Client is out" : "Incari Client " + newer + " is out");
+                newer.isEmpty()
+                        ? Lang.tr("A new Incari Client is out")
+                        : Lang.format("Incari Client %s is out", newer));
         // With a changelog, the notice opens it (and the tooltip shows it); without, the repository.
         List<String> notes = UpdateNotice.notes(online);
-        Component hint = notes.isEmpty() ? UPDATE_HINT : NOTES_HINT;
+        Component hint = notes.isEmpty() ? UPDATE_HINT : Component.literal(Lang.tr("What's new"));
         button.setHint(hint);
-        button.setTooltip(Ui.tooltip(notes.isEmpty() ? "Open Incari Client on GitHub" : whatsNew(notes)));
+        button.setTooltip(Ui.tooltip(notes.isEmpty() ? Lang.tr("Open Incari Client on GitHub") : whatsNew(notes)));
         Font font = Minecraft.getInstance().font;
         // The menu button's insets: 8 and the icon (9 + 6) before the label, the hint's gap, 8 after.
         int buttonWidth = 8 + 15 + font.width(label) + 14 + font.width(hint) + 8;
@@ -346,11 +352,11 @@ public final class TitleLook {
 
     /** The tooltip's changelog: each change on its own line, then where pressing leads. */
     private static String whatsNew(List<String> notes) {
-        StringBuilder text = new StringBuilder("What's new:");
+        StringBuilder text = new StringBuilder(Lang.tr("What's new:"));
         for (String note : notes) {
             text.append("\n\u2022 ").append(note);
         }
-        return text.append("\n\nClick to get it").toString();
+        return text.append("\n\n").append(Lang.tr("Click to get it")).toString();
     }
 
     private static AbstractWidget place(AbstractWidget widget, int x, int y) {
@@ -408,7 +414,9 @@ public final class TitleLook {
             Font font = Minecraft.getInstance().font;
             graphics.centeredText(
                     font,
-                    incari.client.account.MicrosoftAccounts.account() != null ? CARD_LABEL_MICROSOFT : CARD_LABEL,
+                    incari.client.account.MicrosoftAccounts.account() != null
+                            ? Lang.tr("MICROSOFT ACCOUNT")
+                            : Lang.tr("OFFLINE MODE"),
                     cardX + cardWidth / 2,
                     cardY + 12,
                     ARGB.multiplyAlpha(Theme.MUTED, eased));
@@ -429,6 +437,19 @@ public final class TitleLook {
         int copyrightLeft = title.width - font.width(COPYRIGHT) - 6;
         int y = 6 + font.width(VERSION) + Theme.GAP * 2 > copyrightLeft ? title.height - 24 : title.height - 12;
         graphics.text(font, VERSION, 6, y, Theme.MUTED, false);
+    }
+
+    /** "CLIENT · 1.2.3" in the player's language. */
+    @SuppressWarnings("ReferenceEquality") // Lang.tr gives the same instance while the language stays.
+    private static Component subtitle() {
+        String template = Lang.tr("CLIENT  ·  %s");
+        Component made = subtitle;
+        if (made == null || template != subtitleTemplate) {
+            made = Component.literal(Lang.fill(template, IncariBuild.VERSION));
+            subtitle = made;
+            subtitleTemplate = template;
+        }
+        return made;
     }
 
     /** Incari's mark and INCARI, letter-spaced, and the line under them. */
@@ -456,7 +477,7 @@ public final class TitleLook {
         }
         graphics.text(
                 font,
-                SUBTITLE,
+                subtitle(),
                 columnX + WORDMARK_HEIGHT + 10,
                 wordmarkY + WORDMARK_HEIGHT - 3,
                 ARGB.multiplyAlpha(Theme.MUTED, alpha),

@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
+import org.teavm.classlib.java.lang.TUnsupportedOperationException;
 
 /**
- * The patched {@link TCollections}' unmodifiable views, on the JVM: they answer lookups by asking
- * the collection they wrap rather than walking it (which made the game's model loading
- * quadratic), and are still unmodifiable.
+ * {@link TCollections}' unmodifiable views, on the JVM: they answer lookups by asking the
+ * collection they wrap rather than walking it (which made the game's model loading quadratic),
+ * and are still unmodifiable. Once a tools/teavm-patches fix; TeaVM 0.17.0 has it, and this test
+ * keeps it from coming back.
  */
 class UnmodifiableViewsTest {
 
@@ -35,7 +37,8 @@ class UnmodifiableViewsTest {
         assertThat(view.containsKey("c")).isFalse();
         assertThat(view.size()).isEqualTo(2);
         assertThat(view.isEmpty()).isFalse();
-        assertThatThrownBy(() -> view.remove("a")).isInstanceOf(UnsupportedOperationException.class);
+        // TeaVM's own exception class: it becomes java.lang's only once TeaVM compiles it.
+        assertThatThrownBy(() -> view.remove("a")).isInstanceOf(TUnsupportedOperationException.class);
     }
 
     @Test

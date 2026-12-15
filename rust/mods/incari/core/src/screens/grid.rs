@@ -1,6 +1,7 @@
 //! A grid setting's editor (GridScreen.java): click or drag to draw, right-click to erase, with
 //! the result beside it at its real size.
 use crate::framework::setting::Val;
+use crate::lang::tr;
 use crate::panels;
 use crate::screen::{Cx, Go, Screen};
 use crate::theme::{CONTROL_HEIGHT, GAP, SMALL_BUTTON_WIDTH};
@@ -37,7 +38,7 @@ impl Screen for Grid {
             return;
         };
         let (name, mut rows) = match &s.value {
-            Val::Grid(rows) => (s.name, rows.clone()),
+            Val::Grid(rows) => (s.name_tr(), rows.clone()),
             _ => return,
         };
         let size = rows.len();
@@ -47,9 +48,9 @@ impl Screen for Grid {
         let cell = (room / size as f32).floor().clamp(3.0, LARGEST_CELL);
         let side = cell * size as f32;
         let (gx, gy) = (((w - side) / 2.0).floor(), 36.0);
-        cx.p.centered(name, w / 2.0, 12.0, th.text, true);
+        cx.p.centered(&name, w / 2.0, 12.0, th.text, true);
         cx.p.centered(
-            "Click or drag to draw, right-click to erase",
+            &tr("Click or drag to draw, right-click to erase"),
             w / 2.0,
             22.0,
             th.muted,
@@ -147,7 +148,13 @@ impl Screen for Grid {
         let by = gy + side + PAD + 4.0;
         let left = (w / 2.0 - (bw * 3.0 + GAP * 2.0) / 2.0).floor();
         let mut reset = false;
-        if ui::button(cx.p, cx.ui, [left, by, bw, CONTROL_HEIGHT], "Clear", true) {
+        if ui::button(
+            cx.p,
+            cx.ui,
+            [left, by, bw, CONTROL_HEIGHT],
+            &tr("Clear"),
+            true,
+        ) {
             rows.iter_mut().for_each(|r| *r = 0);
             changed = true;
         }
@@ -155,7 +162,7 @@ impl Screen for Grid {
             cx.p,
             cx.ui,
             [left + bw + GAP, by, bw, CONTROL_HEIGHT],
-            "Reset",
+            &tr("Reset"),
             true,
         ) {
             reset = true;

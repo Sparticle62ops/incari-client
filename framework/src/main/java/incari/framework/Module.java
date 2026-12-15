@@ -6,6 +6,7 @@ import incari.framework.event.Events;
 import incari.framework.game.Game;
 import incari.framework.game.GameOption;
 import incari.framework.hud.HudElement;
+import incari.framework.lang.Lang;
 import incari.framework.setting.Ids;
 import incari.framework.setting.Key;
 import incari.framework.setting.KeySetting;
@@ -76,7 +77,7 @@ public abstract class Module {
         this.name = name;
         this.description = description;
         this.category = category;
-        this.toggleKey = settings.key("toggle", "Toggle key", Key.NONE).describedAs("Turns " + name + " on and off.");
+        this.toggleKey = settings.key("toggle", "Toggle key", Key.NONE).describedAs("Turns %s on and off.", name);
     }
 
     /** The config key. */
@@ -84,14 +85,14 @@ public abstract class Module {
         return id;
     }
 
-    /** What the module menu calls it. */
+    /** What the module menu calls it, in the player's language. */
     public final String name() {
-        return name;
+        return Lang.tr(name);
     }
 
-    /** One sentence: what it does. */
+    /** One sentence: what it does, in the player's language. */
     public final String description() {
-        return description;
+        return Lang.tr(description);
     }
 
     /** Where the module menu lists it. */

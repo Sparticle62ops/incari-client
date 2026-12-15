@@ -177,14 +177,14 @@ pub fn file_name([y, mo, d, h, mi, s]: [u32; 6]) -> String {
     format!("incari-{y:04}-{mo:02}-{d:02}_{h:02}.{mi:02}.{s:02}")
 }
 
-/// Incari Settings' tile line for Record Screen.
-pub fn tile_text(recorder: &dyn Recorder) -> &'static str {
+/// Incari Settings' tile line for Record Screen, in the player's language.
+pub fn tile_text(recorder: &dyn Recorder) -> std::rc::Rc<str> {
     if !recorder.supported() {
-        "Only in the browser build."
+        crate::lang::tr("Only in the browser build.")
     } else if recorder.state() != State::Idle {
-        "Recording now. Open to stop and save."
+        crate::lang::tr("Recording now. Open to stop and save.")
     } else {
-        "Record the game, its sound and your mic."
+        crate::lang::tr("Record the game, its sound and your mic.")
     }
 }
 
@@ -229,6 +229,6 @@ mod tests {
             file_name([2026, 11, 1, 9, 5, 7]),
             "incari-2026-11-01_09.05.07"
         );
-        assert_eq!(tile_text(&NoRecorder), "Only in the browser build.");
+        assert_eq!(&*tile_text(&NoRecorder), "Only in the browser build.");
     }
 }

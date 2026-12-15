@@ -52,11 +52,14 @@ colours from Theme's settings.
 | [`lowfire`](mods/lowfire/) | [Low Fire](../features/lowfire/README.md) | fire overlay\* | |
 | [`lowshield`](mods/lowshield/) | [Low Shield](../features/lowshield/README.md) | hand pose\* | Lowered after the swing's turn, not before it (mid-swing it moves a little differently) |
 | [`minimap`](mods/minimap/) | [Minimap](../features/minimap/README.md) | minimap, frame, key, hud | The world map's land (Horizon's map colours); round at 48 and 32 blocks across shows 64; north up, a dot shows the way you face (no turned arrow) |
+| [`motionblur`](mods/motionblur/) | [Motion Blur](../features/motionblur/README.md) | frame, tick, camera pose, render needs, world drawn | Smeared after Horizon's world post pass (TAA, resolution scale), as Java after the level; the camera without TAA's jitter on both frames, so a still view stays sharp. In third person the box kept sharp is a standing player's (0.6 by 1.8) at your feet, without your vehicle's, and not a spectated entity's: Horizon hands a client mod no box of its own player or vehicle |
+| [`nofog`](mods/nofog/) | [No Fog](../features/nofog/README.md) | render fog | End a block past the start (Horizon keeps a frame's fog only while its end is past its start) |
 | [`nohurtcam`](mods/nohurtcam/) | [No Hurt Cam](../features/nohurtcam/README.md) | hurt tilt\* | Holding the game's Damage Tilt option: the hook sets the tilt a frame at a time, so the game's slider doesn't show it or hand control back |
 | [`norender`](mods/norender/) | [No Render](../features/norender/README.md) | no render\* | Items being picked up still bob and spin when Still; already-made particles finish their life when a kind is turned off |
 | [`oldanimations`](mods/oldanimations/) | [1.7 Animations](../features/oldanimations/README.md) | tick, block highlight, hand pose\* | 1.7 positions for flat items other than tools, weapons, sticks and the bow (the hook doesn't say which are blocks or which model an item has); a left-handed main arm (the main hand is taken as the right); the block-hit with the off hand in use |
 | [`oldtextures`](mods/oldtextures/) | [Old Textures](../features/oldtextures/README.md) | frame (Programmer Art helpers\*) | Switching the pack in Resource Packs doesn't turn the module with it |
 | [`reachdisplay`](mods/reachdisplay/) | [Reach Display](../features/reachdisplay/README.md) | attack reach\*, frame, hud | Hits on LAN players |
+| [`replay`](mods/replay/) | [Replay](../features/replay/README.md) | none | Recording and watching: Horizon hands a mod only decoded play packets (no login or configuration, no bytes) and can't play a connection from a file. The module, its settings, the file format (with its markers and path) and the camera path's curve and clock (`runtime.rs`) are here |
 | [`saturation`](mods/saturation/) | [Saturation](../features/saturation/README.md) | health hud, hud | Outlines are the shank's box, not traced from its sprite |
 | [`schematics`](mods/schematics/) | [Schematics](../features/schematics/README.md) | tick, key, hud, lines\*, ghosts\*, ghost revision\*, ghost section\* | Old block names aren't upgraded (Horizon has no data fixer: such blocks are left out); no dropping files on the window; the chooser lists no sizes; a problem box's edges only while Horizon's 1024 lines a frame hold out (its fill always shows); messages go to chat, not a toast |
 | [`shieldtotem`](mods/shieldtotem/) | [Shield & Totem HUD](../features/shieldtotem/README.md) | hud | |
@@ -72,6 +75,12 @@ colours from Theme's settings.
 one-line change for when it's stamped. Block highlight is Horizon's own; the rest, and the player
 state helpers (`native_attack_strength`, `native_effect`, `native_equipped`...), are Incari's, in
 the fork's `incari_client_hooks.json`, to offer upstream.
+
+Incari's text follows the game's language (ADR 0079), keyed by its English as in the Java build:
+`incari_core::lang::tr("...")` and `lang::format("... %s ...", &[&x])` where text is shown (a table
+of labels: each on a line ending `// lang`), backed by Horizon's language, which reads the pack's
+`assets/incari/lang/<code>.json`; `glue.rs` installs it. `cargo test -p incari-core --test
+lang_keys -- --ignored --nocapture` lists every key.
 
 An Eaglercraft server's own pause menu (its `pause_menu.yml`: server info and Discord buttons, and
 pictures beside the menu's buttons and title) shows in Incari's pause menu in place of the game's

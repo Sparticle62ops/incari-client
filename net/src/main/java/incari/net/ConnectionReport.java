@@ -55,11 +55,11 @@ public final class ConnectionReport {
             this.messages = true;
         } else if (address instanceof WispAddress wisp) {
             this.server = wisp.getHostString() + ":" + wisp.getPort();
-            this.transport = "Wisp proxy " + wisp.proxy();
+            this.transport = NetText.format("Wisp proxy %s", wisp.proxy());
             this.messages = true;
         } else {
             this.server = address.getHostString() + ":" + address.getPort();
-            this.transport = address.getClass() == InetSocketAddress.class ? "TCP" : "Other";
+            this.transport = address.getClass() == InetSocketAddress.class ? "TCP" : NetText.format("Other");
             this.messages = false;
         }
     }
@@ -118,38 +118,55 @@ public final class ConnectionReport {
         List<Line> lines = new ArrayList<>();
         long end = closedAt >= 0 ? closedAt : now;
         boolean closed = closedBy != null;
-        lines.add(new Line("Server", server, "The address this connection went to."));
-        lines.add(new Line("Connection", transport, "How the game reached the server."));
+        lines.add(new Line(NetText.format("Server"), server, NetText.format("The address this connection went to.")));
+        lines.add(
+                new Line(NetText.format("Connection"), transport, NetText.format("How the game reached the server.")));
         lines.add(new Line(
-                "Closed at",
-                closed ? Instant.ofEpochMilli(closedAtMillis).truncatedTo(ChronoUnit.SECONDS) + " (UTC)" : "Still open",
-                "Match this against the server's logs."));
+                NetText.format("Closed at"),
+                closed
+                        ? NetText.format(
+                                "%s (UTC)", Instant.ofEpochMilli(closedAtMillis).truncatedTo(ChronoUnit.SECONDS))
+                        : NetText.format("Still open"),
+                NetText.format("Match this against the server's logs.")));
         lines.add(new Line(
-                "Connected for",
-                connectedAt >= 0 ? duration(end - connectedAt) : "Never connected",
-                "From the connection opening to it closing."));
+                NetText.format("Connected for"),
+                connectedAt >= 0 ? duration(end - connectedAt) : NetText.format("Never connected"),
+                NetText.format("From the connection opening to it closing.")));
         ClosedBy by = closedBy;
-        lines.add(new Line(
-                "Closed by",
-                by == null ? "Still open" : by == ClosedBy.CLIENT ? "This game" : "The server or the network",
-                "Which side ended the connection. \"The server or the network\" covers anything between you"
-                        + " and the server: a proxy, a filter, Wi-Fi."));
+        lines.add(
+                new Line(
+                        NetText.format("Closed by"),
+                        by == null
+                                ? NetText.format("Still open")
+                                : by == ClosedBy.CLIENT
+                                        ? NetText.format("This game")
+                                        : NetText.format("The server or the network"),
+                        NetText.format(
+                                "Which side ended the connection. \"The server or the network\" covers anything between you and the server: a proxy, a filter, Wi-Fi.")));
         String failure = error;
         lines.add(new Line(
-                "Error", failure != null ? failure : "None", "What the browser or system said when it closed."));
+                NetText.format("Error"),
+                failure != null ? failure : NetText.format("None"),
+                NetText.format("What the browser or system said when it closed.")));
         lines.add(new Line(
-                "Last received",
+                NetText.format("Last received"),
                 ago(lastIn, end, closed),
-                "How long before the close the server last sent something. Long means it went quiet first."));
+                NetText.format(
+                        "How long before the close the server last sent something. Long means it went quiet first.")));
         lines.add(new Line(
-                "Last sent", ago(lastOut, end, closed), "How long before the close this game last sent something."));
+                NetText.format("Last sent"),
+                ago(lastOut, end, closed),
+                NetText.format("How long before the close this game last sent something.")));
+        lines.add(
+                new Line(
+                        NetText.format("Longest wait"),
+                        countIn > 0 ? duration(longestWaitIn) : NetText.format("None"),
+                        NetText.format(
+                                "The longest gap between two things from the server. Several seconds means lag spikes or the game freezing.")));
         lines.add(new Line(
-                "Longest wait",
-                countIn > 0 ? duration(longestWaitIn) : "None",
-                "The longest gap between two things from the server. Several seconds means lag spikes or"
-                        + " the game freezing."));
-        lines.add(new Line("Received", traffic(bytesIn, countIn), "Everything the server sent."));
-        lines.add(new Line("Sent", traffic(bytesOut, countOut), "Everything this game sent."));
+                NetText.format("Received"), traffic(bytesIn, countIn), NetText.format("Everything the server sent.")));
+        lines.add(new Line(
+                NetText.format("Sent"), traffic(bytesOut, countOut), NetText.format("Everything this game sent.")));
         NetConnection current = connection;
         if (current != null) {
             for (Map.Entry<String, String> detail : current.details().entrySet()) {
@@ -170,13 +187,20 @@ public final class ConnectionReport {
 
     private static String ago(long at, long end, boolean closed) {
         if (at < 0) {
-            return "Never";
+            return NetText.format("Never");
         }
-        return duration(end - at) + (closed ? " before it closed" : " ago");
+        return closed
+                ? NetText.format("%s before it closed", duration(end - at))
+                : NetText.format("%s ago", duration(end - at));
     }
 
     private String traffic(long bytes, long count) {
-        return messages ? bytes(bytes) + " in " + count + (count == 1 ? " message" : " messages") : bytes(bytes);
+        if (!messages) {
+            return bytes(bytes);
+        }
+        return count == 1
+                ? NetText.format("%s in 1 message", bytes(bytes))
+                : NetText.format("%s in %s messages", bytes(bytes), count);
     }
 
     static String duration(long nanos) {

@@ -535,6 +535,7 @@ fn with<R>(game: &super::Game<'_>, f: impl FnOnce(&mut Client, &mut Shell<'_, '_
                 horizon_client::native_data!("incari_client", "title_backdrop.png"),
                 horizon_client::native_data!("incari_client", "michroma.ttf"),
             );
+            install_lang();
             let mut client = Client::new(assets);
             client.load(&mut shell);
             let session = shell.read("online/session.json");
@@ -843,6 +844,16 @@ pub(super) fn atlas_replaced() {
             c.atlas_replaced();
         }
     });
+}
+
+/// Incari's text in the game's language (ADR 0079): Horizon's language reads Incari's
+/// `assets/incari/lang/<code>.json` (the pack's files) with the game's own, keyed by the English;
+/// `generation` moves when the player picks another, so the client's cached text is made again.
+fn install_lang() {
+    incari_core::lang::install(
+        |english| horizon_client::lang::current()?.get(english).map(str::to_owned),
+        horizon_client::lang::generation,
+    );
 }
 
 /// Incari's featured servers atop the game's server list, each with its Sponsored label.

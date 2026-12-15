@@ -1,5 +1,6 @@
 package incari.framework.setting;
 
+import incari.framework.lang.Lang;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
@@ -69,12 +70,12 @@ public final class ChoiceSetting<E extends Enum<E>> extends Setting<ChoiceSettin
 
     /** What the settings screen calls {@code choice}. */
     public String label(E choice) {
-        return label.apply(choice);
+        return Lang.tr(label.apply(choice));
     }
 
     /** What the settings screen calls the current value. */
     public String label() {
-        return label.apply(value);
+        return Lang.tr(label.apply(value));
     }
 
     /** The config's name for the current value. */

@@ -1,5 +1,6 @@
 package incari.framework.hud;
 
+import incari.framework.lang.Lang;
 import incari.framework.setting.ChoiceSetting;
 import incari.framework.setting.FloatSetting;
 import incari.framework.setting.Ids;
@@ -59,9 +60,9 @@ public abstract class HudElement {
         return id;
     }
 
-    /** What the settings screen calls it. */
+    /** What the settings screen calls it, in the player's language. */
     public final String name() {
-        return name;
+        return Lang.tr(name);
     }
 
     /** Its placement settings, and any of its own a subclass adds. */

@@ -27,7 +27,7 @@ app-web/probes/run.sh <Name> [Gradle options]   # for example -Pteavm.fast, -Pbr
 | `InitOrderProbe` | Regression | tools/teavm-patches' ClassInitializerInsertionTransformer fix |
 | `InterruptedWaitProbe` | Regression | tools/teavm-patches' TObject fix |
 | `JspiProbe` | Check | Java threads behave the same in the Fast build (JSPI) as in the Compatible build |
-| `MathProbe` | Check | tools/webbuild's `MathIntrinsics`: `Math.floor`, `ceil` and `sqrt` as WebAssembly instructions |
+| `MathProbe` | Regression | TeaVM's own Math intrinsics (tools/webbuild's `MathIntrinsics` until 0.17.0): `Math.floor`, `ceil` and `sqrt` as WebAssembly instructions |
 | `MessageTypeProbe` | Regression | tools/webbuild's TypeCaptures |
 | `ModuleProbe` | Regression | web-classlib's `Module` and `ModuleLayer` |
 | `PacketHandoffProbe` | Measurement | What handing a packet to the game's thread costs (ADR 0033) |
@@ -37,6 +37,7 @@ app-web/probes/run.sh <Name> [Gradle options]   # for example -Pteavm.fast, -Pbr
 | `StorageProbe` | Regression | platform-web's file system (ADR 0011) under TeaVM's own java.io and java.nio.file |
 | `SuppressedProbe` | Regression | Suppressed exceptions (a tools/teavm-patches fix until TeaVM 0.16.0 had it) |
 | `SuspendingReflectionProbe` | Regression | tools/teavm-patches' CoroutineTransformation fix for non-nullable locals |
+| `SuspendingConditionProbe` | Regression | tools/teavm-patches' CoroutineTransformation fix for blocks that take stacked values (TeaVM 0.17.0) |
 | `SuspendingTernaryProbe` | Regression | A suspending `c ? a : b` (a tools/teavm-patches fix until TeaVM 0.16.0 had it) |
 | `ThreadLocalProbe` | Check | web-classlib's `ThreadLocal` across thread switches |
 | `ThrowCensusProbe` | Check | The throw census, `-Pteavm.throwCensus` (ADR 0033) |

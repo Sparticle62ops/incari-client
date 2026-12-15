@@ -5,6 +5,7 @@ use super::list::{List, Rows};
 use crate::color;
 use crate::framework::setting::{Kind, Setting, Settings, Val};
 use crate::input::{Input, Key, keys};
+use crate::lang::{self, tr};
 use crate::screen::{Cx, Go, Screen};
 use crate::theme::{CONTROL_WIDTH, FOOTER_BUTTON_WIDTH, GAP, SMALL_BUTTON_WIDTH};
 use crate::ui;
@@ -47,14 +48,15 @@ impl Screen for ModuleSettings {
             cx.go(Go::Back);
             return;
         };
-        let (name, description) = (m.name, m.description);
+        let (name, description) = (m.name_tr(), m.description_tr());
         let hud = !m.hud.is_empty();
         self.capture(cx);
-        let mut labels = vec![];
+        let (edit_hud, reset_all) = (tr("Edit HUD"), tr("Reset All"));
+        let mut labels: Vec<&str> = vec![];
         if hud {
-            labels.push("Edit HUD");
+            labels.push(&edit_hud);
         }
-        labels.push("Reset All");
+        labels.push(&reset_all);
         let done = cx.host.translate("gui.done");
         labels.push(&done);
         // Three buttons share the footer's width when the module has a HUD element to place.
@@ -69,8 +71,8 @@ impl Screen for ModuleSettings {
         let typing = &mut self.typing;
         let pressed = self.list.draw(
             cx,
-            name,
-            description,
+            &name,
+            &description,
             false,
             |cx, rows| {
                 let settings = cx
@@ -84,11 +86,16 @@ impl Screen for ModuleSettings {
                 let elements: Vec<_> = cx
                     .modules
                     .module(module)
-                    .map(|m| m.hud.iter().map(|e| (e.name, e.settings.clone())).collect())
+                    .map(|m| {
+                        m.hud
+                            .iter()
+                            .map(|e| (e.name_tr(), e.settings.clone()))
+                            .collect()
+                    })
                     .unwrap_or_default();
                 for (i, (element, settings)) in elements.into_iter().enumerate() {
                     if settings.any_shown() {
-                        rows.heading(cx, &format!("HUD: {element}"));
+                        rows.heading(cx, &lang::format("HUD: %s", &[&element]));
                         if let Some(c) =
                             rows_for(cx, rows, module, Some(i), &settings, capturing, typing)
                         {
@@ -185,21 +192,21 @@ fn rows_for(
             // As wide as another row's control and its Reset together: it holds nothing to reset.
             let Some(r) = rows.row(
                 cx,
-                s.name,
-                s.description,
+                &s.name_tr(),
+                &s.description_tr(),
                 &[CONTROL_WIDTH + GAP + SMALL_BUTTON_WIDTH],
             ) else {
                 continue;
             };
-            if ui::button(cx.p, cx.ui, r[0], label, true) {
+            if ui::button(cx.p, cx.ui, r[0], &tr(label), true) {
                 cx.modules.actions.push((module, s.id));
             }
             continue;
         }
         let Some(r) = rows.row(
             cx,
-            s.name,
-            s.description,
+            &s.name_tr(),
+            &s.description_tr(),
             &[CONTROL_WIDTH, SMALL_BUTTON_WIDTH],
         ) else {
             continue;
@@ -207,8 +214,13 @@ fn rows_for(
         let mut set: Option<Val> = None;
         match &s.kind {
             Kind::Bool { .. } => {
-                let label = if s.as_bool() { "ON" } else { "OFF" };
-                if ui::button(cx.p, cx.ui, r[0], label, true) {
+                // The game's own words, as Java's on/off buttons.
+                let label = cx.host.translate(if s.as_bool() {
+                    "options.on"
+                } else {
+                    "options.off"
+                });
+                if ui::button(cx.p, cx.ui, r[0], &label, true) {
                     set = Some(Val::Bool(!s.as_bool()));
                 }
             }
@@ -249,13 +261,13 @@ fn rows_for(
                 }
             }
             Kind::Grid { .. } => {
-                if ui::button(cx.p, cx.ui, r[0], "Edit...", true) {
+                if ui::button(cx.p, cx.ui, r[0], &tr("Edit..."), true) {
                     cx.open(super::grid::Grid::new(module, s.id));
                 }
             }
             Kind::Action { .. } => {}
         }
-        if ui::button(cx.p, cx.ui, r[1], "Reset", !s.is_default()) {
+        if ui::button(cx.p, cx.ui, r[1], &tr("Reset"), !s.is_default()) {
             if let Some(s) = setting_mut(cx, module, element, s.id) {
                 s.reset();
             }

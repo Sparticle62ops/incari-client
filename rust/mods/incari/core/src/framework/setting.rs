@@ -2,7 +2,9 @@
 //! profiles keep, by id. Ids are config keys and never change once shipped.
 use crate::color;
 use crate::input::Key;
+use crate::lang;
 use serde_json::Value;
+use std::rc::Rc;
 
 /// What a setting holds, and its bounds.
 #[derive(Clone, Debug, PartialEq)]
@@ -81,7 +83,10 @@ pub enum Shown {
 pub struct Setting {
     pub id: &'static str,
     pub name: &'static str,
+    /// One sentence, in English: a template whose `%s` take `description_args` (Incari's own
+    /// text, translated with it) when it has any.
     pub description: &'static str,
+    pub description_args: Vec<&'static str>,
     pub kind: Kind,
     pub shown: Shown,
     pub value: Val,
@@ -95,6 +100,7 @@ impl PartialEq for Setting {
         self.id == other.id
             && self.name == other.name
             && self.description == other.description
+            && self.description_args == other.description_args
             && self.kind == other.kind
             && self.shown == other.shown
             && self.value == other.value
@@ -108,6 +114,7 @@ impl Setting {
             id,
             name,
             description: "",
+            description_args: Vec::new(),
             kind,
             shown: Shown::Always,
             value,
@@ -115,9 +122,35 @@ impl Setting {
         }
     }
 
+    /// Sets the tooltip sentence, in English (it's translated when shown).
     pub fn described(mut self, sentence: &'static str) -> Self {
         self.description = sentence;
+        self.description_args.clear();
         self
+    }
+
+    /// Sets the tooltip sentence, in English, with Incari's own text put in its `%s`
+    /// (`lang::format`): the sentence and the arguments are each translated when shown.
+    pub fn described_with(mut self, sentence: &'static str, args: &[&'static str]) -> Self {
+        self.description = sentence;
+        self.description_args = args.to_vec();
+        self
+    }
+
+    /// The name the settings screen shows, in the player's language.
+    pub fn name_tr(&self) -> Rc<str> {
+        lang::tr(self.name)
+    }
+
+    /// The tooltip sentence in the player's language; empty for none.
+    pub fn description_tr(&self) -> String {
+        if self.description_args.is_empty() {
+            return lang::tr(self.description).to_string();
+        }
+        let args: Vec<Rc<str>> = self.description_args.iter().map(|a| lang::tr(a)).collect();
+        let shown: Vec<&dyn std::fmt::Display> =
+            args.iter().map(|a| a as &dyn std::fmt::Display).collect();
+        lang::format(self.description, &shown)
     }
 
     pub fn hidden(mut self) -> Self {
@@ -222,18 +255,18 @@ impl Setting {
         }
     }
 
-    /// The value as the module menu writes it beside the setting's name.
+    /// The value as the module menu writes it beside the setting's name, in the player's language.
     pub fn label(&self) -> String {
         match (&self.kind, &self.value) {
-            (_, Val::Bool(b)) => if *b { "On" } else { "Off" }.into(),
+            (_, Val::Bool(b)) => if *b { lang::tr("On") } else { lang::tr("Off") }.to_string(),
             (_, Val::Int(v)) => self.format.map_or_else(|| v.to_string(), |f| f(*v as f64)),
             (Kind::Float { step, .. }, Val::Float(v)) => self
                 .format
                 .map_or_else(|| trim(*v as f64, decimals(*step)), |f| f(*v as f64)),
-            (Kind::Choice { choices, .. }, Val::Choice(i)) => choices[*i].1.into(),
+            (Kind::Choice { choices, .. }, Val::Choice(i)) => lang::tr(choices[*i].1).to_string(),
             (_, Val::Color(c)) => color::hex(*c),
             (_, Val::Key(k)) => k.label(),
-            (Kind::Action { label }, _) => (*label).into(),
+            (Kind::Action { label }, _) => lang::tr(label).to_string(),
             _ => String::new(),
         }
     }

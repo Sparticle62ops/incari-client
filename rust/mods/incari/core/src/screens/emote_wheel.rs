@@ -9,6 +9,7 @@
 use crate::canvas::{Image, Key};
 use crate::cosmetics::catalog::Cosmetic;
 use crate::cosmetics::{wardrobe, world};
+use crate::lang;
 use crate::online;
 use crate::screen::{Cx, Go, Screen};
 use std::cell::Cell;
@@ -166,7 +167,8 @@ impl Screen for EmoteWheel {
             let a = angle(i, count);
             let x = (centre[0] + a.sin() * LABEL_RADIUS).round();
             let y = (centre[1] - a.cos() * LABEL_RADIUS).round();
-            let w = cx.p.width(emote.name);
+            let name = emote.name_tr();
+            let w = cx.p.width(&name);
             let on = Some(i) == self.hovered;
             if on {
                 cx.p.round(
@@ -179,7 +181,7 @@ impl Screen for EmoteWheel {
                 );
             }
             cx.p.text(
-                emote.name,
+                &name,
                 (x - w / 2.0).floor(),
                 y - 4.0,
                 if on { th.on_accent } else { th.text },
@@ -187,14 +189,24 @@ impl Screen for EmoteWheel {
             );
         }
         let (middle, color) = match self.hovered() {
-            Some(e) => (e.name, th.accent),
-            None => (if count == 0 { "No emotes" } else { "Emotes" }, th.muted),
+            Some(e) => (e.name_tr(), th.accent),
+            None => (
+                if count == 0 {
+                    lang::tr("No emotes")
+                } else {
+                    lang::tr("Emotes")
+                },
+                th.muted,
+            ),
         };
-        cx.p.centered(middle, centre[0], centre[1] - 4.0, color, false);
+        cx.p.centered(&middle, centre[0], centre[1] - 4.0, color, false);
         let hint = if tapped {
-            format!("Click an emote to play it, or press {KEY_LABEL} to close")
+            lang::format(
+                "Click an emote to play it, or press %s to close",
+                &[&KEY_LABEL],
+            )
         } else {
-            format!("Release {KEY_LABEL} or click to play")
+            lang::format("Release %s or click to play", &[&KEY_LABEL])
         };
         cx.p.centered(&hint, centre[0], centre[1] + RADIUS + 10.0, th.muted, false);
     }

@@ -63,4 +63,9 @@ final class FileStorage implements PlatformStorage {
     public void storeChanges(byte[] changes) {
         files.storeChanges(changes);
     }
+
+    @Override
+    public void release(String path) {
+        files.release(path);
+    }
 }

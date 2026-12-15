@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
 import incari.client.platform.ClientPlatform;
+import incari.framework.lang.Lang;
 import incari.net.WebSocketUrl;
 import incari.net.eagler.EaglerQuery;
 import java.util.ArrayList;
@@ -146,15 +147,15 @@ public final class EaglerPings {
     /**
      * The server list's version for an Eagler server known to speak {@code protocol} (-1 for not
      * known). One of another version with Via off says it needs Via: the list marks it incompatible
-     * ({@link ServerVersions#isCompatible(ServerData)}) and shows this in red. Literal English until
-     * Incari has its own language files.
+     * ({@link ServerVersions#isCompatible(ServerData)}) and shows this in red. "Eagler" is a
+     * name: only the Needs Via note is translated.
      */
     static String versionLabel(int protocol, boolean viaOn) {
         if (protocol < 0) {
             return "Eagler";
         }
         String name = ServerVersions.name(protocol);
-        return !viaOn && ServerVersions.needsVia(protocol) ? "Needs Via: " + name : "Eagler " + name;
+        return !viaOn && ServerVersions.needsVia(protocol) ? Lang.format("Needs Via: %s", name) : "Eagler " + name;
     }
 
     /**

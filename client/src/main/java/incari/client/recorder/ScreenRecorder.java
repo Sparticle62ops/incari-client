@@ -42,6 +42,9 @@ public final class ScreenRecorder {
 
     private static String shownError = "";
 
+    /** Whether the recording is a replay's rendered path: no REC shows, as it would be in the video. */
+    private static boolean clean;
+
     private ScreenRecorder() {}
 
     /** Whether this platform records (the browser does). */
@@ -54,6 +57,35 @@ public final class ScreenRecorder {
         return recorder().state() != PlatformRecorder.State.IDLE;
     }
 
+    /** Whether it's recording (not still starting). */
+    public static boolean recording() {
+        return recorder().state() == PlatformRecorder.State.RECORDING;
+    }
+
+    /**
+     * Starts recording the game's picture and sound for a replay's rendered path (ADR 0078): the
+     * settings' frame rate, bit rate and game volume, no microphone and no REC in the picture.
+     * Downloads as {@code name} and the time when {@link #stop} is called.
+     *
+     * @return false if this platform doesn't record, or it's recording already
+     */
+    public static boolean startClean(String name) {
+        PlatformRecorder recorder = recorder();
+        if (!recorder.supported() || recorder.state() != PlatformRecorder.State.IDLE) {
+            return false;
+        }
+        clean = true;
+        recorder.start(
+                new PlatformRecorder.Options(FPS.get(), BITRATE.get(), GAME_VOLUME.get() / 100.0F, false, 0),
+                name + "-" + LocalDateTime.now(ZoneId.systemDefault()).format(FILE_TIME));
+        return true;
+    }
+
+    /** Stops recording, and the video downloads. */
+    public static void stop() {
+        recorder().stop();
+    }
+
     /** Starts recording, or stops and downloads what was recorded. */
     public static void toggle() {
         PlatformRecorder recorder = recorder();
@@ -64,6 +96,7 @@ public final class ScreenRecorder {
             recorder.stop();
             return;
         }
+        clean = false;
         recorder.start(
                 new PlatformRecorder.Options(
                         FPS.get(),
@@ -97,7 +130,7 @@ public final class ScreenRecorder {
     /** {@code Gui}, over everything: the red dot, "REC" and the time while recording. */
     public static void extract(GuiGraphicsExtractor graphics) {
         PlatformRecorder recorder = recorder();
-        if (recorder.state() != PlatformRecorder.State.RECORDING) {
+        if (recorder.state() != PlatformRecorder.State.RECORDING || clean) {
             return;
         }
         long seconds = recorder.elapsedMillis() / 1000;

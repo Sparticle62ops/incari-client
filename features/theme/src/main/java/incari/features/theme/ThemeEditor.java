@@ -5,6 +5,7 @@ import incari.framework.Module;
 import incari.framework.event.Events;
 import incari.framework.game.ThemeColors;
 import incari.framework.game.UiFont;
+import incari.framework.lang.Lang;
 import incari.framework.setting.ChoiceSetting;
 import incari.framework.setting.ColorSetting;
 import incari.framework.setting.IntSetting;
@@ -112,7 +113,7 @@ public final class ThemeEditor extends Module {
 
     /** The preset's name, or Custom: what the module menu's sidebar shows beside "Theme". */
     public String label() {
-        return preset.get().label();
+        return preset.label();
     }
 
     private void applyPreset() {
@@ -177,7 +178,7 @@ public final class ThemeEditor extends Module {
 
     private void copyCode() {
         system().game().copy(encode(colors(), font.get()));
-        system().game().showMessage("Theme", "Theme code copied. Paste it to share your theme.");
+        system().game().showMessage(Lang.tr("Theme"), Lang.tr("Theme code copied. Paste it to share your theme."));
     }
 
     /**
@@ -189,8 +190,8 @@ public final class ThemeEditor extends Module {
         String clipboard = system().game().clipboard();
         system().game()
                 .askText(
-                        "Import theme",
-                        "Paste a theme code (Ctrl+V), then press Done.",
+                        Lang.tr("Import theme"),
+                        Lang.tr("Paste a theme code (Ctrl+V), then press Done."),
                         decode(clipboard) != null ? clipboard.strip() : "",
                         this::importCode);
     }
@@ -198,7 +199,7 @@ public final class ThemeEditor extends Module {
     private void importCode(String text) {
         Shared shared = decode(text);
         if (shared == null) {
-            system().game().showMessage("Theme", "That isn't a theme code.");
+            system().game().showMessage(Lang.tr("Theme"), Lang.tr("That isn't a theme code."));
             return;
         }
         preset.set(Preset.CUSTOM);
@@ -206,7 +207,7 @@ public final class ThemeEditor extends Module {
         if (shared.font() != null) {
             font.set(shared.font());
         }
-        system().game().showMessage("Theme", "Theme loaded.");
+        system().game().showMessage(Lang.tr("Theme"), Lang.tr("Theme loaded."));
     }
 
     /** A theme read from a share code; {@code font} is null in a code from before fonts. */

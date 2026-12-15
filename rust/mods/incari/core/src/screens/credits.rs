@@ -7,14 +7,12 @@
 use super::confirm_link::{Answer, ConfirmLink};
 use crate::credits::Credit;
 use crate::host_extras::HostExtras;
+use crate::lang::tr;
 use crate::screen::{Cx, Go, Screen};
 use crate::theme::CONTROL_HEIGHT;
 use crate::ui;
 
-pub const TITLE: &str = "Incari & Open Source";
-const NOTICE: &str = "Incari Client is free software that runs on Minecraft: Java Edition. It is not an official \
-     Minecraft product, and is not approved by or associated with Mojang or Microsoft. This build contains the \
-     software below, each under its own license.";
+pub const TITLE: &str = "Incari & Open Source"; // lang
 const HEADER: f32 = 33.0;
 const FOOTER: f32 = 33.0;
 const BODY_WIDTH: f32 = 300.0;
@@ -62,7 +60,7 @@ impl Screen for Credits {
         let [w, h] = cx.size;
         let th = cx.p.theme;
         cx.p.centered(
-            TITLE,
+            &tr(TITLE),
             w / 2.0,
             ((HEADER - LINE) / 2.0).floor(),
             th.text,
@@ -73,7 +71,11 @@ impl Screen for Credits {
 
         // The column: the notice, then each entry's title, its authors and license, and its links.
         let body = BODY_WIDTH.min(w - 20.0);
-        let notice = cx.p.wrap(NOTICE, body, MAX_LINES);
+        let notice = cx.p.wrap(
+            &tr("Incari Client is free software that runs on Minecraft: Java Edition. It is not an official Minecraft product, and is not approved by or associated with Mojang or Microsoft. This build contains the software below, each under its own license."),
+            body,
+            MAX_LINES,
+        );
         let lines: Vec<Vec<String>> = self
             .credits
             .iter()
@@ -152,10 +154,12 @@ impl Screen for Credits {
             ];
             // Only the part in view takes a click.
             let visible = |r| crate::draw::intersect(r, area);
-            if ui::button(cx.p, cx.ui, source, "Source", true) && cx.ui.over(visible(source)) {
+            if ui::button(cx.p, cx.ui, source, &tr("Source"), true) && cx.ui.over(visible(source)) {
                 open = Some(credit.source.clone());
             }
-            if ui::button(cx.p, cx.ui, license, "License", true) && cx.ui.over(visible(license)) {
+            if ui::button(cx.p, cx.ui, license, &tr("License"), true)
+                && cx.ui.over(visible(license))
+            {
                 open = Some(credit.license_text.clone());
             }
             y += CONTROL_HEIGHT;

@@ -120,6 +120,12 @@ public final class Main {
             // game catches it (its system report at start, the section dispatcher's runTask), and a
             // release build without them crashed at start with "dereferencing a null pointer".
             tool.setStrict(true);
+            // Threads, wait() and @Async need TeaVM's async support, off by default since 0.17. The
+            // Fast build needs it on too: AsyncMethodFinder (tools/teavm-patches) then finds no
+            // async methods, and suspensions go through JSPI instead of coroutines.
+            tool.setAsyncEnabled(true);
+            // `assert` never runs, as on a JVM without -ea; this also drops what only asserts reach.
+            tool.setAssertionsRemoved(true);
             if (!options.release()) {
                 // Development builds: Java names in stack traces, with the deobfuscator the page loads.
                 tool.setDebugInformationGenerated(true);

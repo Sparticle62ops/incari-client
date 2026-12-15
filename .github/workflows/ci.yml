@@ -75,7 +75,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
       # Downloads the pinned jar from Mojang and decompiles it inside the runner. The result stays
       # in work/ on the runner and is never cached or uploaded.
       - name: Fresh clone to patched tree

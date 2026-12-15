@@ -1,6 +1,7 @@
 package incari.client.profile;
 
 import incari.client.skins.OwnSkin;
+import incari.framework.lang.Lang;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.Font;
@@ -41,7 +42,7 @@ final class SkinDropdown extends AbstractWidget {
             List<OwnSkin.Choice> choices,
             OwnSkin.Choice chosen,
             Consumer<OwnSkin.Choice> onChoose) {
-        super(x, y, width, height, Component.literal("Player Skin"));
+        super(x, y, width, height, Component.literal(Lang.tr("Player Skin")));
         this.font = font;
         this.choices = choices;
         this.chosen = chosen;
@@ -200,6 +201,7 @@ final class SkinDropdown extends AbstractWidget {
 
     @Override
     protected net.minecraft.network.chat.MutableComponent createNarrationMessage() {
-        return Component.translatable("gui.narrate.button", Component.literal("Player Skin: " + chosen.label()));
+        return Component.translatable(
+                "gui.narrate.button", Component.literal(Lang.format("Player Skin: %s", chosen.label())));
     }
 }

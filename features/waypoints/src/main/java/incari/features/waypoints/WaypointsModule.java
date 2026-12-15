@@ -6,6 +6,7 @@ import incari.framework.event.Events;
 import incari.framework.game.PlayerView;
 import incari.framework.hud.Shape;
 import incari.framework.hud.WorldCanvas;
+import incari.framework.lang.Lang;
 import incari.framework.setting.ActionSetting;
 import incari.framework.setting.BooleanSetting;
 import incari.framework.setting.ChoiceSetting;
@@ -53,7 +54,7 @@ public final class WaypointsModule extends Module {
     static final String SERVER_PREFIX = "server/";
 
     /** The name a death's waypoint gets. */
-    static final String DEATH_NAME = "Death";
+    static final String DEATH_NAME = "Death"; // lang
 
     /** A death's waypoint's color: the palette's red. */
     static final int DEATH_COLOR = Waypoint.COLORS.get(0);
@@ -162,10 +163,10 @@ public final class WaypointsModule extends Module {
         system().game().editWaypoint(draft, true);
     }
 
-    /** "Waypoint 1", or the first number after it no waypoint is called. */
+    /** "Waypoint 1" in the player's language, or the first number after it no waypoint is called. */
     static String nextName(List<Waypoint> waypoints) {
         for (int n = waypoints.size() + 1; ; n++) {
-            String name = "Waypoint " + n;
+            String name = Lang.format("Waypoint %s", n);
             boolean taken = false;
             for (Waypoint waypoint : waypoints) {
                 if (waypoint.name().equals(name)) {
@@ -242,7 +243,8 @@ public final class WaypointsModule extends Module {
             store.remove(last);
         }
         Waypoint death = new Waypoint(
-                DEATH_NAME,
+                // In the language of the moment: from here on it's a name like one the player gave.
+                Lang.tr(DEATH_NAME),
                 floor(player.x()),
                 floor(player.y()),
                 floor(player.z()),

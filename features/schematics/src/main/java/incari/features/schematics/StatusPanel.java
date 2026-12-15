@@ -7,13 +7,14 @@ import incari.framework.hud.HudCanvas;
 import incari.framework.hud.HudElement;
 import incari.framework.hud.TextElement;
 import incari.framework.hud.Tone;
+import incari.framework.lang.Lang;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
  * The loaded schematic, how far it's built and how it's placed, in a few lines. The lines are made
- * again only when something they say changed ({@link #changed}), not each frame.
+ * again only when something they say changed ({@link #changed}) or the language did, not each frame.
  */
 final class StatusPanel extends HudElement {
 
@@ -25,6 +26,7 @@ final class StatusPanel extends HudElement {
     private final List<Tone> tones = new ArrayList<>();
     private boolean stale = true;
     private boolean editingLines;
+    private @Nullable String language;
 
     StatusPanel(SchematicsModule module) {
         super("status", "Schematic", Anchor.TOP_LEFT, 4, 60);
@@ -41,11 +43,15 @@ final class StatusPanel extends HudElement {
         return module.isLoaded();
     }
 
+    @SuppressWarnings("ReferenceEquality") // Lang hands out the same String until the language changes.
     private List<String> lines(HudCanvas canvas) {
         boolean editing = canvas.editing() && !module.isLoaded();
-        if (stale || editing != editingLines) {
+        // A line the panel always has: another String means another language.
+        String now = Lang.tr("%s of %s placed");
+        if (stale || editing != editingLines || now != language) {
             stale = false;
             editingLines = editing;
+            language = now;
             build(canvas, editing);
         }
         return lines;
@@ -57,39 +63,40 @@ final class StatusPanel extends HudElement {
         SchematicsModule.Loaded now = module.loaded();
         if (now == null) {
             if (editing) {
-                add("Castle", Tone.ACCENT);
-                add("1200 of 4000 placed", Tone.TEXT);
-                add("3 wrong", Tone.WARNING);
+                add(Lang.tr("Castle"), Tone.ACCENT);
+                add(Lang.format("%s of %s placed", 1200, 4000), Tone.TEXT);
+                add(Lang.format("%s wrong", 3), Tone.WARNING);
             }
             return;
         }
         add(fit(canvas, now.schematic.name()), Tone.ACCENT);
         Verifier verifier = now.verifier;
         int total = now.schematic.blockCount();
-        add(Math.min(verifier.right(), total) + " of " + total + " placed", Tone.TEXT);
+        add(Lang.format("%s of %s placed", Math.min(verifier.right(), total), total), Tone.TEXT);
         int wrong = verifier.wrongBlocks() + verifier.wrongStates();
-        if (wrong > 0 || verifier.extra() > 0) {
-            StringBuilder problems = new StringBuilder();
-            if (wrong > 0) {
-                problems.append(wrong).append(" wrong");
-            }
-            if (verifier.extra() > 0) {
-                if (wrong > 0) {
-                    problems.append(", ");
-                }
-                problems.append(verifier.extra()).append(" extra");
-            }
-            add(problems.toString(), Tone.WARNING);
+        int extra = verifier.extra();
+        if (wrong > 0 && extra > 0) {
+            add(Lang.format("%s wrong, %s extra", wrong, extra), Tone.WARNING);
+        } else if (wrong > 0) {
+            add(Lang.format("%s wrong", wrong), Tone.WARNING);
+        } else if (extra > 0) {
+            add(Lang.format("%s extra", extra), Tone.WARNING);
         } else if (verifier.lookedAtAll() && verifier.right() >= total) {
-            add("Finished", Tone.POSITIVE);
+            add(Lang.tr("Finished"), Tone.POSITIVE);
         }
         Placement placement = now.placement;
-        String placed = placement.minX() + " " + placement.minY() + " " + placement.minZ();
-        if (placement.turns() != 0) {
-            placed += ", turned " + placement.turns() * 90 + "°";
-        }
-        if (placement.mirror() != Mirror.NONE) {
-            placed += ", mirrored";
+        String corner = placement.minX() + " " + placement.minY() + " " + placement.minZ();
+        int degrees = placement.turns() * 90;
+        boolean mirrored = placement.mirror() != Mirror.NONE;
+        String placed;
+        if (degrees != 0 && mirrored) {
+            placed = Lang.format("%s, turned %s°, mirrored", corner, degrees);
+        } else if (degrees != 0) {
+            placed = Lang.format("%s, turned %s°", corner, degrees);
+        } else if (mirrored) {
+            placed = Lang.format("%s, mirrored", corner);
+        } else {
+            placed = corner;
         }
         add(placed, Tone.MUTED);
         if (!module.isHere()) {
@@ -97,23 +104,25 @@ final class StatusPanel extends HudElement {
         }
         if (module.layers.get() != SchematicsModule.Layers.ALL) {
             add(
-                    (module.layers.get() == SchematicsModule.Layers.ONE ? "Layer " : "Up to layer ") + module.layer(),
+                    module.layers.get() == SchematicsModule.Layers.ONE
+                            ? Lang.format("Layer %s", module.layer())
+                            : Lang.format("Up to layer %s", module.layer()),
                     Tone.MUTED);
         }
     }
 
-    /** Where it's placed, for a player in another dimension: "In the Overworld". */
+    /** Where it's placed, for a player in another dimension: "In the Overworld", translated. */
     static String where(@Nullable String dimension) {
         if (PlayerView.OVERWORLD.equals(dimension)) {
-            return "In the Overworld";
+            return Lang.tr("In the Overworld");
         }
         if (PlayerView.NETHER.equals(dimension)) {
-            return "In the Nether";
+            return Lang.tr("In the Nether");
         }
         if (PlayerView.END.equals(dimension)) {
-            return "In the End";
+            return Lang.tr("In the End");
         }
-        return "In another dimension";
+        return Lang.tr("In another dimension");
     }
 
     private void add(String line, Tone tone) {

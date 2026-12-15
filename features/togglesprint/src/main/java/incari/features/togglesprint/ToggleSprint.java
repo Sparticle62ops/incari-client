@@ -9,6 +9,7 @@ import incari.framework.hud.Anchor;
 import incari.framework.hud.HudCanvas;
 import incari.framework.hud.HudElement;
 import incari.framework.hud.Tone;
+import incari.framework.lang.Lang;
 import incari.framework.setting.BooleanSetting;
 import incari.framework.setting.ChoiceSetting;
 import incari.framework.setting.ColorSetting;
@@ -64,11 +65,11 @@ public final class ToggleSprint extends Module {
     }
 
     // Made once: the HUD asks for its text a few dozen times a second.
-    static final String SPRINTING_TOGGLED = "[Sprinting (Toggled)]";
-    static final String SPRINTING_ALWAYS = "[Sprinting (Always)]";
-    static final String SPRINTING_HELD = "[Sprinting (Key Held)]";
-    static final String SNEAKING_TOGGLED = "[Sneaking (Toggled)]";
-    static final String SNEAKING_HELD = "[Sneaking (Key Held)]";
+    static final String SPRINTING_TOGGLED = "[Sprinting (Toggled)]"; // lang
+    static final String SPRINTING_ALWAYS = "[Sprinting (Always)]"; // lang
+    static final String SPRINTING_HELD = "[Sprinting (Key Held)]"; // lang
+    static final String SNEAKING_TOGGLED = "[Sneaking (Toggled)]"; // lang
+    static final String SNEAKING_HELD = "[Sneaking (Key Held)]"; // lang
 
     private final ChoiceSetting<SprintMode> sprint = settings()
             .choice("sprint", "Sprint key", SprintMode.values(), SprintMode.TOGGLE, SprintMode::label)
@@ -189,10 +190,16 @@ public final class ToggleSprint extends Module {
     /** The HUD line. */
     private final class Status extends HudElement {
 
-        /** What it says now; in the HUD editor, the longest common line when nothing's latched. */
+        /**
+         * What it says now, in the player's language; in the HUD editor, the longest common line
+         * when nothing's latched.
+         */
         private @Nullable String shown(HudCanvas canvas) {
             String text = status;
-            return text == null && canvas.editing() ? SPRINTING_TOGGLED : text;
+            if (text == null) {
+                return canvas.editing() ? Lang.tr(SPRINTING_TOGGLED) : null;
+            }
+            return Lang.tr(text);
         }
 
         Status() {

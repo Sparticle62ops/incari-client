@@ -7,11 +7,12 @@
 /// The module's id, as the Java client's profiles name it.
 pub const ID: &str = "togglesprint";
 
-pub const SPRINTING_TOGGLED: &str = "[Sprinting (Toggled)]";
-pub const SPRINTING_ALWAYS: &str = "[Sprinting (Always)]";
-pub const SPRINTING_HELD: &str = "[Sprinting (Key Held)]";
-pub const SNEAKING_TOGGLED: &str = "[Sneaking (Toggled)]";
-pub const SNEAKING_HELD: &str = "[Sneaking (Key Held)]";
+/// What the status line says, in English (`lang::tr` where it's shown).
+pub const SPRINTING_TOGGLED: &str = "[Sprinting (Toggled)]"; // lang
+pub const SPRINTING_ALWAYS: &str = "[Sprinting (Always)]"; // lang
+pub const SPRINTING_HELD: &str = "[Sprinting (Key Held)]"; // lang
+pub const SNEAKING_TOGGLED: &str = "[Sneaking (Toggled)]"; // lang
+pub const SNEAKING_HELD: &str = "[Sneaking (Key Held)]"; // lang
 
 /// The keys as the player holds them, the latches the mod keeps, and the modes (the `sprint` and
 /// `sneak` settings' keys) they were latched in.

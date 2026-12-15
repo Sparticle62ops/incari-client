@@ -4,6 +4,7 @@
 use super::hud::HudElement;
 use super::setting::{self as s, Settings};
 use crate::input::Key;
+use std::rc::Rc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Category {
@@ -23,7 +24,13 @@ pub const CATEGORIES: [Category; 5] = [
 ];
 
 impl Category {
-    pub fn label(self) -> &'static str {
+    /// What the module menu calls it, in the player's language.
+    pub fn label(self) -> Rc<str> {
+        crate::lang::tr(self.english())
+    }
+
+    /// Its label in English (the key of its translation).
+    pub fn english(self) -> &'static str {
         match self {
             Category::Hud => "HUD",
             Category::Combat => "Combat",
@@ -40,6 +47,13 @@ pub struct MenuButton {
     pub id: &'static str,
     pub label: &'static str,
     pub icon: &'static str,
+}
+
+impl MenuButton {
+    /// What the button says, in the player's language.
+    pub fn label_tr(&self) -> Rc<str> {
+        crate::lang::tr(self.label)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -66,7 +80,8 @@ impl Module {
     ) -> Self {
         let mut settings = Settings::default();
         settings.add(
-            s::key("toggle", "Toggle key", Key::None).described("Turns the module on and off."),
+            s::key("toggle", "Toggle key", Key::None)
+                .described_with("Turns %s on and off.", &[name]),
         );
         Self {
             id,
@@ -115,6 +130,16 @@ impl Module {
     ) -> Self {
         self.menu_buttons.push(MenuButton { id, label, icon });
         self
+    }
+
+    /// What the module menu calls it, in the player's language.
+    pub fn name_tr(&self) -> Rc<str> {
+        crate::lang::tr(self.name)
+    }
+
+    /// One sentence: what it does, in the player's language.
+    pub fn description_tr(&self) -> Rc<str> {
+        crate::lang::tr(self.description)
     }
 
     pub fn element_index(&self, id: &str) -> Option<usize> {

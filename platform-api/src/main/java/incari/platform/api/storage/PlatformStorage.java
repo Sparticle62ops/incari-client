@@ -44,4 +44,12 @@ public interface PlatformStorage {
 
     /** Passes changes another copy of the program made ({@link #takeChanges}) to this one's store. */
     default void storeChanges(byte[] changes) {}
+
+    /**
+     * Lets go of the file at {@code path}'s bytes in memory once the store has them: the next open
+     * reads it from the store. For a big file the game is done with (a replay just recorded or
+     * watched); in the browser, only files the store keeps in place (ADR 0041) are let go of, others
+     * stay. The caller has closed it. May wait for the store. Nothing on the desktop.
+     */
+    default void release(String path) {}
 }

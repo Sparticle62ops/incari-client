@@ -1,5 +1,7 @@
 package incari.framework;
 
+import incari.framework.lang.Lang;
+
 /** Where a module is listed in the module menu, in this order. */
 public enum Category {
     /** Information drawn on the HUD: keystrokes, FPS, coordinates, armor. */
@@ -21,6 +23,6 @@ public enum Category {
 
     /** What the module menu calls it. */
     public String label() {
-        return label;
+        return Lang.tr(label);
     }
 }

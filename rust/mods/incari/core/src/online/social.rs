@@ -35,12 +35,12 @@ impl MessagesFrom {
         }
     }
 
-    /// What the settings call it.
+    /// What the settings call it, in English (the screens translate it).
     pub fn label(self) -> &'static str {
         match self {
-            MessagesFrom::Everyone => "Friends and players on your server",
-            MessagesFrom::Friends => "Friends only",
-            MessagesFrom::Nobody => "Nobody (off)",
+            MessagesFrom::Everyone => "Friends and players on your server", // lang
+            MessagesFrom::Friends => "Friends only",                        // lang
+            MessagesFrom::Nobody => "Nobody (off)",                         // lang
         }
     }
 
@@ -459,8 +459,8 @@ impl Social {
             self.notices.push(Notice {
                 who: name.clone(),
                 request: true,
-                title: "New friend".into(),
-                text: format!("{name} is now your friend."),
+                title: crate::lang::tr("New friend").to_string(),
+                text: crate::lang::format("%s is now your friend.", &[&name]),
             });
         }
         self.revision += 1;
@@ -482,7 +482,7 @@ impl Social {
                 who: label.clone(),
                 request: true,
                 title: label,
-                text: "Sent you a friend request".into(),
+                text: crate::lang::tr("Sent you a friend request").to_string(),
             });
         }
         self.revision += 1;

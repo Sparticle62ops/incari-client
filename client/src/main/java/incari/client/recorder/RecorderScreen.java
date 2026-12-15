@@ -6,6 +6,7 @@ import incari.client.ui.ControlList;
 import incari.client.ui.ListScreen;
 import incari.client.ui.Theme;
 import incari.client.ui.Ui;
+import incari.framework.lang.Lang;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -32,7 +33,7 @@ public final class RecorderScreen extends ListScreen {
     private @Nullable Button toggle;
 
     public RecorderScreen(@Nullable Screen parent) {
-        super(Component.literal("Record Screen"), parent);
+        super(Component.literal(Lang.tr("Record Screen")), parent);
     }
 
     @Override
@@ -41,8 +42,9 @@ public final class RecorderScreen extends ListScreen {
         if (!error.isEmpty()) {
             return Component.literal(error).withColor(Theme.WARNING);
         }
-        return Component.literal("Records the game and its sound. The video downloads when you stop. "
-                + IncariKeys.RECORD_SCREEN.getTranslatedKeyMessage().getString() + " also starts and stops it.");
+        return Component.literal(Lang.format(
+                "Records the game and its sound. The video downloads when you stop. %s also starts and stops it.",
+                IncariKeys.RECORD_SCREEN.getTranslatedKeyMessage().getString()));
     }
 
     @Override
@@ -54,10 +56,10 @@ public final class RecorderScreen extends ListScreen {
     protected List<ControlList.Row> rows(ControlList list) {
         List<ControlList.Row> rows = new ArrayList<>();
         rows.add(list.row(
-                Component.literal("Frame rate"),
-                "Frames per second in the video.",
+                Component.literal(Lang.tr("Frame rate")),
+                Lang.tr("Frames per second in the video."),
                 List.of(Ui.choice(
-                        Component.literal("Frame rate"),
+                        Component.literal(Lang.tr("Frame rate")),
                         RATES,
                         RATES.contains(ScreenRecorder.FPS.get()) ? ScreenRecorder.FPS.get() : 30,
                         rate -> Component.literal(rate + " fps"),
@@ -66,11 +68,12 @@ public final class RecorderScreen extends ListScreen {
                 () -> {}));
         int bitrate = ScreenRecorder.BITRATE.get();
         rows.add(list.row(
-                Component.literal("Quality"),
-                "Higher is sharper but uses more memory while recording, about " + bitrate * 60 / 8 / 1000
-                        + " MB a minute.",
+                Component.literal(Lang.tr("Quality")),
+                Lang.format(
+                        "Higher is sharper but uses more memory while recording, about %s MB a minute.",
+                        bitrate * 60 / 8 / 1000),
                 List.of(Ui.choice(
-                        Component.literal("Quality"),
+                        Component.literal(Lang.tr("Quality")),
                         QUALITIES,
                         QUALITIES.contains(bitrate) ? bitrate : 2500,
                         kbps -> Component.literal(String.format(Locale.ROOT, "%.1f Mbit/s", kbps / 1000.0)),
@@ -81,15 +84,15 @@ public final class RecorderScreen extends ListScreen {
                         })),
                 () -> {}));
         rows.add(list.row(
-                Component.literal("Game sound"),
-                "How loud the game is in the video compared to what you hear.",
+                Component.literal(Lang.tr("Game sound")),
+                Lang.tr("How loud the game is in the video compared to what you hear."),
                 List.of(volume(ScreenRecorder.GAME_VOLUME)),
                 () -> {}));
         rows.add(list.row(
-                Component.literal("Microphone"),
-                "Records your microphone too. Your browser asks for permission the first time.",
+                Component.literal(Lang.tr("Microphone")),
+                Lang.tr("Records your microphone too. Your browser asks for permission the first time."),
                 List.of(Ui.toggle(
-                        Component.literal("Microphone"),
+                        Component.literal(Lang.tr("Microphone")),
                         ClientSettings.RECORD_MICROPHONE.get(),
                         Theme.CONTROL_WIDTH,
                         on -> {
@@ -99,7 +102,7 @@ public final class RecorderScreen extends ListScreen {
                 () -> {}));
         if (ClientSettings.RECORD_MICROPHONE.get()) {
             rows.add(list.row(
-                    Component.literal("Microphone volume"),
+                    Component.literal(Lang.tr("Microphone volume")),
                     "",
                     List.of(volume(ScreenRecorder.MICROPHONE_VOLUME)),
                     () -> {}));
@@ -147,7 +150,7 @@ public final class RecorderScreen extends ListScreen {
     }
 
     private static Component label() {
-        return Component.literal(ScreenRecorder.active() ? "Stop and Download" : "Start Recording");
+        return Component.literal(ScreenRecorder.active() ? Lang.tr("Stop and Download") : Lang.tr("Start Recording"));
     }
 
     @Override

@@ -48,7 +48,12 @@ anchor in Incari's HUD editor and drawn in Incari's Frost look.
    corners;`). Remove uses of `crate::game::incari_glue` and `crate::game::incari`.
 5. Keys a module binds itself (Zoom's key, Freelook's key...) are `key` settings: compare in the
    `key` hook with `incari_core::input::Key::from_name(key)`. Toggle keys are handled by the client.
-6. Update the mod's row in `rust/README.md`'s table ("Not here yet" column: what still differs
+6. Player-facing text stays English in the code and is translated where it's shown (ADR 0079):
+   `incari_core::lang::tr("Disabled")`, or `lang::format("%s blocks", &[&n])` for a sentence with
+   values (one template, never glued pieces); the key is the literal, the same English as Java's.
+   A cached HUD text keys on `lang::generation()` too. Names players chose, ids and logs aren't
+   translated.
+7. Update the mod's row in `rust/README.md`'s table ("Not here yet" column: what still differs
    from Java) — only your rows.
 
 ## Checks

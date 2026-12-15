@@ -17,6 +17,7 @@ pub mod host_extras;
 pub mod hud;
 pub mod icons;
 pub mod input;
+pub mod lang;
 pub mod map_memory;
 pub mod modules;
 pub mod motion;

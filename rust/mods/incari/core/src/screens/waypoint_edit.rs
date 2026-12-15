@@ -8,6 +8,7 @@ use crate::color::{alpha, parse_hex};
 use crate::draw::Rect;
 use crate::icons::Icon;
 use crate::input::keys;
+use crate::lang::tr;
 use crate::panels;
 use crate::screen::{Cx, Go, Screen};
 use crate::theme::{CONTROL_HEIGHT, GAP};
@@ -26,7 +27,7 @@ const BUTTON_WIDTH: f32 = 76.0;
 const HERE_WIDTH: f32 = 58.0;
 /// The widest a coordinate is: the world border's, and a little.
 pub const MAX_COORDINATE: i32 = 30_000_000;
-const NAME_HINT: &str = "Name this place";
+const NAME_HINT: &str = "Name this place"; // lang
 const AXES: [&str; 3] = ["X", "Y", "Z"];
 
 pub struct WaypointEdit {
@@ -155,12 +156,12 @@ impl Screen for WaypointEdit {
         }
 
         let title = if self.adding {
-            "New waypoint"
+            tr("New waypoint")
         } else {
-            "Edit waypoint"
+            tr("Edit waypoint")
         };
-        cx.p.text(title, px + PADDING, py + PADDING, th.text, false);
-        let where_ = format!("In {}", waypoint::dimension_name(&self.edited.dimension));
+        cx.p.text(&title, px + PADDING, py + PADDING, th.text, false);
+        let where_ = waypoint::in_dimension(&self.edited.dimension);
         let ww = cx.p.width(&where_);
         cx.p.text(
             &where_,
@@ -184,14 +185,14 @@ impl Screen for WaypointEdit {
         let mut y = preview_y + 34.0;
 
         // Name.
-        label(cx, "Name", y);
+        label(cx, &tr("Name"), y);
         if ui::text_field(
             cx.p,
             cx.ui,
             name_id,
             [left, y, right - left, LINE],
             &mut self.name,
-            NAME_HINT,
+            &tr(NAME_HINT),
             MAX_NAME,
         ) {
             self.edited.set_name(&self.name);
@@ -199,7 +200,7 @@ impl Screen for WaypointEdit {
         y += LINE + LINE_GAP;
 
         // Colour: the palette, then any colour by hex.
-        label(cx, "Color", y);
+        label(cx, &tr("Color"), y);
         let mut x = left;
         for rgb in COLORS {
             let r = [x, y + ((LINE - SWATCH) / 2.0).floor(), SWATCH, SWATCH];
@@ -250,7 +251,7 @@ impl Screen for WaypointEdit {
         y += LINE + LINE_GAP;
 
         // Icon.
-        label(cx, "Icon", y);
+        label(cx, &tr("Icon"), y);
         let mut x = left;
         for shape in MARKERS {
             let r = [x, y, SHAPE_WIDTH, LINE];
@@ -267,7 +268,7 @@ impl Screen for WaypointEdit {
             };
             cx.p.shape(shape, r[0] + r[2] / 2.0, r[1] + r[3] / 2.0, 12.0, color);
             if hot {
-                cx.ui.tooltip(waypoint::shape_label(shape));
+                cx.ui.tooltip(waypoint::shape_label(shape).to_string());
             }
             if cx.ui.clicked(r) {
                 self.edited.icon = shape;
@@ -277,7 +278,7 @@ impl Screen for WaypointEdit {
         y += LINE + LINE_GAP;
 
         // Position: x, y and z, and where the player stands.
-        label(cx, "Position", y);
+        label(cx, &tr("Position"), y);
         let field_w = ((right - left - HERE_WIDTH - 3.0 * 14.0) / 3.0).floor();
         let typed = self.typed();
         let mut x = left;
@@ -305,7 +306,7 @@ impl Screen for WaypointEdit {
             cx.p,
             cx.ui,
             here,
-            "Here",
+            &tr("Here"),
             Some(Icon::Target),
             "",
             player.is_some(),
@@ -313,17 +314,17 @@ impl Screen for WaypointEdit {
             self.use_here();
         }
         if cx.ui.over(here) {
-            cx.ui.tooltip("Where you stand now");
+            cx.ui.tooltip(tr("Where you stand now").to_string());
         }
         y += LINE + LINE_GAP;
 
         // Shown, and the beam.
-        label(cx, "Show", y);
+        label(cx, &tr("Show"), y);
         let half = ((right - left - GAP) / 2.0).floor();
         if switch(
             cx,
             [left, y, half, LINE],
-            "On the map and screen",
+            &tr("On the map and screen"),
             self.edited.visible,
         ) {
             self.edited.visible = !self.edited.visible;
@@ -331,7 +332,7 @@ impl Screen for WaypointEdit {
         if switch(
             cx,
             [left + half + GAP, y, half, LINE],
-            "Beacon beam",
+            &tr("Beacon beam"),
             self.edited.beam,
         ) {
             self.edited.beam = !self.edited.beam;
@@ -339,13 +340,13 @@ impl Screen for WaypointEdit {
 
         // Delete (an existing one), Cancel, Save.
         let bottom = py + ph - PADDING - LINE;
-        let keep = if self.adding { "Add" } else { "Save" };
+        let keep = if self.adding { tr("Add") } else { tr("Save") };
         let can_save = self.can_save();
         if ui::button(
             cx.p,
             cx.ui,
             [right - BUTTON_WIDTH, bottom, BUTTON_WIDTH, LINE],
-            keep,
+            &keep,
             can_save,
         ) {
             self.save(cx);
@@ -361,7 +362,7 @@ impl Screen for WaypointEdit {
                 cx.p,
                 cx.ui,
                 [px + PADDING, bottom, BUTTON_WIDTH, LINE],
-                "Delete",
+                &tr("Delete"),
                 Some(Icon::Trash),
                 "",
                 true,
@@ -378,7 +379,8 @@ impl WaypointEdit {
         let th = cx.p.theme;
         cx.p.round(left, top, width, 28.0, th.radius + 1.0, th.field);
         let named = !self.edited.name().is_empty();
-        let shown_name = if named { self.edited.name() } else { NAME_HINT };
+        let hint = tr(NAME_HINT);
+        let shown_name = if named { self.edited.name() } else { &hint };
         let far = match (waypoint::player(), self.position()) {
             (Some(p), Some([x, y, z])) if p.dimension == self.edited.dimension => {
                 let (dx, dy, dz) = (
@@ -388,7 +390,7 @@ impl WaypointEdit {
                 );
                 let d = (dx * dx + dy * dy + dz * dz).sqrt();
                 if d < 2.0 {
-                    "here".to_owned()
+                    tr("here").to_string()
                 } else {
                     waypoint::distance_text(d)
                 }

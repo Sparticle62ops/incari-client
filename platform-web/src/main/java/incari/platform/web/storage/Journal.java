@@ -53,6 +53,11 @@ final class Journal {
         return reshaped.isEmpty() && written.isEmpty();
     }
 
+    /** Whether a change to {@code file} at {@code path} is waiting for the next {@link #collect}. */
+    boolean pending(DataFile file, String path) {
+        return file.queued || reshaped.contains(path);
+    }
+
     /** Something was created, deleted or moved at {@code path}. */
     void reshaped(@Nullable String path) {
         if (path != null && persists(path)) {

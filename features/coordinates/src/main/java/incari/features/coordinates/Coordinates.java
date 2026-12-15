@@ -8,6 +8,7 @@ import incari.framework.hud.HudCanvas;
 import incari.framework.hud.HudElement;
 import incari.framework.hud.TextElement;
 import incari.framework.hud.Tone;
+import incari.framework.lang.Lang;
 import incari.framework.setting.BooleanSetting;
 import incari.framework.setting.ChoiceSetting;
 import org.jspecify.annotations.Nullable;
@@ -57,18 +58,21 @@ public final class Coordinates extends Module {
         hud(new Position());
     }
 
-    /** The compass point for a bearing (0 north, 90 east), with the axis that way runs along. */
+    /**
+     * The compass point for a bearing (0 north, 90 east), with the axis that way runs along, in the
+     * player's language: the same String while the language doesn't change.
+     */
     static String facing(float heading) {
         int sector = Math.floorMod(Math.round(heading / 45.0F), 8);
         return switch (sector) {
-            case 0 -> "North (-Z)";
-            case 1 -> "Northeast";
-            case 2 -> "East (+X)";
-            case 3 -> "Southeast";
-            case 4 -> "South (+Z)";
-            case 5 -> "Southwest";
-            case 6 -> "West (-X)";
-            default -> "Northwest";
+            case 0 -> Lang.tr("North (-Z)");
+            case 1 -> Lang.tr("Northeast");
+            case 2 -> Lang.tr("East (+X)");
+            case 3 -> Lang.tr("Southeast");
+            case 4 -> Lang.tr("South (+Z)");
+            case 5 -> Lang.tr("Southwest");
+            case 6 -> Lang.tr("West (-X)");
+            default -> Lang.tr("Northwest");
         };
     }
 
@@ -96,6 +100,8 @@ public final class Coordinates extends Module {
         private int cachedSector = -1;
         private @Nullable String cachedBiome;
         private @Nullable String cachedDimension;
+        private @Nullable String cachedFacing;
+        private @Nullable String cachedOtherLabel;
         private long cachedSettings = -1;
 
         Position() {
@@ -110,6 +116,7 @@ public final class Coordinates extends Module {
             return system().game().player() != null;
         }
 
+        @SuppressWarnings("ReferenceEquality") // Lang hands out the same String until the language changes.
         private void refresh(HudCanvas canvas) {
             PlayerView player = system().game().player();
             if (player == null) {
@@ -133,6 +140,9 @@ public final class Coordinates extends Module {
                     | (showFacing.get() ? 2 : 0)
                     | (showBiome.get() ? 4 : 0)
                     | (showOther.get() ? 8 : 0);
+            // Translated here, every frame, without allocating: a new language is a new String.
+            String facingText = facing(player.heading());
+            String otherLabel = dimension.equals(PlayerView.NETHER) ? Lang.tr("Overworld") : Lang.tr("Nether");
             if (x == cachedX
                     && y == cachedY
                     && overworldX == cachedOverworldX
@@ -141,7 +151,9 @@ public final class Coordinates extends Module {
                     && sector == cachedSector
                     && biome.equals(cachedBiome)
                     && dimension.equals(cachedDimension)
-                    && settingsKey == cachedSettings) {
+                    && settingsKey == cachedSettings
+                    && facingText == cachedFacing
+                    && otherLabel == cachedOtherLabel) {
                 return;
             }
             cachedX = x;
@@ -153,6 +165,8 @@ public final class Coordinates extends Module {
             cachedBiome = biome;
             cachedDimension = dimension;
             cachedSettings = settingsKey;
+            cachedFacing = facingText;
+            cachedOtherLabel = otherLabel;
             rows = 0;
             if (layout.get() == Layout.LINE) {
                 row(null, "X " + x + "  Y " + y + "  Z " + z);
@@ -162,16 +176,16 @@ public final class Coordinates extends Module {
                 row("Z", Integer.toString(z));
             }
             if (showFacing.get()) {
-                row(null, facing(player.heading()));
+                row(null, facingText);
             }
             if (showBiome.get() && !biome.isEmpty()) {
                 row(null, biome);
             }
             if (showOther.get()) {
                 if (dimension.equals(PlayerView.NETHER)) {
-                    row("Overworld", overworldX + ", " + overworldZ);
+                    row(otherLabel, overworldX + ", " + overworldZ);
                 } else if (dimension.equals(PlayerView.OVERWORLD)) {
-                    row("Nether", Math.floorDiv(x, 8) + ", " + Math.floorDiv(z, 8));
+                    row(otherLabel, Math.floorDiv(x, 8) + ", " + Math.floorDiv(z, 8));
                 }
             }
         }

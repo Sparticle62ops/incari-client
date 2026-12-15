@@ -2,6 +2,7 @@ package incari.client.online;
 
 import incari.client.platform.ClientPlatform;
 import incari.client.ui.Theme;
+import incari.framework.lang.Lang;
 import incari.platform.api.PlatformShell;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -29,7 +30,7 @@ final class RecoveryCodesScreen extends FormScreen {
     private int codesY;
 
     RecoveryCodesScreen(Screen parent, List<String> codes, boolean newAccount) {
-        super("Your Recovery Codes", parent);
+        super(Lang.tr("Your Recovery Codes"), parent);
         this.codes = List.copyOf(codes);
         this.newAccount = newAccount;
     }
@@ -37,24 +38,28 @@ final class RecoveryCodesScreen extends FormScreen {
     @Override
     protected void build() {
         text(
-                (newAccount ? "Account created. " : "Your old codes no longer work. ")
-                        + "If you forget your password, use one of these codes to set a new one. Each "
-                        + "works once. Save them somewhere other than this device.",
+                newAccount
+                        ? Lang.tr(
+                                "Account created. If you forget your password, use one of these codes to set a new one. Each works once. Save them somewhere other than this device.")
+                        : Lang.tr(
+                                "Your old codes no longer work. If you forget your password, use one of these codes to set a new one. Each works once. Save them somewhere other than this device."),
                 Theme.MUTED);
         // Room for the codes, in two columns.
         codesY = stackHeight();
         gap(CODE_ROWS * 12 + 6);
         statusLine();
         boolean folders = ClientPlatform.get().shell().showsFolders();
-        row(new String[] {"Copy", folders ? "Save to File" : "Download"}, new Runnable[] {this::copy, this::download});
-        toggle("I saved my recovery codes", saved, on -> {
+        row(
+                new String[] {Lang.tr("Copy"), folders ? Lang.tr("Save to File") : Lang.tr("Download")},
+                new Runnable[] {this::copy, this::download});
+        toggle(Lang.tr("I saved my recovery codes"), saved, on -> {
             saved = on;
             Button button = proceed;
             if (button != null) {
                 button.active = on;
             }
         });
-        proceed = button("Continue", this::onClose);
+        proceed = button(Lang.tr("Continue"), this::onClose);
         proceed.active = saved;
     }
 
@@ -68,7 +73,7 @@ final class RecoveryCodesScreen extends FormScreen {
 
     private void copy() {
         this.minecraft.keyboardHandler.setClipboard(asText());
-        status("Copied.", Theme.POSITIVE);
+        status(Lang.tr("Copied."), Theme.POSITIVE);
     }
 
     private void download() {
@@ -76,16 +81,16 @@ final class RecoveryCodesScreen extends FormScreen {
         byte[] bytes = asText().getBytes(StandardCharsets.UTF_8);
         if (!shell.showsFolders()) {
             shell.download(FILE_NAME, bytes);
-            status("Downloading " + FILE_NAME, Theme.POSITIVE);
+            status(Lang.format("Downloading %s", FILE_NAME), Theme.POSITIVE);
             return;
         }
         Path file = this.minecraft.gameDirectory.toPath().resolve(FILE_NAME);
         try {
             Files.write(file, bytes);
             shell.openPath(file.toAbsolutePath().toString());
-            status("Saved as " + FILE_NAME + " in the game folder.", Theme.POSITIVE);
+            status(Lang.format("Saved as %s in the game folder.", FILE_NAME), Theme.POSITIVE);
         } catch (IOException e) {
-            problem("Couldn't save the file. Copy them instead.");
+            problem(Lang.tr("Couldn't save the file. Copy them instead."));
         }
     }
 

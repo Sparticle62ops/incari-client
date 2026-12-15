@@ -6,6 +6,7 @@ import incari.client.ui.EditedScreen;
 import incari.client.ui.ListScreen;
 import incari.client.ui.Theme;
 import incari.client.ui.Ui;
+import incari.framework.lang.Lang;
 import incari.net.ConnectionReport;
 import incari.platform.api.Platform;
 import java.util.ArrayList;
@@ -29,8 +30,6 @@ import net.minecraft.network.chat.Component;
  */
 public final class ConnectionDetailsScreen extends ListScreen {
 
-    private static final Component TITLE = Component.literal("Connection Details");
-    private static final Component BUTTON = Component.literal("Connection Details");
     /** Room the label keeps beside its value. */
     private static final int LABEL_ROOM = 100;
 
@@ -41,7 +40,7 @@ public final class ConnectionDetailsScreen extends ListScreen {
     private Component status = Component.empty();
 
     private ConnectionDetailsScreen(Screen parent, ConnectionReport report, String reason) {
-        super(TITLE, parent);
+        super(Component.literal(Lang.tr("Connection Details")), parent);
         this.lines = report.lines(System.nanoTime());
         this.reason = reason;
     }
@@ -70,7 +69,7 @@ public final class ConnectionDetailsScreen extends ListScreen {
         }
         String shownReason = reason;
         Button button = Ui.button(
-                BUTTON,
+                Component.literal(Lang.tr("Connection Details")),
                 last.getWidth(),
                 () -> Minecraft.getInstance().gui.setScreen(new ConnectionDetailsScreen(screen, report, shownReason)));
         button.setPosition(last.getX(), last.getY() + last.getHeight() + Theme.GAP);
@@ -79,7 +78,9 @@ public final class ConnectionDetailsScreen extends ListScreen {
 
     @Override
     protected Component caption() {
-        return status.getString().isEmpty() ? Component.literal("Hover over a name to see what it means.") : status;
+        return status.getString().isEmpty()
+                ? Component.literal(Lang.tr("Hover over a name to see what it means."))
+                : status;
     }
 
     @Override
@@ -97,6 +98,7 @@ public final class ConnectionDetailsScreen extends ListScreen {
             if (!shown.equals(value)) {
                 widget.setTooltip(Ui.tooltip(value));
             }
+            // The report's labels and help are its own English (incari.net); translated here, where shown.
             rows.add(list.row(Component.literal(line.label()), line.help(), List.of(widget), () -> {}));
         }
         return rows;
@@ -104,7 +106,7 @@ public final class ConnectionDetailsScreen extends ListScreen {
 
     @Override
     protected void footer(LinearLayout footer) {
-        footer.addChild(Ui.button(Component.literal("Copy"), Theme.SMALL_BUTTON_WIDTH * 2, this::copy));
+        footer.addChild(Ui.button(Component.literal(Lang.tr("Copy")), Theme.SMALL_BUTTON_WIDTH * 2, this::copy));
         footer.addChild(Ui.button(CommonComponents.GUI_BACK, Theme.SMALL_BUTTON_WIDTH * 2, this::onClose));
     }
 
@@ -127,6 +129,7 @@ public final class ConnectionDetailsScreen extends ListScreen {
 
     private void copy() {
         this.minecraft.keyboardHandler.setClipboard(asText());
-        status = Component.literal("Copied. Paste it into your report.").withColor(Theme.POSITIVE);
+        status =
+                Component.literal(Lang.tr("Copied. Paste it into your report.")).withColor(Theme.POSITIVE);
     }
 }

@@ -1,6 +1,7 @@
 package incari.client.eagler;
 
 import incari.client.IncariKeys;
+import incari.framework.lang.Lang;
 import incari.platform.api.rtc.Microphone;
 import java.util.List;
 import java.util.function.DoubleConsumer;
@@ -29,7 +30,7 @@ public final class VoiceScreen extends Screen {
     private final EaglerVoice voice;
 
     public VoiceScreen(Screen parent, EaglerVoice voice) {
-        super(Component.literal("Voice Chat"));
+        super(Component.literal(Lang.tr("Voice Chat")));
         this.parent = parent;
         this.voice = voice;
     }
@@ -39,17 +40,23 @@ public final class VoiceScreen extends Screen {
         VoiceSettings settings = EaglerVoice.settings();
         int x = this.width / 2 - 155;
         int y = 40;
-        this.addRenderableWidget(CycleButton.<VoiceSettings.Channel>builder(
-                        VoiceScreen::channelName, settings.channel())
-                .withValues(List.of(VoiceSettings.Channel.values()))
-                .create(x, y, 150, 20, Component.literal("Channel"), (button, channel) -> voice.setChannel(channel)));
+        this.addRenderableWidget(
+                CycleButton.<VoiceSettings.Channel>builder(VoiceScreen::channelName, settings.channel())
+                        .withValues(List.of(VoiceSettings.Channel.values()))
+                        .create(
+                                x,
+                                y,
+                                150,
+                                20,
+                                Component.literal(Lang.tr("Channel")),
+                                (button, channel) -> voice.setChannel(channel)));
         this.addRenderableWidget(slider(
                 x + 160,
                 y,
                 settings.range(),
                 VoiceSettings.MIN_RANGE,
                 VoiceSettings.MAX_RANGE,
-                value -> "Proximity: " + Math.round(value) + " blocks",
+                value -> Lang.format("Proximity: %s blocks", Math.round(value)),
                 value -> voice.setRange((int) Math.round(value))));
         this.addRenderableWidget(slider(
                 x,
@@ -57,7 +64,7 @@ public final class VoiceScreen extends Screen {
                 settings.listenVolume(),
                 0,
                 2,
-                value -> "Voices: " + Math.round(value * 100) + "%",
+                value -> Lang.format("Voices: %s%%", Math.round(value * 100)),
                 value -> voice.setListenVolume((float) value)));
         this.addRenderableWidget(slider(
                 x + 160,
@@ -65,15 +72,16 @@ public final class VoiceScreen extends Screen {
                 settings.microphoneVolume(),
                 0,
                 2,
-                value -> "Microphone: " + Math.round(value * 100) + "%",
+                value -> Lang.format("Microphone: %s%%", Math.round(value * 100)),
                 value -> voice.setMicrophoneVolume((float) value)));
         int row = y + 72;
         for (EaglerVoice.Speaker speaker :
                 voice.speakers().stream().limit(MAX_LISTED).toList()) {
-            this.addRenderableWidget(Button.builder(Component.literal(speaker.muted() ? "Unmute" : "Mute"), button -> {
-                        voice.setMuted(speaker.uuid(), !speaker.muted());
-                        this.rebuildWidgets();
-                    })
+            this.addRenderableWidget(Button.builder(
+                            Component.literal(speaker.muted() ? Lang.tr("Unmute") : Lang.tr("Mute")), button -> {
+                                voice.setMuted(speaker.uuid(), !speaker.muted());
+                                this.rebuildWidgets();
+                            })
                     .bounds(x + 250, row, 60, 18)
                     .build());
             row += 20;
@@ -86,9 +94,9 @@ public final class VoiceScreen extends Screen {
     private static Component channelName(VoiceSettings.Channel channel) {
         return Component.literal(
                 switch (channel) {
-                    case OFF -> "Off";
-                    case GLOBAL -> "Global";
-                    case PROXIMITY -> "Nearby";
+                    case OFF -> Lang.tr("Off");
+                    case GLOBAL -> Lang.tr("Global");
+                    case PROXIMITY -> Lang.tr("Nearby");
                 });
     }
 
@@ -129,17 +137,21 @@ public final class VoiceScreen extends Screen {
 
     private Component status() {
         if (EaglerVoice.settings().channel() == VoiceSettings.Channel.OFF) {
-            return Component.literal("Voice is off. Pick a channel to turn on your microphone.")
+            return Component.literal(Lang.tr("Voice is off. Pick a channel to turn on your microphone."))
                     .withStyle(ChatFormatting.GRAY);
         }
         Microphone.State microphone = voice.microphone();
         String key = IncariKeys.PUSH_TO_TALK.getTranslatedKeyMessage().getString();
         return switch (microphone) {
-            case OPEN -> Component.literal("Hold " + key + " to talk." + (voice.transmitting() ? " Talking." : ""));
+            case OPEN ->
+                Component.literal(
+                        voice.transmitting()
+                                ? Lang.format("Hold %s to talk. Talking.", key)
+                                : Lang.format("Hold %s to talk.", key));
             case OPENING, CLOSED ->
-                Component.literal("Waiting for the microphone...").withStyle(ChatFormatting.YELLOW);
+                Component.literal(Lang.tr("Waiting for the microphone...")).withStyle(ChatFormatting.YELLOW);
             case UNAVAILABLE ->
-                Component.literal("No microphone found. You can listen but not talk.")
+                Component.literal(Lang.tr("No microphone found. You can listen but not talk."))
                         .withStyle(ChatFormatting.RED);
         };
     }

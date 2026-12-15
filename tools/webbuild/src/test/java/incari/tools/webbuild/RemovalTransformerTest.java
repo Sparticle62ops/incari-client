@@ -31,4 +31,20 @@ class RemovalTransformerTest {
         assertThat(RemovalTransformer.isGenerated("net.example.Thing$$_implementation"))
                 .isFalse();
     }
+
+    @Test
+    void teavmPatternLiteralMembersAreNeverMissingFromTheirOwnClass() {
+        String owner = "io.netty.util.internal.PlatformDependent";
+        assertThat(RemovalTransformer.isGeneratedMember(owner, "patternLiteral$1", owner))
+                .isTrue();
+        assertThat(RemovalTransformer.isGeneratedMember(owner, "patternLiteralCache$0", owner))
+                .isTrue();
+        // Only the class TeaVM adds them to: another class's are still checked.
+        assertThat(RemovalTransformer.isGeneratedMember(owner, "patternLiteral$1", "net.example.Thing"))
+                .isFalse();
+        assertThat(RemovalTransformer.isGeneratedMember(owner, "patternLiteral", owner))
+                .isFalse();
+        assertThat(RemovalTransformer.isGeneratedMember(owner, "patternLiteral$1x", owner))
+                .isFalse();
+    }
 }

@@ -1,5 +1,6 @@
 package incari.client.platform;
 
+import incari.framework.lang.Lang;
 import incari.platform.api.PlatformNotice;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.SystemToast;
@@ -27,17 +28,17 @@ public final class PlatformNotices {
         Component message;
         switch (notice) {
             case SAVES_HELD_ELSEWHERE -> {
-                title = Component.literal("Nothing here will be saved");
+                title = Component.literal(Lang.tr("Nothing here will be saved"));
                 message = Component.literal(
-                        "The game is open in another tab. Close the other tab, then reload this one.");
+                        Lang.tr("The game is open in another tab. Close the other tab, then reload this one."));
             }
             case SAVES_UNAVAILABLE -> {
-                title = Component.literal("Nothing will be saved");
-                message = Component.literal("This browser gives the game no storage (a private window?).");
+                title = Component.literal(Lang.tr("Nothing will be saved"));
+                message = Component.literal(Lang.tr("This browser gives the game no storage (a private window?)."));
             }
             case SAVE_FAILED -> {
-                title = Component.literal("Saving failed");
-                message = Component.literal("The disk may be full. The game keeps trying; free some space.");
+                title = Component.literal(Lang.tr("Saving failed"));
+                message = Component.literal(Lang.tr("The disk may be full. The game keeps trying; free some space."));
             }
             default -> {
                 return;
@@ -64,7 +65,8 @@ public final class PlatformNotices {
         SystemToast.addOrUpdate(
                 minecraft.gui.toastManager(),
                 HINT,
-                Component.literal("Ctrl+W asks to close the tab"),
-                Component.literal("Turn on Fullscreen in Video Settings so sprinting with Ctrl+W stays in the game."));
+                Component.literal(Lang.tr("Ctrl+W asks to close the tab")),
+                Component.literal(
+                        Lang.tr("Turn on Fullscreen in Video Settings so sprinting with Ctrl+W stays in the game.")));
     }
 }

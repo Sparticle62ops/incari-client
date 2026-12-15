@@ -7,6 +7,7 @@ import incari.framework.hud.HudCanvas;
 import incari.framework.hud.HudElement;
 import incari.framework.hud.TextElement;
 import incari.framework.hud.Tone;
+import incari.framework.lang.Lang;
 import incari.framework.setting.IntSetting;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +32,7 @@ final class MaterialPanel extends HudElement {
     private String header = "";
     private boolean stale = true;
     private boolean editingRows;
+    private @Nullable String language;
     private int countWidth;
 
     /** One listed item. */
@@ -53,11 +55,15 @@ final class MaterialPanel extends HudElement {
         return module.isLoaded() && module.isHere();
     }
 
+    @SuppressWarnings("ReferenceEquality") // Lang hands out the same String until the language changes.
     private List<Row> rows(HudCanvas canvas) {
         boolean editing = canvas.editing() && !module.isLoaded();
-        if (stale || editing != editingRows) {
+        // The header's template: another String means another language, and the item names with it.
+        String now = Lang.tr("Materials: %s left");
+        if (stale || editing != editingRows || now != language) {
             stale = false;
             editingRows = editing;
+            language = now;
             build(canvas, editing);
         }
         return shown;
@@ -69,7 +75,7 @@ final class MaterialPanel extends HudElement {
         SchematicsModule.Loaded now = module.loaded();
         if (now == null) {
             if (editing) {
-                header = "Materials: 2 left";
+                header = Lang.format("Materials: %s left", 2);
                 add(canvas, "minecraft:stone_bricks", 320);
                 add(canvas, "minecraft:oak_planks", 64);
             } else {
@@ -79,7 +85,7 @@ final class MaterialPanel extends HudElement {
         }
         Materials materials = now.materials;
         int left = materials.kindsNeeded();
-        header = left == 0 ? "Materials: none left" : "Materials: " + left + " left";
+        header = left == 0 ? Lang.tr("Materials: none left") : Lang.format("Materials: %s left", left);
         for (int rank = 0; rank < materials.kinds() && shown.size() < rows.get(); rank++) {
             int item = materials.ranked(rank);
             int needed = materials.needed(item);

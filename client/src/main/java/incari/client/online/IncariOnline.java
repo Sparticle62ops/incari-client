@@ -3,6 +3,7 @@ package incari.client.online;
 import com.mojang.logging.LogUtils;
 import incari.client.modules.ModuleStorage;
 import incari.client.platform.ClientPlatform;
+import incari.framework.lang.Lang;
 import incari.online.OnlineService;
 import incari.online.Social;
 import java.util.HashMap;
@@ -55,7 +56,10 @@ public final class IncariOnline {
                 .gui
                 .toastManager()
                 .addToast(new ChatToast(new Social.Notice(
-                        "Incari", false, "Account created", "Open Incari Account to save your recovery codes.")));
+                        "Incari",
+                        false,
+                        Lang.tr("Account created"),
+                        Lang.tr("Open Incari Account to save your recovery codes."))));
     }
 
     /** The recovery codes waiting to be shown, taken; null if there are none. */

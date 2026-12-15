@@ -1,13 +1,46 @@
 # Incari's pack: one file a line, by its path in the pack. "<path> = <file>" serves a file of
 # Incari's at another path: the game's own font is replaced from Incari's namespace, so no file
 # under assets/minecraft/ is ever in the repo (tools/ci/check-repo-content.sh).
+# default.json: Red Hat Display, then fallback.ttf (Inter cut to the Cyrillic, Greek, accented
+# Latin and symbols Red Hat Display lacks), then the game's own fonts for every other script (CJK,
+# Arabic, Hebrew, Thai...). The game's are listed, not left to stack: the Rust build copies this
+# file over the game's.
 assets/minecraft/font/default.json = assets/incari/font/default.json
 assets/incari/font/red_hat_display.ttf
 assets/incari/font/wordmark.json
 assets/incari/font/michroma.ttf
 assets/incari/font/inter.ttf
+assets/incari/font/fallback.ttf
 assets/incari/font/nunito.ttf
 assets/incari/font/poppins.ttf
 assets/incari/font/jetbrains_mono.ttf
 assets/incari/font/badge.json
 assets/incari/textures/font/badge.png
+assets/incari/shaders/post/motion_blur.fsh = assets/incari/shaders/post/motion_blur.frag
+# Incari's text in other languages (ADR 0079); a regional variant reads its language's file.
+assets/incari/lang/de_de.json
+assets/incari/lang/es_es.json
+assets/incari/lang/fr_fr.json
+assets/incari/lang/it_it.json
+assets/incari/lang/ja_jp.json
+assets/incari/lang/ko_kr.json
+assets/incari/lang/nl_nl.json
+assets/incari/lang/pl_pl.json
+assets/incari/lang/pt_br.json
+assets/incari/lang/ru_ru.json
+assets/incari/lang/tr_tr.json
+assets/incari/lang/uk_ua.json
+assets/incari/lang/zh_cn.json
+assets/incari/lang/zh_tw.json
+assets/incari/lang/de_at.json = assets/incari/lang/de_de.json
+assets/incari/lang/de_ch.json = assets/incari/lang/de_de.json
+assets/incari/lang/es_ar.json = assets/incari/lang/es_es.json
+assets/incari/lang/es_cl.json = assets/incari/lang/es_es.json
+assets/incari/lang/es_ec.json = assets/incari/lang/es_es.json
+assets/incari/lang/es_mx.json = assets/incari/lang/es_es.json
+assets/incari/lang/es_uy.json = assets/incari/lang/es_es.json
+assets/incari/lang/es_ve.json = assets/incari/lang/es_es.json
+assets/incari/lang/fr_ca.json = assets/incari/lang/fr_fr.json
+assets/incari/lang/nl_be.json = assets/incari/lang/nl_nl.json
+assets/incari/lang/pt_pt.json = assets/incari/lang/pt_br.json
+assets/incari/lang/zh_hk.json = assets/incari/lang/zh_tw.json

@@ -2,6 +2,7 @@ package incari.client.account;
 
 import com.mojang.logging.LogUtils;
 import incari.client.profile.PlayerName;
+import incari.framework.lang.Lang;
 import incari.net.msa.JoinResult;
 import incari.net.msa.MicrosoftAccount;
 import incari.net.msa.SignInException;
@@ -45,8 +46,8 @@ public final class ServerJoins {
      */
     public static @Nullable Component authenticate(String serverHash) {
         if (MicrosoftAccounts.account() == null) {
-            return failed(Component.literal(
-                    "This server checks Minecraft accounts. Sign in with Microsoft in Edit Profile to join it."));
+            return failed(Component.literal(Lang.tr(
+                    "This server checks Minecraft accounts. Sign in with Microsoft in Edit Profile to join it.")));
         }
         try {
             MicrosoftAccount account = MicrosoftAccounts.fresh().get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
@@ -68,7 +69,7 @@ public final class ServerJoins {
             LOGGER.warn("Joining with the Microsoft account failed: {}", cause.toString());
             return failed(Component.translatable("disconnect.loginFailedInfo.serversUnavailable"));
         } catch (TimeoutException e) {
-            return failed(Component.literal("Mojang's session server took too long to answer."));
+            return failed(Component.literal(Lang.tr("Mojang's session server took too long to answer.")));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return failed(Component.translatable("disconnect.loginFailedInfo.serversUnavailable"));

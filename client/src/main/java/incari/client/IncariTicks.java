@@ -17,7 +17,7 @@ import net.minecraft.client.Minecraft;
  * What Incari does once a client tick, from one hook in {@code Minecraft.tick} (after the GUI's
  * tick, before key bindings): the legacy behaviour layer follows the server's version, voice
  * chat runs, the profiler overlay's key is read, the benchmark's quick worlds are made and left, and
- * the Incari account's connection runs, and the modules tick (their keybinds, then their listeners). The first tick also puts on the client's
+ * the Incari account's connection runs, the modules tick (their keybinds, then their listeners), and replays record and play. The first tick also puts on the client's
  * look. Game thread.
  */
 public final class IncariTicks {
@@ -42,5 +42,7 @@ public final class IncariTicks {
         // Cosmetics read the service's emotes and what Incari players wear (ADR 0061).
         Cosmetics.tick(minecraft);
         IncariModules.tick(minecraft);
+        // After the modules: their keys may have paused or jumped the replay being watched (ADR 0078).
+        incari.client.replay.Replays.tick(minecraft);
     }
 }

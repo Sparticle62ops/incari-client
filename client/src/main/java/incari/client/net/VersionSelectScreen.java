@@ -1,5 +1,6 @@
 package incari.client.net;
 
+import incari.framework.lang.Lang;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -62,8 +63,8 @@ final class VersionSelectScreen extends Screen {
         header.defaultCellSetting().alignHorizontallyCenter();
         header.addChild(new StringWidget(this.title, this.font));
         EditBox searchBox =
-                header.addChild(new EditBox(this.font, 0, 0, 200, SEARCH_HEIGHT, Component.literal("Search")));
-        searchBox.setHint(Component.literal("Search versions...").withStyle(EditBox.SEARCH_HINT_STYLE));
+                header.addChild(new EditBox(this.font, 0, 0, 200, SEARCH_HEIGHT, Component.literal(Lang.tr("Search"))));
+        searchBox.setHint(Component.literal(Lang.tr("Search versions...")).withStyle(EditBox.SEARCH_HINT_STYLE));
         search = searchBox;
         layout.setHeaderHeight(12 + 9 + 4 + SEARCH_HEIGHT);
 

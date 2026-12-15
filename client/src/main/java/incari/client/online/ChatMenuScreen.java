@@ -5,6 +5,7 @@ import incari.client.ui.RoundRects;
 import incari.client.ui.ScreenPanels;
 import incari.client.ui.Theme;
 import incari.client.ui.Ui;
+import incari.framework.lang.Lang;
 import incari.framework.online.IncariPlayer;
 import incari.framework.online.Online.Status;
 import incari.online.Credentials;
@@ -134,12 +135,16 @@ public final class ChatMenuScreen extends Screen {
     private Social.@Nullable Peer linesPeer;
     private int linesHeight;
 
+    // Per-frame text with a name in it, made again only when it changes (hot path, don't allocate).
+    private final Formatted aboutText = new Formatted();
+    private final Formatted startText = new Formatted();
+
     /** One drawn line of the conversation: a group's header (avatar, name, time) or a line of text. */
     private record ChatLine(
             boolean head, String name, boolean mine, String time, FormattedCharSequence text, int color, int y) {}
 
     public ChatMenuScreen(@Nullable Screen parent) {
-        super(Component.literal("Incari Chat"));
+        super(Component.literal(Lang.tr("Incari Chat")));
         this.parent = parent;
     }
 
@@ -177,14 +182,17 @@ public final class ChatMenuScreen extends Screen {
         // Sidebar: Add Friend on top, the player's strip with its gear at the bottom.
         if (online.signedIn()) {
             Button add = Ui.menuButton(
-                    Component.literal("Add Friend"), Icons.PERSON_ADD, side - 2 * PAD, () -> show(View.ADD_FRIEND));
+                    Component.literal(Lang.tr("Add Friend")),
+                    Icons.PERSON_ADD,
+                    side - 2 * PAD,
+                    () -> show(View.ADD_FRIEND));
             add.setPosition(px + PAD, py + PAD);
             addRenderableWidget(add);
-            IconButton gear = new IconButton(Icons.GEAR, "Chat settings", () -> show(View.SETTINGS));
+            IconButton gear = new IconButton(Icons.GEAR, Lang.tr("Chat settings"), () -> show(View.SETTINGS));
             gear.setPosition(px + side - PAD - IconButton.SIZE, py + ph - STRIP + (STRIP - IconButton.SIZE) / 2);
             addRenderableWidget(gear);
         }
-        IconButton close = new IconButton(Icons.CLOSE, "Close", this::onClose);
+        IconButton close = new IconButton(Icons.CLOSE, Lang.tr("Close"), this::onClose);
         close.setPosition(px + pw - PAD - IconButton.SIZE, py + (HEADER - IconButton.SIZE) / 2);
         addRenderableWidget(close);
 
@@ -225,11 +233,13 @@ public final class ChatMenuScreen extends Screen {
         int y = signedOutTop() + 46 + signedOutLines().size() * 10 + 6;
         if (online.status() == Status.SIGNED_OUT) {
             Button signIn = Ui.button(
-                    Component.literal("Sign In"), buttonWidth, () -> minecraft.gui.setScreen(new AccountScreen(this)));
+                    Component.literal(Lang.tr("Sign In")),
+                    buttonWidth,
+                    () -> minecraft.gui.setScreen(new AccountScreen(this)));
             signIn.setPosition(x, y);
             addRenderableWidget(signIn);
         } else if (online.status() == Status.CONNECTING) {
-            Button retry = Ui.button(Component.literal("Try Again"), buttonWidth, online::retry);
+            Button retry = Ui.button(Component.literal(Lang.tr("Try Again")), buttonWidth, online::retry);
             retry.setPosition(x, y);
             addRenderableWidget(retry);
         }
@@ -242,20 +252,20 @@ public final class ChatMenuScreen extends Screen {
         online.viewing(peer);
         // The header's actions, right to left from the close button: Report, Block, then the friendship's.
         List<Action> actions = new ArrayList<>();
-        actions.add(new Action(Icons.FLAG, "Report", this::report, false));
+        actions.add(new Action(Icons.FLAG, Lang.tr("Report"), this::report, false));
         boolean armed = blockArmedUntil > 0;
-        actions.add(new Action(Icons.BLOCK, armed ? "Click to Block" : "Block", this::block, armed));
+        actions.add(new Action(Icons.BLOCK, armed ? Lang.tr("Click to Block") : Lang.tr("Block"), this::block, armed));
         switch (relation(peer)) {
-            case FRIEND -> actions.add(new Action(Icons.CLOSE, "Unfriend", this::unfriend, false));
+            case FRIEND -> actions.add(new Action(Icons.CLOSE, Lang.tr("Unfriend"), this::unfriend, false));
             case PLAYER -> {
                 // Only a sent request: a received one is answered on its row, since its sender's
                 // Incari username can't be tied to a player here. Add Friend to someone who already
                 // asked makes them friends at once.
                 Social.Request sent = social.sentTo(peer);
                 if (sent == null) {
-                    actions.add(new Action(Icons.PERSON_ADD, "Add Friend", this::befriendSelected, false));
+                    actions.add(new Action(Icons.PERSON_ADD, Lang.tr("Add Friend"), this::befriendSelected, false));
                 } else {
-                    actions.add(new Action(Icons.CLOSE, "Cancel Request", () -> decline(sent), false));
+                    actions.add(new Action(Icons.CLOSE, Lang.tr("Cancel Request"), () -> decline(sent), false));
                 }
             }
             case GONE -> {}
@@ -274,15 +284,18 @@ public final class ChatMenuScreen extends Screen {
         actionsLeft = right;
 
         EditBox box = Ui.textField(
-                font, Component.literal("Message"), mainWidth - 2 * PAD - IconButton.SIZE - 6, OnlineService.MAX_TEXT);
+                font,
+                Component.literal(Lang.tr("Message")),
+                mainWidth - 2 * PAD - IconButton.SIZE - 6,
+                OnlineService.MAX_TEXT);
         box.setPosition(mainX + PAD, py + ph - PAD - INPUT);
-        box.setHint(Component.literal("Message @" + peer.label()).withColor(Theme.MUTED));
+        box.setHint(Component.literal(Lang.format("Message @%s", peer.label())).withColor(Theme.MUTED));
         box.setValue(drafts.getOrDefault(peer.key(), ""));
         addRenderableWidget(box);
         input = box;
         inputView = View.CHAT;
         inputPeer = peer;
-        IconButton send = new IconButton(Icons.SEND, "Send", this::send);
+        IconButton send = new IconButton(Icons.SEND, Lang.tr("Send"), this::send);
         send.setPosition(
                 mainX + mainWidth - PAD - IconButton.SIZE, py + ph - PAD - INPUT + (INPUT - IconButton.SIZE) / 2);
         addRenderableWidget(send);
@@ -320,20 +333,22 @@ public final class ChatMenuScreen extends Screen {
         int formWidth = Math.min(mainWidth - 4 * PAD, 260);
         int x = mainX + (mainWidth - formWidth) / 2;
         int y = py + HEADER + 54;
-        EditBox name = new EditBox(font, x, y, formWidth, Theme.CONTROL_HEIGHT, Component.literal("Incari username")) {
-            @Override
-            public void insertText(String typed) {
-                StringBuilder allowed = new StringBuilder();
-                for (int i = 0; i < typed.length(); i++) {
-                    if (Credentials.usernameCharacter(typed.charAt(i))) {
-                        allowed.append(typed.charAt(i));
+        EditBox name =
+                new EditBox(
+                        font, x, y, formWidth, Theme.CONTROL_HEIGHT, Component.literal(Lang.tr("Incari username"))) {
+                    @Override
+                    public void insertText(String typed) {
+                        StringBuilder allowed = new StringBuilder();
+                        for (int i = 0; i < typed.length(); i++) {
+                            if (Credentials.usernameCharacter(typed.charAt(i))) {
+                                allowed.append(typed.charAt(i));
+                            }
+                        }
+                        super.insertText(allowed.toString());
                     }
-                }
-                super.insertText(allowed.toString());
-            }
-        };
+                };
         name.setMaxLength(Credentials.MAX_USERNAME);
-        name.setHint(Component.literal("Their Incari username").withColor(Theme.MUTED));
+        name.setHint(Component.literal(Lang.tr("Their Incari username")).withColor(Theme.MUTED));
         // Laid out again whenever the menu's shape changes: what was typed stays.
         name.setValue(friendDraft);
         addRenderableWidget(name);
@@ -341,7 +356,10 @@ public final class ChatMenuScreen extends Screen {
         inputView = View.ADD_FRIEND;
         inputPeer = null;
         Button send = Ui.menuButton(
-                Component.literal("Send Friend Request"), Icons.PERSON_ADD, formWidth, () -> befriendByName(name));
+                Component.literal(Lang.tr("Send Friend Request")),
+                Icons.PERSON_ADD,
+                formWidth,
+                () -> befriendByName(name));
         send.setPosition(x, y + Theme.CONTROL_HEIGHT + 6);
         addRenderableWidget(send);
         setInitialFocus(name);
@@ -353,39 +371,39 @@ public final class ChatMenuScreen extends Screen {
         int y = py + HEADER + 30;
         addRenderableWidget(place(
                 Ui.choice(
-                        Component.literal("Who can message you"),
+                        Component.literal(Lang.tr("Who can message you")),
                         List.of(Social.MessagesFrom.values()),
                         social.messagesFrom(),
-                        from -> Component.literal(from.label()),
+                        from -> Component.literal(Lang.tr(from.label())),
                         controlWidth,
-                        from -> online.setMessagesFrom(from, saved("Saved."))),
+                        from -> online.setMessagesFrom(from, saved(Lang.tr("Saved.")))),
                 x,
                 y));
         addRenderableWidget(place(
                 Ui.toggle(
-                        Component.literal("Friend requests"),
+                        Component.literal(Lang.tr("Friend requests")),
                         social.friendRequests(),
                         controlWidth,
-                        on -> online.setFriendRequests(on, saved("Saved."))),
+                        on -> online.setFriendRequests(on, saved(Lang.tr("Saved.")))),
                 x,
                 y + 40));
         addRenderableWidget(place(
                 Ui.toggle(
-                        Component.literal("Show friends your server"),
+                        Component.literal(Lang.tr("Show friends your server")),
                         online.sharesServer(),
                         controlWidth,
-                        on -> online.setShareServer(on, saved("Saved."))),
+                        on -> online.setShareServer(on, saved(Lang.tr("Saved.")))),
                 x,
                 y + 80));
         int half = (mainWidth - 4 * PAD - 6) / 2;
         Button blocked = Ui.menuButton(
-                Component.literal("Blocked Players"),
+                Component.literal(Lang.tr("Blocked Players")),
                 Icons.BLOCK,
                 half,
                 () -> minecraft.gui.setScreen(new BlockedPlayersScreen(this)));
         addRenderableWidget(place(blocked, mainX + 2 * PAD, y + 128));
         Button account = Ui.menuButton(
-                Component.literal("Account"),
+                Component.literal(Lang.tr("Account")),
                 Icons.PERSON,
                 half,
                 () -> minecraft.gui.setScreen(new AccountScreen(this)));
@@ -457,16 +475,16 @@ public final class ChatMenuScreen extends Screen {
         Social.Peer peer = selected;
         IncariPlayer player = peer == null ? null : online.worldPlayers().get(peer.label());
         if (peer == null || player == null) {
-            say("They've left this server.", Theme.NEGATIVE);
+            say(Lang.tr("They've left this server."), Theme.NEGATIVE);
             return;
         }
-        online.befriend(peer.label(), player, done("Friend request sent to " + peer.label() + "."));
+        online.befriend(peer.label(), player, done(Lang.format("Friend request sent to %s.", peer.label())));
     }
 
     private void befriendByName(EditBox name) {
         String username = name.getValue();
         if (Credentials.usernameProblem(username) != null) {
-            say("Type an Incari username: 3 to 16 letters, digits or _.", Theme.NEGATIVE);
+            say(Lang.tr("Type an Incari username: 3 to 16 letters, digits or _."), Theme.NEGATIVE);
             return;
         }
         online.befriend(username, result -> {
@@ -479,21 +497,24 @@ public final class ChatMenuScreen extends Screen {
                         && shown.getValue().equals(username)) {
                     shown.setValue("");
                 }
-                say("Friend request sent to " + username + ".", Theme.POSITIVE);
+                say(Lang.format("Friend request sent to %s.", username), Theme.POSITIVE);
             } else {
                 say(
-                        result.failure() == Failure.REJECTED ? "No Incari account has that username." : message(result),
+                        result.failure() == Failure.REJECTED
+                                ? Lang.tr("No Incari account has that username.")
+                                : message(result),
                         Theme.NEGATIVE);
             }
         });
     }
 
     private void accept(Social.Request request) {
-        online.accept(request, done("You and " + request.label() + " are friends now."));
+        online.accept(request, done(Lang.format("You and %s are friends now.", request.label())));
     }
 
     private void decline(Social.Request request) {
-        online.decline(request, done(request.incoming() ? "Request declined." : "Request cancelled."));
+        online.decline(
+                request, done(request.incoming() ? Lang.tr("Request declined.") : Lang.tr("Request cancelled.")));
     }
 
     private void unfriend() {
@@ -506,7 +527,7 @@ public final class ChatMenuScreen extends Screen {
             if (result.ok()) {
                 select(null);
                 view = View.HOME;
-                say("Removed " + friend.username() + " from your friends.", Theme.MUTED);
+                say(Lang.format("Removed %s from your friends.", friend.username()), Theme.MUTED);
             } else {
                 say(message(result), Theme.NEGATIVE);
             }
@@ -529,7 +550,7 @@ public final class ChatMenuScreen extends Screen {
             if (result.ok()) {
                 select(null);
                 view = View.HOME;
-                say("Blocked " + peer.label() + ". Unblock them in Chat Settings.", Theme.MUTED);
+                say(Lang.format("Blocked %s. Unblock them in Chat Settings.", peer.label()), Theme.MUTED);
             } else {
                 say(message(result), Theme.NEGATIVE);
             }
@@ -611,12 +632,12 @@ public final class ChatMenuScreen extends Screen {
         }
         List<Social.Request> requests = social.requests();
         if (!requests.isEmpty()) {
-            rows.add(header("Friend Requests", requests.size()));
+            rows.add(header(Lang.tr("Friend Requests"), requests.size()));
             for (Social.Request request : requests) {
                 rows.add(new Row(
                         false,
                         request.label(),
-                        request.incoming() ? "Wants to be friends" : "Request sent",
+                        request.incoming() ? Lang.tr("Wants to be friends") : Lang.tr("Request sent"),
                         null,
                         request,
                         false,
@@ -630,14 +651,23 @@ public final class ChatMenuScreen extends Screen {
             on += friend.online() ? 1 : 0;
         }
         rows.add(new Row(
-                true, "Friends", friends.isEmpty() ? "" : on + "/" + friends.size(), null, null, true, false, 0));
+                true,
+                Lang.tr("Friends"),
+                friends.isEmpty() ? "" : on + "/" + friends.size(),
+                null,
+                null,
+                true,
+                false,
+                0));
         if (friends.isEmpty()) {
-            rows.add(new Row(true, "No friends yet", "", null, null, false, false, -1));
+            rows.add(new Row(true, Lang.tr("No friends yet"), "", null, null, false, false, -1));
         }
         for (Social.Friend friend : friends) {
             Social.Peer peer = new Social.Peer(true, friend.fid(), friend.username());
             Social.Conversation conversation = social.existing(peer);
-            String detail = !friend.online() ? "Offline" : friend.server() != null ? friend.server() : "Online";
+            String detail = !friend.online()
+                    ? Lang.tr("Offline")
+                    : friend.server() != null ? friend.server() : Lang.tr("Online");
             rows.add(new Row(
                     false,
                     friend.username(),
@@ -664,10 +694,10 @@ public final class ChatMenuScreen extends Screen {
         }
         names.sort(String.CASE_INSENSITIVE_ORDER);
         if (!names.isEmpty() || online.inWorld()) {
-            rows.add(header("On This Server", names.size()));
+            rows.add(header(Lang.tr("On This Server"), names.size()));
         }
         if (names.isEmpty() && online.inWorld()) {
-            rows.add(new Row(true, "No other Incari players", "", null, null, false, false, -1));
+            rows.add(new Row(true, Lang.tr("No other Incari players"), "", null, null, false, false, -1));
         }
         for (String name : names) {
             IncariPlayer player = here.get(name);
@@ -677,7 +707,7 @@ public final class ChatMenuScreen extends Screen {
             rows.add(new Row(
                     false,
                     name,
-                    player != null ? "Incari player" : "Left the server",
+                    player != null ? Lang.tr("Incari player") : Lang.tr("Left the server"),
                     peer,
                     null,
                     false,
@@ -943,7 +973,7 @@ public final class ChatMenuScreen extends Screen {
         int detailColor = ARGB.multiplyAlpha(Theme.MUTED, 0.75F);
         if (!row.friend() && request == null && row.online()) {
             // A player here, not a friend: a small tag says where they're from.
-            detail = "On this server";
+            detail = Lang.tr("On this server");
             detailColor = ARGB.multiplyAlpha(Theme.ACCENT, 0.8F);
         }
         graphics.pose().pushMatrix();
@@ -965,7 +995,7 @@ public final class ChatMenuScreen extends Screen {
         int y = py + ph - STRIP + (STRIP - AVATAR) / 2;
         int x = px + PAD;
         String name = online.accountName();
-        String label = name == null ? "Not signed in" : name;
+        String label = name == null ? Lang.tr("Not signed in") : name;
         Avatars.draw(graphics, font, x, y, AVATAR, label, null);
         boolean connected = online.signedIn();
         Avatars.status(graphics, x, y, AVATAR, connected, 0xFF1C2229);
@@ -973,11 +1003,14 @@ public final class ChatMenuScreen extends Screen {
         graphics.text(font, font.plainSubstrByWidth(label, textWidth), x + AVATAR + 6, y - 1, Theme.TEXT, false);
         String state =
                 switch (online.status()) {
-                    case SIGNED_IN -> social.messagesFrom() == Social.MessagesFrom.NOBODY ? "Messages off" : "Online";
-                    case CONNECTING -> "Connecting...";
-                    case SIGNED_OUT -> "Signed out";
-                    case UPDATE_NEEDED -> "Update needed";
-                    case OFF -> "Unavailable";
+                    case SIGNED_IN ->
+                        social.messagesFrom() == Social.MessagesFrom.NOBODY
+                                ? Lang.tr("Messages off")
+                                : Lang.tr("Online");
+                    case CONNECTING -> Lang.tr("Connecting...");
+                    case SIGNED_OUT -> Lang.tr("Signed out");
+                    case UPDATE_NEEDED -> Lang.tr("Update needed");
+                    case OFF -> Lang.tr("Unavailable");
                 };
         graphics.pose().pushMatrix();
         graphics.pose().translate(x + AVATAR + 6, y + 10);
@@ -1015,29 +1048,37 @@ public final class ChatMenuScreen extends Screen {
     /** The signed-out panel's title and text, for the service's state. */
     private String[] signedOutText() {
         return switch (online.status()) {
-            case OFF -> new String[] {"Chat isn't available", "Incari accounts aren't available in this version."};
-            case UPDATE_NEEDED -> new String[] {"Update required", "Update Incari Client to use chat."};
+            case OFF ->
+                new String[] {
+                    Lang.tr("Chat isn't available"), Lang.tr("Incari accounts aren't available in this version.")
+                };
+            case UPDATE_NEEDED ->
+                new String[] {Lang.tr("Update required"), Lang.tr("Update Incari Client to use chat.")};
             case CONNECTING ->
                 new String[] {
-                    "Connecting...", "Your network may be blocking Incari. The game works the same without it."
+                    Lang.tr("Connecting..."),
+                    Lang.tr("Your network may be blocking Incari. The game works the same without it.")
                 };
-            default -> new String[] {"Incari Chat", "Sign in to add friends and message them on any server."};
+            default ->
+                new String[] {Lang.tr("Incari Chat"), Lang.tr("Sign in to add friends and message them on any server.")
+                };
         };
     }
 
     private void drawHome(GuiGraphicsExtractor graphics) {
-        graphics.text(font, "Incari Chat", mainX + PAD + 4, py + (HEADER - 8) / 2, Theme.TEXT, false);
+        graphics.text(font, Lang.tr("Incari Chat"), mainX + PAD + 4, py + (HEADER - 8) / 2, Theme.TEXT, false);
         int cx = mainX + mainWidth / 2;
         int y = py + HEADER + (ph - HEADER) / 2 - 40;
         Icons.CHAT.draw(graphics, cx - 14, y, 28, ARGB.multiplyAlpha(Theme.ACCENT, 0.9F));
         Boolean available = social.available();
         String body;
         if (Boolean.FALSE.equals(available)) {
-            body = "Friends and messages aren't available yet. You can still block and report players.";
+            body = Lang.tr("Friends and messages aren't available yet. You can still block and report players.");
         } else if (social.friends().isEmpty() && social.requests().isEmpty()) {
-            body = "No friends yet. Add one by their Incari username, or pick an Incari player on this server.";
+            body = Lang.tr(
+                    "No friends yet. Add one by their Incari username, or pick an Incari player on this server.");
         } else {
-            body = "Pick someone on the left to chat.";
+            body = Lang.tr("Pick someone on the left to chat.");
         }
         int lineY = y + 38;
         for (FormattedCharSequence line : font.split(Component.literal(body), Math.min(mainWidth - 40, 280))) {
@@ -1046,18 +1087,18 @@ public final class ChatMenuScreen extends Screen {
         }
         if (social.messagesFrom() == Social.MessagesFrom.NOBODY) {
             graphics.centeredText(
-                    font, "Messages are off. Turn them on in Chat Settings.", cx, lineY + 8, Theme.WARNING);
+                    font, Lang.tr("Messages are off. Turn them on in Chat Settings."), cx, lineY + 8, Theme.WARNING);
         }
     }
 
     private void drawAddFriend(GuiGraphicsExtractor graphics) {
-        graphics.text(font, "Add Friend", mainX + PAD + 4, py + (HEADER - 8) / 2, Theme.TEXT, false);
+        graphics.text(font, Lang.tr("Add Friend"), mainX + PAD + 4, py + (HEADER - 8) / 2, Theme.TEXT, false);
         int formWidth = Math.min(mainWidth - 4 * PAD, 260);
         int x = mainX + (mainWidth - formWidth) / 2;
         int y = py + HEADER + 16;
         for (FormattedCharSequence line : font.split(
-                Component.literal(
-                        "Ask your friend for their Incari username, or pick a player on this server from the left."),
+                Component.literal(Lang.tr(
+                        "Ask your friend for their Incari username, or pick a player on this server from the left.")),
                 formWidth)) {
             graphics.text(font, line, x, y, Theme.MUTED, false);
             y += 10;
@@ -1065,7 +1106,7 @@ public final class ChatMenuScreen extends Screen {
         if (!social.friendRequests()) {
             graphics.text(
                     font,
-                    "Your friend requests are off, so nobody can add you.",
+                    Lang.tr("Your friend requests are off, so nobody can add you."),
                     x,
                     py + HEADER + 112,
                     Theme.WARNING,
@@ -1074,12 +1115,22 @@ public final class ChatMenuScreen extends Screen {
     }
 
     private void drawSettings(GuiGraphicsExtractor graphics) {
-        graphics.text(font, "Chat Settings", mainX + PAD + 4, py + (HEADER - 8) / 2, Theme.TEXT, false);
+        graphics.text(font, Lang.tr("Chat Settings"), mainX + PAD + 4, py + (HEADER - 8) / 2, Theme.TEXT, false);
         int x = mainX + 2 * PAD;
         int y = py + HEADER + 30;
-        setting(graphics, x, y, "Who can message you", "Choose who can send you messages.");
-        setting(graphics, x, y + 40, "Friend requests", "Off: nobody can send you one. You can still send them.");
-        setting(graphics, x, y + 80, "Show friends your server", "Friends can see which server you're on.");
+        setting(graphics, x, y, Lang.tr("Who can message you"), Lang.tr("Choose who can send you messages."));
+        setting(
+                graphics,
+                x,
+                y + 40,
+                Lang.tr("Friend requests"),
+                Lang.tr("Off: nobody can send you one. You can still send them."));
+        setting(
+                graphics,
+                x,
+                y + 80,
+                Lang.tr("Show friends your server"),
+                Lang.tr("Friends can see which server you're on."));
     }
 
     private void setting(GuiGraphicsExtractor graphics, int x, int y, String name, String help) {
@@ -1112,14 +1163,20 @@ public final class ChatMenuScreen extends Screen {
         // On a narrow panel the name and its line are cut short of the header's buttons.
         int textWidth = Math.max(0, actionsLeft - 4 - textX);
         graphics.text(font, Ui.fit(font, peer.label(), textWidth), textX, avatarY - 1, Theme.TEXT, false);
+        String server = friend != null ? friend.server() : null;
         String about =
                 switch (relation) {
                     case FRIEND ->
                         friend != null && friend.online()
-                                ? "Friend · " + (friend.server() != null ? "on " + friend.server() : "online")
-                                : "Friend · offline";
-                    case PLAYER -> social.sentTo(peer) != null ? "Friend request sent" : "Incari player on this server";
-                    case GONE -> "Left the server";
+                                ? server != null
+                                        ? aboutText.get(Lang.tr("Friend · on %s"), server)
+                                        : Lang.tr("Friend · online")
+                                : Lang.tr("Friend · offline");
+                    case PLAYER ->
+                        social.sentTo(peer) != null
+                                ? Lang.tr("Friend request sent")
+                                : Lang.tr("Incari player on this server");
+                    case GONE -> Lang.tr("Left the server");
                 };
         graphics.pose().pushMatrix();
         graphics.pose().translate(textX, avatarY + 10);
@@ -1149,8 +1206,8 @@ public final class ChatMenuScreen extends Screen {
                 Avatars.draw(graphics, font, mainX + PAD + 4, startY, 22, peer.label(), skin);
                 graphics.text(font, peer.label(), mainX + PAD + 32, startY + 2, Theme.TEXT, false);
                 String start = peer.friend()
-                        ? "This is the start of your messages with " + peer.label() + "."
-                        : "Messages with players here end when one of you leaves.";
+                        ? startText.get(Lang.tr("This is the start of your messages with %s."), peer.label())
+                        : Lang.tr("Messages with players here end when one of you leaves.");
                 graphics.text(
                         font,
                         font.plainSubstrByWidth(start, mainWidth - 50),
@@ -1160,7 +1217,7 @@ public final class ChatMenuScreen extends Screen {
                         false);
             }
         } else if (conversation.loading()) {
-            graphics.centeredText(font, "Loading...", mainX + mainWidth / 2, base - 14, Theme.MUTED);
+            graphics.centeredText(font, Lang.tr("Loading..."), mainX + mainWidth / 2, base - 14, Theme.MUTED);
         }
         int textX0 = mainX + PAD + 4;
         for (ChatLine line : lines) {
@@ -1211,7 +1268,7 @@ public final class ChatMenuScreen extends Screen {
         linesWidth = textWidth;
         linesPeer = peer;
         lines.clear();
-        String me = Objects.requireNonNullElse(online.accountName(), "You");
+        String me = Objects.requireNonNullElse(online.accountName(), Lang.tr("You"));
         int y = 0;
         Social.Message last = null;
         for (Social.Message message : conversation.messages()) {
@@ -1241,7 +1298,7 @@ public final class ChatMenuScreen extends Screen {
                         "",
                         true,
                         "",
-                        Component.literal("Not delivered").getVisualOrderText(),
+                        Component.literal(Lang.tr("Not delivered")).getVisualOrderText(),
                         ARGB.multiplyAlpha(Theme.NEGATIVE, 0.7F),
                         y));
                 y += 10;
@@ -1262,10 +1319,10 @@ public final class ChatMenuScreen extends Screen {
         long minutes = Math.floorMod(localAt, 86_400_000L) / 60_000L;
         String clock = two(minutes / 60) + ":" + two(minutes % 60);
         if (day == today) {
-            return "Today at " + clock;
+            return Lang.format("Today at %s", clock);
         }
         if (day == today - 1) {
-            return "Yesterday at " + clock;
+            return Lang.format("Yesterday at %s", clock);
         }
         // Days since 1970 to a calendar date, without java.time (TeaVM has none).
         java.util.GregorianCalendar calendar = new java.util.GregorianCalendar(TimeZone.getTimeZone("UTC"));
@@ -1298,6 +1355,27 @@ public final class ChatMenuScreen extends Screen {
     public boolean isPauseScreen() {
         // Like the module menu: singleplayer pauses while it's open.
         return true;
+    }
+
+    /**
+     * A translated template with one argument put in, kept while neither changes: drawn every frame,
+     * so it isn't put together again each time. The caller passes {@code Lang.tr(template)}.
+     */
+    private static final class Formatted {
+
+        private @Nullable String template;
+        private @Nullable Object arg;
+        private String text = "";
+
+        @SuppressWarnings("ReferenceEquality") // Lang.tr gives the same instance while the language stays.
+        String get(String translated, Object value) {
+            if (translated != template || !value.equals(arg)) {
+                template = translated;
+                arg = value;
+                text = Lang.fill(translated, value);
+            }
+            return text;
+        }
     }
 
     /** A small round button with an icon, and a tooltip naming it. */

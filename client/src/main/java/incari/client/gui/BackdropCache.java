@@ -63,7 +63,7 @@ public final class BackdropCache {
         return refreshes;
     }
 
-    /** Whether frames draw the kept backdrop this frame: the panorama needn't be drawn either. */
+    /** Whether this frame draws the kept backdrop in place of the level and the blur. */
     public static boolean reusing() {
         return reusing;
     }

@@ -286,6 +286,13 @@ tasks.register<JavaExec>("smokeVisualModules") {
     runsGame(repoRoot.dir("run/smoke-visualmodules").asFile, providers.provider { "IncariSmoke" }, "visualmodules")
 }
 
+// ADR 0078: Replay records a singleplayer session, then watches it: camera, time, pause, jumps.
+tasks.register<JavaExec>("smokeReplay") {
+    group = "verification"
+    description = "Records a singleplayer session with Replay, watches it back and checks the playback."
+    runsGame(repoRoot.dir("run/smoke-replay").asFile, providers.provider { "IncariSmoke" }, "replay")
+}
+
 // ADR 0054: Shulker Tooltips, Screenshot Manager and Theme Editor.
 tasks.register<JavaExec>("smokeScreenModules") {
     group = "verification"

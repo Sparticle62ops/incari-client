@@ -14,7 +14,8 @@ pub const TOTEM: &str = "minecraft:totem_of_undying";
 
 pub const ICON: f32 = 16.0;
 pub const TEXT_GAP: f32 = 2.0;
-pub const DISABLED: &str = "Disabled";
+/// What the shield says on cooldown, in English (`lang::tr` where it's shown).
+pub const DISABLED: &str = "Disabled"; // lang
 /// Each element's width, whatever it says (the Java module's WIDTH): the icons hold still as the
 /// text changes, and the two share one column however the screen clamps them.
 pub const WIDTH: f32 = 60.0;
@@ -103,7 +104,7 @@ thread_local! {
 /// Calls `f` with the shield's text: "Disabled" on cooldown, else "86%".
 pub fn with_shield_text<R>(shield: Shield, f: impl FnOnce(&str) -> R) -> R {
     if shield.cooldown > 0.0 {
-        return f(DISABLED);
+        return f(&incari_core::lang::tr(DISABLED));
     }
     let percent = percent(shield);
     PERCENT.with(|cell| {

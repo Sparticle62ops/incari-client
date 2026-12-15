@@ -17,7 +17,7 @@ own files and service worker.
 ## Tasks
 
 ```sh
-./gradlew :app-web:teavm                   # compile (~10 minutes); -Pteavm.release for an optimized build
+./gradlew :app-web:teavm                   # compile (~30 minutes); -Pteavm.release for an optimized build
 ./gradlew :app-web:serve                   # serve on http://localhost:8080/
 ./gradlew :app-web:browserCheck            # run headless until the game loop ticks
 ./gradlew :app-web:shaders                 # translate shaders only (seconds)

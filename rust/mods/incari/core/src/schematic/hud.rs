@@ -6,6 +6,7 @@
 use super::Mirror;
 use super::session::{Layers, Look, Session};
 use crate::hud::{HudCanvas, LINE, PAD_X, PAD_Y};
+use crate::lang;
 use crate::theme::Tone;
 use std::cell::RefCell;
 
@@ -25,7 +26,8 @@ pub struct Items<'a> {
 /// The lines as last made, and what they were made from.
 #[derive(Default)]
 struct Cache {
-    made: Option<(u64, bool, i32, Look, i32)>,
+    /// The session's revision, the language's generation, editing, rows, look and layer.
+    made: Option<(u64, u64, bool, i32, Look, i32)>,
     status: Vec<(String, Tone)>,
     header: String,
     rows: Vec<Row>,
@@ -54,7 +56,14 @@ pub fn status(canvas: &mut HudCanvas, s: &Session, look: &Look) -> Option<[f32; 
     STATUS.with(|cell| {
         let mut c = cell.borrow_mut();
         let editing = canvas.editing && !s.is_loaded();
-        let key = (s.hud_revision, editing, 0, *look, s.layer());
+        let key = (
+            s.hud_revision,
+            lang::generation(),
+            editing,
+            0,
+            *look,
+            s.layer(),
+        );
         if c.made != Some(key) {
             c.made = Some(key);
             c.status = status_lines(canvas, s, look, editing);
@@ -86,9 +95,9 @@ fn status_lines(
     let Some(now) = s.loaded() else {
         if editing {
             return vec![
-                ("Castle".into(), Tone::Accent),
-                ("1200 of 4000 placed".into(), Tone::Text),
-                ("3 wrong".into(), Tone::Warning),
+                (lang::tr("Castle").to_string(), Tone::Accent),
+                (lang::format("%s of %s placed", &[&1200, &4000]), Tone::Text),
+                (lang::format("%s wrong", &[&3]), Tone::Warning),
             ];
         }
         return Vec::new();
@@ -97,40 +106,41 @@ fn status_lines(
     let v = &now.verifier;
     let total = now.schematic.block_count();
     lines.push((
-        format!("{} of {total} placed", v.right().min(total)),
+        lang::format("%s of %s placed", &[&v.right().min(total), &total]),
         Tone::Text,
     ));
     let wrong = v.wrong_blocks() + v.wrong_states();
     if wrong > 0 || v.extra() > 0 {
         let problems = match (wrong, v.extra()) {
-            (w, 0) => format!("{w} wrong"),
-            (0, e) => format!("{e} extra"),
-            (w, e) => format!("{w} wrong, {e} extra"),
+            (w, 0) => lang::format("%s wrong", &[&w]),
+            (0, e) => lang::format("%s extra", &[&e]),
+            (w, e) => lang::format("%s wrong, %s extra", &[&w, &e]),
         };
         lines.push((problems, Tone::Warning));
     } else if v.looked_at_all() && v.right() >= total {
-        lines.push(("Finished".into(), Tone::Positive));
+        lines.push((lang::tr("Finished").to_string(), Tone::Positive));
     }
     let p = &now.placement;
     let [x, y, z] = p.min();
-    let mut placed = format!("{x} {y} {z}");
-    if p.turns() != 0 {
-        placed.push_str(&format!(", turned {}°", u32::from(p.turns()) * 90));
-    }
-    if p.mirror() != Mirror::None {
-        placed.push_str(", mirrored");
-    }
+    let corner = format!("{x} {y} {z}");
+    let degrees = u32::from(p.turns()) * 90;
+    let placed = match (p.turns() != 0, p.mirror() != Mirror::None) {
+        (true, true) => lang::format("%s, turned %s°, mirrored", &[&corner, &degrees]),
+        (true, false) => lang::format("%s, turned %s°", &[&corner, &degrees]),
+        (false, true) => lang::format("%s, mirrored", &[&corner]),
+        (false, false) => corner,
+    };
     lines.push((placed, Tone::Muted));
     if s.is_away() {
         lines.push((
-            super::session::where_placed(p.dimension()).into(),
+            super::session::where_placed(p.dimension()).to_string(),
             Tone::Warning,
         ));
     }
     match look.layers {
         Layers::All => {}
-        Layers::One => lines.push((format!("Layer {}", s.layer()), Tone::Muted)),
-        Layers::Below => lines.push((format!("Up to layer {}", s.layer()), Tone::Muted)),
+        Layers::One => lines.push((lang::format("Layer %s", &[&s.layer()]), Tone::Muted)),
+        Layers::Below => lines.push((lang::format("Up to layer %s", &[&s.layer()]), Tone::Muted)),
     }
     lines
 }
@@ -145,7 +155,14 @@ pub fn materials(canvas: &mut HudCanvas, s: &Session, items: &Items) -> Option<[
         let mut c = cell.borrow_mut();
         let editing = canvas.editing && !s.is_loaded();
         let rows = canvas.element.int("rows").clamp(3, 20);
-        let key = (s.hud_revision, editing, rows, Look::default(), 0);
+        let key = (
+            s.hud_revision,
+            lang::generation(),
+            editing,
+            rows,
+            Look::default(),
+            0,
+        );
         if c.made != Some(key) {
             c.made = Some(key);
             build_rows(&mut c, canvas, s, items, editing, rows as usize);
@@ -203,7 +220,7 @@ fn build_rows(
     };
     let Some(now) = s.loaded() else {
         c.header = if editing {
-            "Materials: 2 left".into()
+            lang::format("Materials: %s left", &[&2])
         } else {
             String::new()
         };
@@ -215,8 +232,8 @@ fn build_rows(
     };
     let m = &now.materials;
     c.header = match m.kinds_needed() {
-        0 => "Materials: none left".into(),
-        n => format!("Materials: {n} left"),
+        0 => lang::tr("Materials: none left").to_string(),
+        n => lang::format("Materials: %s left", &[&n]),
     };
     for rank in 0..m.kinds() {
         if c.rows.len() >= max {

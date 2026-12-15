@@ -9,7 +9,7 @@ import com.tngtech.archunit.lang.ArchRule;
 
 /**
  * The online client holds no game, LWJGL or TeaVM types: the JDK's basics, Gson's tree API for the
- * messages, the platform's network and the framework's views.
+ * messages, the platform's network, the framework's views and its text in the player's language.
  */
 @AnalyzeClasses(packages = "incari.online", importOptions = ImportOption.DoNotIncludeTests.class)
 class BoundaryTest {
@@ -28,6 +28,7 @@ class BoundaryTest {
                     "com.google.gson..",
                     "incari.platform.api.net",
                     "incari.framework.config",
+                    "incari.framework.lang",
                     "incari.framework.online",
                     "incari.online..");
 }

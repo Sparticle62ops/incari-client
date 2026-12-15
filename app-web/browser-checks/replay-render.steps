@@ -1,0 +1,87 @@
+# ADR 0078: a replay's camera path rendered to a video in the page. Turns Replay on (singleplayer
+# recording too) through the stored profile, records a few seconds of a quick world, watches it,
+# lays a three-keyframe path with I and U, and Render in the timeline screen records it with the
+# screen recorder (ADR 0062): the video downloads when the path ends. No server needed.
+#
+#   ./gradlew :app-web:browserCheck -Pbrowser.gpu=gl -Pbrowser.seconds=400 \
+#       -Pbrowser.steps=@browser-checks/replay-render.steps
+
+downloads:build/browser-checks/downloads
+sleep:4000
+# The first-run accessibility screen: Continue (the window is 1280x577).
+click:0.5,0.97
+sleep:3000
+# Replay on, recording singleplayer, then the page again: recording starts at the login reply.
+eval:(async () => { let d = await navigator.storage.getDirectory(); for (const p of ["incari", "game", "incari", "modules"]) d = await d.getDirectoryHandle(p, {create: true}); const write = async (dir, name, text) => { const w = await (await dir.getFileHandle(name, {create: true})).createWritable(); await w.write(text); await w.close(); }; await write(d, "profiles.json", JSON.stringify({format: 1, active: "Default", profiles: ["Default"]})); const p = await d.getDirectoryHandle("profiles", {create: true}); await write(p, "Default.json", JSON.stringify({format: 1, modules: {replay: {enabled: true, settings: {singleplayer: true}}}})); globalThis.seeded = true; })()
+waitfor:globalThis.seeded === true
+# A quick world, from the title screen (no world open to ask about leaving).
+eval:location.search = '?name=Player&world=Replay&seed=1&build=' + (new URLSearchParams(location.search).get('build') || '')
+sleep:6000
+shot:build/browser-checks/replay-reloaded.png
+wait:.*logged in with entity id.*
+sleep:4000
+
+# --- Recording: walk and look about for a while ---
+shot:build/browser-checks/replay-recording.png
+down:KeyW
+sleep:3000
+up:KeyW
+key:KeyT
+sleep:800
+type:/tp @s ~ ~ ~ 90 10
+key:Enter
+sleep:2000
+down:KeyW
+sleep:3000
+up:KeyW
+sleep:1000
+
+# --- Leave to the title screen, then Replays ---
+key:Escape
+sleep:1500
+shot:build/browser-checks/replay-pause.png
+# Save and Quit to Title: the recording ends.
+click:0.5,0.596
+sleep:6000
+shot:build/browser-checks/replay-title.png
+# --- Replays: the recording just made ---
+click:0.169,0.558
+sleep:2000
+shot:build/browser-checks/replay-list.png
+click:0.512,0.099
+wait:.*Loaded [0-9]+ advancements.*
+sleep:6000
+shot:build/browser-checks/replay-watching.png
+
+# --- A path: U and I here, fly on, I, fly on, I (each I moves the path's cursor 3 s on) ---
+key:KeyU
+sleep:300
+key:KeyI
+sleep:300
+down:KeyW
+down:Space
+sleep:1500
+up:Space
+up:KeyW
+sleep:300
+key:KeyI
+sleep:300
+down:KeyD
+sleep:1500
+up:KeyD
+key:KeyI
+sleep:500
+key:KeyR
+sleep:1500
+shot:build/browser-checks/replay-timeline.png
+
+# --- Render: the path plays without the HUD while the recorder records, then the video downloads ---
+click:0.480,0.953
+waitfor:globalThis.incariRecorder && incariRecorder.state === 'recording'
+sleep:2500
+shot:build/browser-checks/replay-rendering.png
+waitfor:incariRecorder.state === 'idle'
+eval:'recorder error: ' + incariRecorder.error
+download:incari-replay-.*\.(webm|mp4)
+sleep:1500
+shot:build/browser-checks/replay-rendered.png

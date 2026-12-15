@@ -177,4 +177,22 @@ class ProfilesTest {
         assertThat(sample.amount.get()).isEqualTo(3);
         assertThat(game.files).doesNotContainKey("profiles/PvP.json");
     }
+
+    @Test
+    void aFormatOneProfileForgetsReplaysOldRecordOnJoin() {
+        JsonObject old = JsonParser.parseString("{\"format\":1,\"modules\":{\"replay\":{\"enabled\":true,"
+                        + "\"settings\":{\"servers\":true,\"singleplayer\":true}}}}")
+                .getAsJsonObject();
+        JsonObject migrated = ProfileCodec.migrate(old);
+        JsonObject settings =
+                migrated.getAsJsonObject("modules").getAsJsonObject("replay").getAsJsonObject("settings");
+        assertThat(settings.has("servers")).isFalse();
+        assertThat(settings.get("singleplayer").getAsBoolean()).isTrue();
+        assertThat(old.toString()).contains("\"servers\":true");
+
+        JsonObject current = JsonParser.parseString(
+                        "{\"format\":2,\"modules\":{\"replay\":{\"settings\":{\"servers\":true}}}}")
+                .getAsJsonObject();
+        assertThat(ProfileCodec.migrate(current)).isSameAs(current);
+    }
 }

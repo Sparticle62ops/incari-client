@@ -5,12 +5,13 @@
 //! The Java build writes `incari.properties` into `IncariBuild`; the Rust build reads the same
 //! file, compiled into the bundle's data (`BuildInfo::from_properties`). Who names the latest
 //! release is the online service (its `hello`), behind `ReleaseSource`: with none, no notice.
+use crate::lang;
 use crate::paint::Measure;
 
 /// What the build was made from (`incari.properties`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BuildInfo {
-    /// `incari.version`: this tree's Incari Client version (`0.1.7`).
+    /// `incari.version`: this tree's Incari Client version (`0.1.9`).
     pub version: String,
     /// `incari.repository`: the public repository, where the notice and the credits lead.
     pub repository: String,
@@ -173,14 +174,15 @@ pub struct Notice {
     /// The release it's for ("" when unknown).
     pub version: String,
     pub label: String,
-    pub hint: &'static str,
+    /// Beside the label, in the player's language.
+    pub hint: String,
     pub tooltip: String,
     /// What's new, when the service said: the notice opens it, else the repository.
     pub notes: Vec<String>,
 }
 
 pub const UPDATE_HINT: &str = "GitHub";
-pub const NOTES_HINT: &str = "What's new";
+pub const NOTES_HINT: &str = "What's new"; // lang
 
 impl Notice {
     /// The notice to show now, if any.
@@ -188,20 +190,24 @@ impl Notice {
         let version = newer_release(build, forced, source)?;
         let notes = notes(build, forced, source);
         let label = if version.is_empty() {
-            "A new Incari Client is out".to_owned()
+            lang::tr("A new Incari Client is out").to_string()
         } else {
-            format!("Incari Client {version} is out")
+            lang::format("Incari Client %s is out", &[&version])
         };
         let (hint, tooltip) = if notes.is_empty() {
-            (UPDATE_HINT, "Open Incari Client on GitHub".to_owned())
+            (
+                UPDATE_HINT.to_owned(),
+                lang::tr("Open Incari Client on GitHub").to_string(),
+            )
         } else {
-            let mut text = String::from("What's new:");
+            let mut text = lang::tr("What's new:").to_string();
             for n in &notes {
                 text.push_str("\n\u{2022} ");
                 text.push_str(n);
             }
-            text.push_str("\n\nClick to get it");
-            (NOTES_HINT, text)
+            text.push_str("\n\n");
+            text.push_str(&lang::tr("Click to get it"));
+            (lang::tr(NOTES_HINT).to_string(), text)
         };
         Some(Self {
             version,
@@ -218,7 +224,7 @@ impl Notice {
         const ROW: f32 = crate::theme::CONTROL_HEIGHT;
         // The menu button's insets: 8 and the icon (9 + 6) before the label, the hint's gap, 8
         // after.
-        let w = 8.0 + 15.0 + measure.width(&self.label) + 14.0 + measure.width(self.hint) + 8.0;
+        let w = 8.0 + 15.0 + measure.width(&self.label) + 14.0 + measure.width(&self.hint) + 8.0;
         let (left, right) = (links_right + 6.0, width - 2.0 * ROW - 16.0);
         let x = ((width - w) / 2.0).floor().min(right - w).max(left);
         [x, 6.0, w, ROW]
@@ -243,13 +249,13 @@ mod tests {
         }
     }
 
-    const PROPERTIES: &str = "# comment\nincari.version=0.1.7\nincari.repository=https://github.com/incari-client/incari-client\n\
+    const PROPERTIES: &str = "# comment\nincari.version=0.1.9\nincari.repository=https://github.com/incari-client/incari-client\n\
         incari.featured=Carrotcraft|wss://eagler.carrot-craft.org\nhorizon.repository=https://github.com/x/horizon-web.git\nhorizon.revision=abc\n";
 
     #[test]
     fn reads_incari_properties() {
         let b = BuildInfo::from_properties(PROPERTIES, true);
-        assert_eq!(b.version, "0.1.7");
+        assert_eq!(b.version, "0.1.9");
         assert_eq!(b.featured, "Carrotcraft|wss://eagler.carrot-craft.org");
         assert_eq!(
             b.horizon_page("LICENSE"),
@@ -260,11 +266,11 @@ mod tests {
 
     #[test]
     fn compares_releases_as_java_does() {
-        assert!(newer("0.2.0", "0.1.7"));
+        assert!(newer("0.2.0", "0.1.9"));
         assert!(newer("1.10", "1.9.9"));
         assert!(!newer("1.2", "1.2.0"));
-        assert!(!newer("0.1.4", "0.1.7"));
-        assert!(!newer("0.2.0-beta", "0.1.7"));
+        assert!(!newer("0.1.4", "0.1.9"));
+        assert!(!newer("0.2.0-beta", "0.1.9"));
         assert!(!newer("1.2.3.4.5", "0.1"));
         assert!(!newer("1234567", "0.1"));
         assert!(note("Faster chunk loading"));
@@ -292,12 +298,12 @@ mod tests {
         assert_eq!(notice.hint, NOTES_HINT);
         assert_eq!(notice.notes, ["Faster"]);
         assert_eq!(
-            Notice::now(&release, false, &Service(Some("0.1.7"), false, vec![])),
+            Notice::now(&release, false, &Service(Some("0.1.9"), false, vec![])),
             None
         );
         let needed = Notice::now(&release, false, &Service(None, true, vec![])).unwrap();
         assert_eq!(
-            (needed.label.as_str(), needed.hint),
+            (needed.label.as_str(), needed.hint.as_str()),
             ("A new Incari Client is out", UPDATE_HINT)
         );
     }

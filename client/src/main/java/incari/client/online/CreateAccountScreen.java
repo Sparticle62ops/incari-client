@@ -1,6 +1,7 @@
 package incari.client.online;
 
 import incari.client.ui.Theme;
+import incari.framework.lang.Lang;
 import incari.online.Credentials;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -19,25 +20,25 @@ final class CreateAccountScreen extends FormScreen {
     private @Nullable EditBox again;
 
     CreateAccountScreen(Screen parent) {
-        super("Create Account", parent);
+        super(Lang.tr("Create Account"), parent);
     }
 
     @Override
     protected void build() {
         text(
-                "Your Incari username is separate from your Minecraft name, and only friends you add "
-                        + "will see it. Don't use your real name.",
+                Lang.tr(
+                        "Your Incari username is separate from your Minecraft name, and only friends you add will see it. Don't use your real name."),
                 Theme.MUTED);
-        username = usernameField("Incari username (3-16 letters, digits, _)");
-        password = passwordField("Password (10 or more characters)");
-        again = passwordField("Password again");
+        username = usernameField(Lang.tr("Incari username (3-16 letters, digits, _)"));
+        password = passwordField(Lang.tr("Password (10 or more characters)"));
+        again = passwordField(Lang.tr("Password again"));
         text(
-                "There's no email. If you forget your password, you'll need a recovery code. "
-                        + "You'll get 10 on the next screen.",
+                Lang.tr(
+                        "There's no email. If you forget your password, you'll need a recovery code. You'll get 10 on the next screen."),
                 Theme.WARNING);
         statusLine();
         row(
-                new String[] {CommonComponents.GUI_CANCEL.getString(), "Create Account"},
+                new String[] {CommonComponents.GUI_CANCEL.getString(), Lang.tr("Create Account")},
                 new Runnable[] {this::onClose, this::create});
         onSubmit(this::create);
         setInitialFocus(username);
@@ -52,19 +53,19 @@ final class CreateAccountScreen extends FormScreen {
         }
         String nameProblem = Credentials.usernameProblem(name.getValue());
         if (nameProblem != null) {
-            problem(nameProblem + ".");
+            problem(Lang.format("%s.", nameProblem));
             return;
         }
         String passwordProblem = Credentials.passwordProblem(secret.getValue(), name.getValue());
         if (passwordProblem != null) {
-            problem("Password: " + passwordProblem + ".");
+            problem(Lang.format("Password: %s.", passwordProblem));
             return;
         }
         if (!secret.getValue().equals(confirm.getValue())) {
-            problem("The two passwords don't match.");
+            problem(Lang.tr("The two passwords don't match."));
             return;
         }
-        sending("Creating your account (a few seconds)...");
+        sending(Lang.tr("Creating your account (a few seconds)..."));
         online.signUp(name.getValue(), secret.getValue(), result -> {
             if (!current()) {
                 // Gone elsewhere once the form was out, and the account was made all the same:
@@ -84,7 +85,7 @@ final class CreateAccountScreen extends FormScreen {
     public void onClose() {
         if (busy() && !online.cancelSignUp()) {
             // The form is out and the account may already exist: its codes are moments away.
-            status("Almost done. Your account is being created...", Theme.MUTED);
+            status(Lang.tr("Almost done. Your account is being created..."), Theme.MUTED);
             return;
         }
         super.onClose();

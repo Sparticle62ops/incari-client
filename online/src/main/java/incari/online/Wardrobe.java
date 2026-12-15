@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import incari.framework.config.ConfigStorage;
+import incari.framework.lang.Lang;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -142,7 +143,8 @@ public final class Wardrobe {
             trimmed = trimmed.substring(0, MAX_OUTFIT_NAME);
         }
         if (trimmed.isEmpty()) {
-            trimmed = "Outfit " + (outfits.size() + 1);
+            // A name like one the player typed, so in the language of the moment.
+            trimmed = Lang.format("Outfit %s", outfits.size() + 1);
         }
         for (int i = 0; i < outfits.size(); i++) {
             if (outfits.get(i).name().equalsIgnoreCase(trimmed)) {

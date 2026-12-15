@@ -11,6 +11,7 @@ import incari.framework.Module;
 import incari.framework.ModuleSystem;
 import incari.framework.game.PlayerView;
 import incari.framework.hud.Shape;
+import incari.framework.lang.Lang;
 import incari.framework.setting.Setting;
 import incari.framework.waypoint.Waypoint;
 import incari.framework.waypoint.Waypoints;
@@ -53,11 +54,12 @@ final class WaypointListScreen extends Screen {
     /** How long a bin waits for its second click. */
     private static final long CONFIRM_MILLIS = 3000;
 
-    private static final Component NEW = Component.literal("New waypoint");
-
     private final @Nullable Screen parent;
     private final ModuleSystem system;
     private final Waypoints waypoints;
+    private String countText = "";
+    private @Nullable String countTemplate;
+    private int countFor = -1;
     private final List<Object> lines = new ArrayList<>();
     private final List<Row> rows = new ArrayList<>();
 
@@ -75,7 +77,7 @@ final class WaypointListScreen extends Screen {
     private int contentHeight;
 
     WaypointListScreen(@Nullable Screen parent, ModuleSystem system) {
-        super(Component.literal("Waypoints"));
+        super(Component.literal(Lang.tr("Waypoints")));
         this.parent = parent;
         this.system = system;
         this.waypoints = system.waypoints();
@@ -91,15 +93,16 @@ final class WaypointListScreen extends Screen {
         ScreenPanels.add(this, panelX, panelY, panelWidth, panelHeight);
 
         int top = panelY + PADDING + 14;
-        int newWidth = 24 + font.width(NEW) + 10;
-        var add = Ui.menuButton(NEW, Icons.PLUS, newWidth, this::newWaypoint);
+        Component newLabel = Component.literal(Lang.tr("New waypoint"));
+        int newWidth = 24 + font.width(newLabel) + 10;
+        var add = Ui.menuButton(newLabel, Icons.PLUS, newWidth, this::newWaypoint);
         add.setPosition(panelX + panelWidth - PADDING - newWidth, top);
         add.active = player() != null;
         addRenderableWidget(add);
-        EditBox search =
-                Ui.textField(font, Component.literal("Search"), panelWidth - 2 * PADDING - newWidth - Theme.GAP, 64);
+        EditBox search = Ui.textField(
+                font, Component.literal(Lang.tr("Search")), panelWidth - 2 * PADDING - newWidth - Theme.GAP, 64);
         search.setPosition(panelX + PADDING, top);
-        search.setHint(Component.literal("Search waypoints"));
+        search.setHint(Component.literal(Lang.tr("Search waypoints")));
         search.setValue(query);
         search.setResponder(text -> {
             query = text;
@@ -157,7 +160,7 @@ final class WaypointListScreen extends Screen {
         for (Waypoint waypoint : elsewhere) {
             if (!waypoint.dimension().equals(dimension)) {
                 dimension = waypoint.dimension();
-                lines.add("In " + dimensionName(dimension));
+                lines.add(inDimension(dimension));
             }
             addRow(waypoint, null);
         }
@@ -212,8 +215,7 @@ final class WaypointListScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         graphics.text(font, title, panelX + PADDING, panelY + PADDING, Theme.TEXT, false);
-        String count =
-                waypoints.all().size() == 1 ? "1 waypoint" : waypoints.all().size() + " waypoints";
+        String count = countText(waypoints.all().size());
         graphics.text(
                 font, count, panelX + panelWidth - PADDING - font.width(count), panelY + PADDING, Theme.MUTED, false);
         super.extractRenderState(graphics, mouseX, mouseY, a);
@@ -242,24 +244,41 @@ final class WaypointListScreen extends Screen {
         }
     }
 
+    /** "3 waypoints": made again only when the count or the language changes. */
+    @SuppressWarnings("ReferenceEquality") // Lang.tr gives the same instance while the language stays.
+    private String countText(int count) {
+        String template = count == 1 ? Lang.tr("1 waypoint") : Lang.tr("%s waypoints");
+        if (template != countTemplate || count != countFor) {
+            countText = Lang.fill(template, count);
+            countTemplate = template;
+            countFor = count;
+        }
+        return countText;
+    }
+
     /** What an empty list says: how to make the first waypoint, or that the search found none. */
     private void drawEmpty(GuiGraphicsExtractor graphics) {
         int centerX = listX + listWidth / 2;
         int y = listY + listHeight / 2 - 16;
         if (!waypoints.all().isEmpty()) {
             graphics.centeredText(
-                    font, Component.literal("No waypoints match \"" + query.strip() + "\""), centerX, y, Theme.MUTED);
+                    font,
+                    Component.literal(Lang.format("No waypoints match \"%s\"", query.strip())),
+                    centerX,
+                    y,
+                    Theme.MUTED);
             return;
         }
         Shapes.draw(graphics, Shape.DIAMOND, centerX, y - 10, 14, 0, Theme.ACCENT);
-        graphics.centeredText(font, Component.literal("No waypoints in this world yet"), centerX, y + 6, Theme.TEXT);
+        graphics.centeredText(
+                font, Component.literal(Lang.tr("No waypoints in this world yet")), centerX, y + 6, Theme.TEXT);
         String key = newWaypointKey();
         graphics.centeredText(
                 font,
                 Component.literal(
                         key == null
-                                ? "Press New waypoint to mark your spot."
-                                : "Press " + key + " in a world, or New waypoint, to mark your spot."),
+                                ? Lang.tr("Press New waypoint to mark your spot.")
+                                : Lang.format("Press %s in a world, or New waypoint, to mark your spot.", key)),
                 centerX,
                 y + 20,
                 Theme.MUTED);
@@ -295,9 +314,10 @@ final class WaypointListScreen extends Screen {
     static Waypoint draft(ModuleSystem system, int x, int y, int z, String dimension) {
         List<Waypoint> all = system.waypoints().all();
         int n = all.size() + 1;
-        String name = "Waypoint " + n;
+        // A new name, made in the player's language: from then on it's the player's to change.
+        String name = Lang.format("Waypoint %s", n);
         while (taken(all, name)) {
-            name = "Waypoint " + ++n;
+            name = Lang.format("Waypoint %s", ++n);
         }
         return new Waypoint(
                 name, x, y, z, dimension, Waypoint.COLORS.get(all.size() % Waypoint.COLORS.size()), Shape.CIRCLE);
@@ -315,14 +335,27 @@ final class WaypointListScreen extends Screen {
     /** "the Overworld", "the Nether", "the End", or a modded dimension's path. */
     static String dimensionName(String dimension) {
         return switch (dimension) {
-            case PlayerView.OVERWORLD -> "the Overworld";
-            case PlayerView.NETHER -> "the Nether";
-            case PlayerView.END -> "the End";
-            default -> {
-                String path = dimension.substring(dimension.indexOf(':') + 1).replace('_', ' ');
-                yield path.isEmpty() ? dimension : Character.toUpperCase(path.charAt(0)) + path.substring(1);
-            }
+            case PlayerView.OVERWORLD -> Lang.tr("the Overworld");
+            case PlayerView.NETHER -> Lang.tr("the Nether");
+            case PlayerView.END -> Lang.tr("the End");
+            default -> modName(dimension);
         };
+    }
+
+    /** "In the Overworld", "In the Nether", "In the End", or in a modded dimension. */
+    static String inDimension(String dimension) {
+        return switch (dimension) {
+            case PlayerView.OVERWORLD -> Lang.tr("In the Overworld");
+            case PlayerView.NETHER -> Lang.tr("In the Nether");
+            case PlayerView.END -> Lang.tr("In the End");
+            default -> Lang.format("In %s", modName(dimension));
+        };
+    }
+
+    /** A modded dimension's path, as words. */
+    private static String modName(String dimension) {
+        String path = dimension.substring(dimension.indexOf(':') + 1).replace('_', ' ');
+        return path.isEmpty() ? dimension : Character.toUpperCase(path.charAt(0)) + path.substring(1);
     }
 
     /** "12 m", "1.2 km". */
@@ -354,6 +387,7 @@ final class WaypointListScreen extends Screen {
 
         private final Waypoint waypoint;
         private final String detail;
+        private final String hiddenDetail;
         private long confirmUntil;
 
         Row(Waypoint waypoint, @Nullable PlayerView player) {
@@ -364,6 +398,7 @@ final class WaypointListScreen extends Screen {
                     ? where
                     : where + "  ·  "
                             + distance(Math.sqrt(waypoint.distanceSquared(player.x(), player.y(), player.z())));
+            this.hiddenDetail = Lang.format("%s  ·  hidden", detail);
         }
 
         /** Which of the row's buttons is at {@code x}: 0 the eye, 1 the pencil, 2 the bin, or -1. */
@@ -435,7 +470,7 @@ final class WaypointListScreen extends Screen {
                     RoundRects.fill(graphics, beamX, getY() + 5, 2, 9, 1, ARGB.multiplyAlpha(waypoint.argb(), 0.7F));
                 }
             }
-            String second = confirming ? "Click the bin again to delete" : shown ? detail : detail + "  ·  hidden";
+            String second = confirming ? Lang.tr("Click the bin again to delete") : shown ? detail : hiddenDetail;
             graphics.text(
                     font,
                     font.plainSubstrByWidth(second, nameRight - textX),
@@ -448,9 +483,9 @@ final class WaypointListScreen extends Screen {
             icon(graphics, 2, Icons.TRASH, hover == 2 || confirming, confirming ? Theme.NEGATIVE : Theme.TEXT);
             setTooltip(
                     switch (hover) {
-                        case 0 -> TOOLTIPS[shown ? 0 : 1];
-                        case 1 -> TOOLTIPS[2];
-                        case 2 -> TOOLTIPS[3];
+                        case 0 -> tooltips[shown ? 0 : 1];
+                        case 1 -> tooltips[2];
+                        case 2 -> tooltips[3];
                         default -> null;
                     });
         }
@@ -476,10 +511,11 @@ final class WaypointListScreen extends Screen {
         }
     }
 
-    private static final @Nullable Tooltip[] TOOLTIPS = {
-        Tooltip.create(Component.literal("Hide it")),
-        Tooltip.create(Component.literal("Show it")),
-        Tooltip.create(Component.literal("Edit")),
-        Tooltip.create(Component.literal("Delete")),
+    /** The row buttons' tooltips, made with the screen: in the language of the time. */
+    private final @Nullable Tooltip[] tooltips = {
+        Tooltip.create(Component.literal(Lang.tr("Hide it"))),
+        Tooltip.create(Component.literal(Lang.tr("Show it"))),
+        Tooltip.create(Component.literal(Lang.tr("Edit"))),
+        Tooltip.create(Component.literal(Lang.tr("Delete"))),
     };
 }

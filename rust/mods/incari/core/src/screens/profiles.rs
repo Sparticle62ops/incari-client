@@ -1,5 +1,6 @@
 //! The module profiles (ProfilesScreen.java): switch to one, make a new one, delete one.
 use super::list::List;
+use crate::lang::{self, tr};
 use crate::screen::{Cx, Go, Screen};
 use crate::theme::{CONTROL_WIDTH, SMALL_BUTTON_WIDTH};
 use crate::ui;
@@ -16,10 +17,12 @@ impl Screen for Profiles {
     fn draw(&mut self, cx: &mut Cx) {
         let names: Vec<String> = cx.modules.profiles().to_vec();
         let active = cx.modules.active_profile().to_owned();
-        let caption = self
-            .problem
-            .clone()
-            .unwrap_or_else(|| format!("Active: {active}. Each keeps its own modules and HUD."));
+        let caption = self.problem.clone().unwrap_or_else(|| {
+            lang::format(
+                "Active: %s. Each keeps its own modules and HUD.",
+                &[&active],
+            )
+        });
         let done = cx.host.translate("gui.done");
         let mut switch = None;
         let mut delete = None;
@@ -27,12 +30,14 @@ impl Screen for Profiles {
         let name = &mut self.name;
         let pressed = self.list.draw(
             cx,
-            "Profiles",
+            &tr("Profiles"),
             &caption,
             false,
             |cx, rows| {
                 for (i, n) in names.iter().enumerate() {
-                    let Some(r) = rows.row(cx, n, "", &[CONTROL_WIDTH, SMALL_BUTTON_WIDTH]) else {
+                    let shown = crate::framework::profiles::shown_name(n);
+                    let Some(r) = rows.row(cx, &shown, "", &[CONTROL_WIDTH, SMALL_BUTTON_WIDTH])
+                    else {
                         continue;
                     };
                     let chosen = *n == active;
@@ -40,27 +45,28 @@ impl Screen for Profiles {
                         cx.p,
                         cx.ui,
                         r[0],
-                        if chosen { "Active" } else { "Switch" },
+                        &if chosen { tr("Active") } else { tr("Use") },
                         !chosen,
                     ) {
                         switch = Some(i);
                     }
-                    if ui::button(cx.p, cx.ui, r[1], "Delete", names.len() > 1) {
+                    if ui::button(cx.p, cx.ui, r[1], &tr("Delete"), names.len() > 1) {
                         delete = Some(i);
                     }
                 }
-                rows.heading(cx, "New profile");
-                if let Some(r) = rows.row(cx, "Name", "", &[CONTROL_WIDTH, SMALL_BUTTON_WIDTH]) {
+                rows.heading(cx, &tr("New profile"));
+                if let Some(r) = rows.row(cx, &tr("Name"), "", &[CONTROL_WIDTH, SMALL_BUTTON_WIDTH])
+                {
                     ui::text_field(
                         cx.p,
                         cx.ui,
                         ui::id("profile-name", 0),
                         r[0],
                         name,
-                        "Name",
+                        &tr("Name"),
                         24,
                     );
-                    create = ui::button(cx.p, cx.ui, r[1], "Create", !name.trim().is_empty());
+                    create = ui::button(cx.p, cx.ui, r[1], &tr("Create"), !name.trim().is_empty());
                 }
             },
             &[&done],
@@ -79,8 +85,9 @@ impl Screen for Profiles {
                 self.name.clear();
                 self.problem = None;
             } else {
-                self.problem = Some(format!(
-                    "Can't make \"{wanted}\": taken, or not a name a profile can have."
+                self.problem = Some(lang::format(
+                    "Can't make \"%s\": taken, or not a name a profile can have.",
+                    &[&wanted],
                 ));
             }
         }

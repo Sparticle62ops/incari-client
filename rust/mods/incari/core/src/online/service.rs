@@ -69,20 +69,20 @@ pub enum Failure {
 }
 
 impl Failure {
-    /// What to tell the player.
+    /// What to tell the player, in English (translated where it's shown).
     pub fn message(self) -> &'static str {
         match self {
-            Failure::WrongCredentials => "Wrong username or password.",
-            Failure::WrongPassword => "That isn't your password.",
-            Failure::WrongCode => "Wrong username or recovery code.",
-            Failure::Taken => "That username is taken.",
-            Failure::Rejected => "That wasn't accepted. Check what you typed.",
-            Failure::RateLimited => "Too many tries. Wait a few minutes and try again.",
-            Failure::SignedOut => "You were signed out. Sign in again.",
-            Failure::Offline => "Can't reach Incari. Try again later.",
-            Failure::Closed => "They aren't taking messages from you.",
-            Failure::Update => "Update Incari Client to sign in.",
-            Failure::Unavailable => "Incari is having trouble. Try again later.",
+            Failure::WrongCredentials => "Wrong username or password.", // lang
+            Failure::WrongPassword => "That isn't your password.",      // lang
+            Failure::WrongCode => "Wrong username or recovery code.",   // lang
+            Failure::Taken => "That username is taken.",                // lang
+            Failure::Rejected => "That wasn't accepted. Check what you typed.", // lang
+            Failure::RateLimited => "Too many tries. Wait a few minutes and try again.", // lang
+            Failure::SignedOut => "You were signed out. Sign in again.", // lang
+            Failure::Offline => "Can't reach Incari. Try again later.", // lang
+            Failure::Closed => "They aren't taking messages from you.", // lang
+            Failure::Update => "Update Incari Client to sign in.",      // lang
+            Failure::Unavailable => "Incari is having trouble. Try again later.", // lang
         }
     }
 }
@@ -137,14 +137,14 @@ impl ReportReason {
         }
     }
 
-    /// What the screens call it.
+    /// What the screens call it, in English (they translate it).
     pub fn label(self) -> &'static str {
         match self {
-            ReportReason::Harassment => "Harassment or bullying",
-            ReportReason::InappropriateName => "Inappropriate name",
-            ReportReason::Spam => "Spam or scams",
-            ReportReason::Impersonation => "Pretending to be someone",
-            ReportReason::Other => "Something else",
+            ReportReason::Harassment => "Harassment or bullying", // lang
+            ReportReason::InappropriateName => "Inappropriate name", // lang
+            ReportReason::Spam => "Spam or scams",                // lang
+            ReportReason::Impersonation => "Pretending to be someone", // lang
+            ReportReason::Other => "Something else",              // lang
         }
     }
 }
@@ -610,8 +610,9 @@ impl Online {
             self.notices.push(Notice {
                 who: "Incari".into(),
                 request: false,
-                title: "Account created".into(),
-                text: "Open Incari Account to save your recovery codes.".into(),
+                title: crate::lang::tr("Account created").to_string(),
+                text: crate::lang::tr("Open Incari Account to save your recovery codes.")
+                    .to_string(),
             });
         }
     }
@@ -1474,10 +1475,10 @@ impl Online {
         };
         let peer = match json.get("fid").and_then(Value::as_str) {
             Some(fid) => {
-                let label = self
-                    .social
-                    .friend(fid)
-                    .map_or("A friend".to_owned(), |f| f.username.clone());
+                let label = self.social.friend(fid).map_or_else(
+                    || crate::lang::tr("A friend").to_string(),
+                    |f| f.username.clone(),
+                );
                 Peer::new(true, fid, label)
             }
             None => Peer::new(

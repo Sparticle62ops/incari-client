@@ -15,12 +15,14 @@ use crate::cosmetics::preview::PlayerPreview;
 use crate::cosmetics::wardrobe::{self as wardrobe_file, MAX_OUTFIT_NAME};
 use crate::cosmetics::{nametags, textures};
 use crate::icons::Icon;
+use crate::lang;
 use crate::online::{self, Status};
 use crate::panels::{self, SWITCH_WIDTH};
 use crate::screen::{Cx, Go, Screen};
 use crate::theme::{CONTROL_HEIGHT, GAP};
 use crate::ui;
 use std::cell::Cell;
+use std::rc::Rc;
 
 const SIDEBAR: f32 = 104.0;
 const PREVIEW: f32 = 128.0;
@@ -31,7 +33,6 @@ const CARD_HEIGHT: f32 = 74.0;
 const CARD_GAP: f32 = 6.0;
 const SCROLL_STEP: f32 = 24.0;
 const TRASH: f32 = 9.0;
-const LETTERS: [&str; 8] = ["W", "A", "R", "D", "R", "O", "B", "E"];
 
 /// A kind of cosmetic down the left, and Outfits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,10 +52,10 @@ const TABS: [Tab; 7] = [
 ];
 
 impl Tab {
-    fn label(self) -> &'static str {
+    fn label(self) -> Rc<str> {
         match self {
             Tab::Kind(slot) => slot.label(),
-            Tab::Outfits => "Outfits",
+            Tab::Outfits => lang::tr("Outfits"),
         }
     }
 
@@ -127,10 +128,12 @@ impl Wardrobe {
 
     fn hint(&self) -> String {
         match self.tab {
-            Tab::Kind(Slot::Emote) => format!("In a world, hold {}", super::emote_wheel::KEY_LABEL),
-            Tab::Kind(Slot::Nametag) => "Unless the server colors names".into(),
-            Tab::Kind(Slot::Hat) => "Hidden under a helmet".into(),
-            Tab::Kind(Slot::Back) => "Hidden under an elytra".into(),
+            Tab::Kind(Slot::Emote) => {
+                lang::format("In a world, hold %s", &[&super::emote_wheel::KEY_LABEL])
+            }
+            Tab::Kind(Slot::Nametag) => lang::tr("Unless the server colors names").to_string(),
+            Tab::Kind(Slot::Hat) => lang::tr("Hidden under a helmet").to_string(),
+            Tab::Kind(Slot::Back) => lang::tr("Hidden under an elytra").to_string(),
             _ => String::new(),
         }
     }
@@ -160,13 +163,13 @@ struct Seen {
 
 fn label(card: Card, seen: &Seen) -> String {
     match card {
-        Card::Cosmetic(c) => c.name.to_owned(),
-        Card::None(_) => "None".into(),
+        Card::Cosmetic(c) => c.name_tr().to_string(),
+        Card::None(_) => lang::tr("None").to_string(),
         Card::Outfit(i) => seen
             .outfits
             .get(i)
             .map_or_else(String::new, |o| o.0.clone()),
-        Card::TakeOffAll => "Take Off All".into(),
+        Card::TakeOffAll => lang::tr("Take Off All").to_string(),
     }
 }
 
@@ -220,10 +223,23 @@ impl Screen for Wardrobe {
 
         // The sidebar's mark, and the lines between the columns.
         cx.p.icon(Icon::Hanger, px + 10.0, py + 10.0, 13.0, th.text);
-        let mut lx = px + 28.0;
-        for letter in LETTERS {
-            cx.p.text(letter, lx, py + 14.0, th.text, false);
-            lx += cx.p.width(letter) + 2.0;
+        // The word in capitals, spaced out where it fits beside the mark, closer or cut where it's
+        // long (some languages' words are), never past the sidebar's line.
+        let word = lang::tr("Wardrobe").to_uppercase();
+        let room = SIDEBAR - 28.0 - 6.0;
+        let letters: Vec<String> = word.chars().map(String::from).collect();
+        let width: f32 = letters.iter().map(|l| cx.p.width(l)).sum();
+        let gaps = letters.len().saturating_sub(1) as f32;
+        let spacing = if width + 2.0 * gaps > room { 0.0 } else { 2.0 };
+        if width > room {
+            let cut = cx.p.fit(&word, room).into_owned();
+            cx.p.text(&cut, px + 28.0, py + 14.0, th.text, false);
+        } else {
+            let mut lx = px + 28.0;
+            for letter in &letters {
+                cx.p.text(letter, lx, py + 14.0, th.text, false);
+                lx += cx.p.width(letter) + spacing;
+            }
         }
         let preview_w =
             (panel_w - SIDEBAR - 2.0 * PADDING - 2.0 * CARD_WIDTH - CARD_GAP).clamp(88.0, PREVIEW);
@@ -244,7 +260,7 @@ impl Screen for Wardrobe {
                 cx.p,
                 cx.ui,
                 [x, y, entry_w, ENTRY],
-                tab.label(),
+                &tab.label(),
                 &count.to_string(),
                 self.tab == tab,
             ) {
@@ -288,7 +304,9 @@ impl Screen for Wardrobe {
             } else {
                 grid_w - save_w - GAP
             };
-            let hint = cx.p.fit("Name this outfit", name_w - 8.0).into_owned();
+            let hint =
+                cx.p.fit(&lang::tr("Name this outfit"), name_w - 8.0)
+                    .into_owned();
             ui::text_field(
                 cx.p,
                 cx.ui,
@@ -312,25 +330,30 @@ impl Screen for Wardrobe {
                 CONTROL_HEIGHT,
             ];
             if cx.ui.over(save_r) {
-                cx.ui.tooltip("Save what you're wearing as an outfit");
+                cx.ui
+                    .tooltip(lang::tr("Save what you're wearing as an outfit").to_string());
             }
-            if ui::button(cx.p, cx.ui, save_r, "Save", true) {
+            if ui::button(cx.p, cx.ui, save_r, &lang::tr("Save"), true) {
                 let saved = wardrobe_file::with(|w| w.save_outfit(&self.outfit_name));
                 self.notice = Some(if saved {
-                    ("Outfit saved.".into(), false)
+                    (lang::tr("Outfit saved.").to_string(), false)
                 } else {
-                    ("No room for more outfits. Delete one first.".into(), true)
+                    (
+                        lang::tr("No room for more outfits. Delete one first.").to_string(),
+                        true,
+                    )
                 });
             }
             grid_y += CONTROL_HEIGHT + PADDING;
         } else {
             // The grid's heading: the kind, and a hint for the ones that need one.
-            let label = self.tab.label();
-            cx.p.text(label, grid_x, py + PADDING, th.text, false);
+            // Cut to the grid, never into the name over the preview (a long one in some languages).
+            let label = cx.p.fit(&self.tab.label(), grid_w).into_owned();
+            cx.p.text(&label, grid_x, py + PADDING, th.text, false);
             // Cut on a narrow grid rather than run into the label.
             let hint = self.hint();
             let hint =
-                cx.p.fit(&hint, grid_w - cx.p.width(label) - 8.0)
+                cx.p.fit(&hint, grid_w - cx.p.width(&label) - 8.0)
                     .into_owned();
             let hw = cx.p.width(&hint);
             cx.p.text(&hint, grid_x + grid_w - hw, py + PADDING, th.muted, false);
@@ -393,11 +416,11 @@ impl Screen for Wardrobe {
         // Who sees what's worn, and Sign In when only the player does.
         let status_y = preview_top + preview_h + 4.0;
         let text = if seen.shared {
-            "Incari players see these"
+            lang::tr("Incari players see these")
         } else {
-            "Only you see these"
+            lang::tr("Only you see these")
         };
-        let text = cx.p.fit(text, preview_w - 12.0).into_owned();
+        let text = cx.p.fit(&text, preview_w - 12.0).into_owned();
         let status_w = cx.p.width(&text) + 12.0;
         let status_x = (preview_x + (preview_w - status_w) / 2.0).floor();
         let color = if seen.shared { th.positive } else { th.muted };
@@ -412,10 +435,11 @@ impl Screen for Wardrobe {
         if !seen.shared && status == Status::SignedOut {
             let r = [preview_x, status_y + 12.0, preview_w, CONTROL_HEIGHT];
             if cx.ui.over(r) {
-                cx.ui
-                    .tooltip("Sign in so other Incari players can see your cosmetics");
+                cx.ui.tooltip(
+                    lang::tr("Sign in so other Incari players can see your cosmetics").to_string(),
+                );
             }
-            if ui::button(cx.p, cx.ui, r, "Sign In", true) {
+            if ui::button(cx.p, cx.ui, r, &lang::tr("Sign In"), true) {
                 cx.open(super::account::Account::default());
                 return;
             }
@@ -426,13 +450,16 @@ impl Screen for Wardrobe {
         let hot = cx.ui.over(switch_r);
         if hot {
             cx.ui.tooltip(
-                "Off hides other players' capes, hats, wings, trails and emotes. Yours still show.",
+                lang::tr("Off hides other players' capes, hats, wings, trails and emotes. Yours still show.").to_string(),
             );
         }
         // Cut short of the switch beside a narrow preview; the tooltip says what it does.
         let switch_label =
-            cx.p.fit("Show others' cosmetics", preview_w - SWITCH_WIDTH - 4.0)
-                .into_owned();
+            cx.p.fit(
+                &lang::tr("Show others' cosmetics"),
+                preview_w - SWITCH_WIDTH - 4.0,
+            )
+            .into_owned();
         cx.p.text(
             &switch_label,
             switch_r[0],
@@ -466,7 +493,7 @@ impl Screen for Wardrobe {
         if self.tab == Tab::Outfits && cards.len() <= 1 {
             let mut line_y = grid_y + CARD_HEIGHT + 16.0;
             for line in cx.p.wrap(
-                "Put on what you like, name it above and press Save.",
+                &lang::tr("Put on what you like, name it above and press Save."),
                 grid_w,
                 3,
             ) {
@@ -557,7 +584,7 @@ impl Wardrobe {
             );
         }
         if !owned {
-            cx.p.text("Locked", r[0] + 5.0, r[1] + 5.0, th.muted, false);
+            cx.p.text(&lang::tr("Locked"), r[0] + 5.0, r[1] + 5.0, th.muted, false);
         }
         if !cx.ui.clicked(visible) {
             return false;
@@ -570,7 +597,7 @@ impl Wardrobe {
                         .get(i)
                         .map_or_else(String::new, |o| o.0.clone());
                     wardrobe_file::with(|w| w.delete_outfit(i));
-                    self.notice = Some((format!("Deleted {name}."), false));
+                    self.notice = Some((lang::format("Deleted %s.", &[&name]), false));
                     return true;
                 }
                 if let Some(o) = seen.outfits.get(i) {

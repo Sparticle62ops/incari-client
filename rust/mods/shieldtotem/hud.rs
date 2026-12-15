@@ -53,7 +53,7 @@ fn incari_shieldtotem_hud(
         });
         if shield.cooldown > 0.0 {
             // What's left of the cooldown, as a bar under the word.
-            let bar = (canvas.text_width(m::DISABLED) * shield.cooldown).round();
+            let bar = (canvas.text_width(&incari_core::lang::tr(m::DISABLED)) * shield.cooldown).round();
             canvas.fill(m::ICON + m::TEXT_GAP, m::ICON - 1.0, bar, 1.0, Tone::Negative);
         }
         Some([m::WIDTH, m::ICON])
