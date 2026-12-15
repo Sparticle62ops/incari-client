@@ -62,6 +62,8 @@ public final class RemovalTransformer implements ClassHolderTransformer {
     private static final java.util.regex.Pattern GENERATED =
             java.util.regex.Pattern.compile("\\$lambda\\$_\\d+_\\d+$|\\$_AtomicUpdater\\$$|\\$\\$_impl$");
     private static final String ABSENT = REMOVED + "$Absent";
+    private static final java.util.regex.Pattern GENERATED_MEMBER =
+            java.util.regex.Pattern.compile("^patternLiteral(Cache)?\\$\\d+$");
 
     /**
      * Whether TeaVM generates this class: for a lambda ({@code Owner$method$lambda$_1_0}), for
@@ -74,6 +76,17 @@ public final class RemovalTransformer implements ClassHolderTransformer {
      */
     static boolean isGenerated(String className) {
         return GENERATED.matcher(className).find();
+    }
+
+    /**
+     * Whether TeaVM adds this member to the class that uses it: since 0.17.0 it compiles
+     * {@code Pattern.compile} of a literal at build time into a {@code patternLiteral$N} method and
+     * a {@code patternLiteralCache$N} field of the calling class, which the class source doesn't
+     * have yet. Treating them as missing broke Netty's {@code PlatformDependent}, so every event
+     * loop.
+     */
+    static boolean isGeneratedMember(String owner, String member, String currentClass) {
+        return owner.equals(currentClass) && GENERATED_MEMBER.matcher(member).matches();
     }
 
     @Override
@@ -162,6 +175,9 @@ public final class RemovalTransformer implements ClassHolderTransformer {
             if (isGenerated(owner)) {
                 return null;
             }
+            if (isGeneratedMember(owner, method.getName(), cls.getName())) {
+                return null;
+            }
             String symbol = owner + "#" + method.getName();
             if (isMissing(owner)) {
                 return removals.removal(removals.missingClassKind(owner), symbol, cls.getName());
@@ -174,6 +190,9 @@ public final class RemovalTransformer implements ClassHolderTransformer {
         private Removals.@Nullable Removal removedField(FieldReference field) {
             String owner = field.getClassName();
             if (isGenerated(owner)) {
+                return null;
+            }
+            if (isGeneratedMember(owner, field.getFieldName(), cls.getName())) {
                 return null;
             }
             String symbol = owner + "#" + field.getFieldName();

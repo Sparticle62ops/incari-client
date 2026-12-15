@@ -5,6 +5,7 @@
 //! pause menu.
 use crate::framework::module::{CATEGORIES, Category};
 use crate::icons::Icon;
+use crate::lang::{self, tr};
 use crate::panels::{self, SWITCH_WIDTH};
 use crate::screen::{Cx, Go, Screen};
 use crate::theme::{CONTROL_HEIGHT, GAP, Preset};
@@ -79,7 +80,7 @@ impl Screen for ModuleList {
             cx.p,
             cx.ui,
             [x, y, entry_w, ENTRY],
-            "All",
+            &tr("All"),
             &all,
             self.category.is_none(),
         ) {
@@ -92,7 +93,7 @@ impl Screen for ModuleList {
                 cx.p,
                 cx.ui,
                 [x, y, entry_w, ENTRY],
-                c.label(),
+                &c.label(),
                 &n,
                 self.category == Some(c),
             ) {
@@ -110,20 +111,20 @@ impl Screen for ModuleList {
                 cx.p,
                 cx.ui,
                 [x, bottom - 3.0 * step, entry_w, ENTRY],
-                "Theme",
+                &tr("Theme"),
                 &preset,
                 false,
             ) {
                 cx.open(super::module_settings::ModuleSettings::new("theme"));
             }
         }
-        let gui = cx.prefs.preset.label();
+        let gui = lang::tr(cx.prefs.preset.label());
         if ui::entry(
             cx.p,
             cx.ui,
             [x, bottom - 2.0 * step, entry_w, ENTRY],
-            "GUI",
-            gui,
+            &tr("GUI"),
+            &gui,
             false,
         ) {
             cx.prefs.preset = if cx.prefs.preset == Preset::Normal {
@@ -133,12 +134,12 @@ impl Screen for ModuleList {
             };
             cx.prefs.dirty = true;
         }
-        let profile = cx.modules.active_profile().to_owned();
+        let profile = crate::framework::profiles::shown_name(cx.modules.active_profile());
         if ui::entry(
             cx.p,
             cx.ui,
             [x, bottom - step, entry_w, ENTRY],
-            "Profile",
+            &tr("Profile"),
             &profile,
             false,
         ) {
@@ -159,8 +160,9 @@ impl Screen for ModuleList {
         // leave the search too narrow to type in.
         let grid_x = px + SIDEBAR + PADDING;
         let grid_w = px + panel_w - PADDING - grid_x;
-        let mut edit_w = 24.0 + cx.p.width("Edit HUD") + 10.0;
-        let mut cosmetics_w = 24.0 + cx.p.width("Cosmetics") + 10.0;
+        let (edit_hud, cosmetics) = (tr("Edit HUD"), tr("Cosmetics"));
+        let mut edit_w = 24.0 + cx.p.width(&edit_hud) + 10.0;
+        let mut cosmetics_w = 24.0 + cx.p.width(&cosmetics) + 10.0;
         let icons_only = grid_w - edit_w - cosmetics_w - 2.0 * GAP < MIN_SEARCH;
         if icons_only {
             edit_w = ICON_BUTTON;
@@ -172,12 +174,12 @@ impl Screen for ModuleList {
             edit_w,
             CONTROL_HEIGHT,
         ];
-        let label = if icons_only { "" } else { "Edit HUD" };
+        let label = if icons_only { "" } else { &edit_hud };
         if ui::menu_button(cx.p, cx.ui, edit_r, label, Some(Icon::Layout), "", true) {
             cx.open(super::hud_editor::HudEditor::default());
         }
         if icons_only && cx.ui.over(edit_r) {
-            cx.ui.tooltip("Edit HUD");
+            cx.ui.tooltip(&*edit_hud);
         }
         let cosmetics_r = [
             edit_r[0] - GAP - cosmetics_w,
@@ -185,7 +187,7 @@ impl Screen for ModuleList {
             cosmetics_w,
             CONTROL_HEIGHT,
         ];
-        let label = if icons_only { "" } else { "Cosmetics" };
+        let label = if icons_only { "" } else { &cosmetics };
         if ui::menu_button(
             cx.p,
             cx.ui,
@@ -198,7 +200,7 @@ impl Screen for ModuleList {
             cx.open(super::wardrobe::Wardrobe::new());
         }
         if icons_only && cx.ui.over(cosmetics_r) {
-            cx.ui.tooltip("Cosmetics");
+            cx.ui.tooltip(&*cosmetics);
         }
         let search_r = [
             grid_x,
@@ -212,7 +214,7 @@ impl Screen for ModuleList {
             ui::id("search", 0),
             search_r,
             &mut self.query,
-            "Search modules",
+            &tr("Search modules"),
             64,
         ) {
             self.scroll = 0.0;
@@ -236,8 +238,8 @@ impl Screen for ModuleList {
                 let m = &cx.modules.modules[i];
                 self.category.is_none_or(|c| m.category == c)
                     && (needle.is_empty()
-                        || m.name.to_lowercase().contains(&needle)
-                        || m.description.to_lowercase().contains(&needle))
+                        || m.name_tr().to_lowercase().contains(&needle)
+                        || m.description_tr().to_lowercase().contains(&needle))
             })
             .collect();
         let rows = (shown.len() as f32 / columns).ceil();
@@ -261,7 +263,7 @@ impl Screen for ModuleList {
         }
         cx.p.clip_end();
         if shown.is_empty() {
-            let text = format!("No modules match \"{}\"", self.query.trim());
+            let text = lang::format("No modules match \"%s\"", &[&self.query.trim()]);
             cx.p.centered(&text, grid_x + grid_w / 2.0, grid_y + 24.0, th.muted, false);
         }
         ui::scrollbar(cx.p, area, content, self.scroll);
@@ -283,7 +285,8 @@ impl ModuleList {
         let th = cx.p.theme;
         let m = &cx.modules.modules[i];
         let (id, on, has_settings) = (m.id, m.enabled, m.has_settings());
-        let (name, description) = (m.name, m.description);
+        let (name, description) = (m.name_tr(), m.description_tr());
+        let (name, description) = (&*name, &*description);
         let visible = crate::draw::intersect(r, area);
         let hot = cx.ui.over(visible);
         panels::card(cx.p, r[0], r[1], r[2], r[3], hot, on, 1.0);

@@ -20,6 +20,7 @@ import incari.framework.Module;
 import incari.framework.ModuleSystem;
 import incari.framework.game.PlayerView;
 import incari.framework.hud.Shape;
+import incari.framework.lang.Lang;
 import incari.framework.setting.KeySetting;
 import incari.framework.setting.Setting;
 import incari.framework.waypoint.Waypoint;
@@ -80,8 +81,6 @@ final class WorldMapScreen extends Screen {
 
     private static final int BAR_HEIGHT = 32;
 
-    private static final Component TITLE = Component.literal("World map");
-
     private final @Nullable Screen parent;
     private final ModuleSystem system;
     private final Map<MapMemory.Key, RegionTexture> textures = new HashMap<>();
@@ -114,7 +113,7 @@ final class WorldMapScreen extends Screen {
     }
 
     WorldMapScreen(@Nullable Screen parent, ModuleSystem system) {
-        super(TITLE);
+        super(Component.literal(Lang.tr("World map")));
         this.parent = parent;
         this.system = system;
     }
@@ -132,13 +131,13 @@ final class WorldMapScreen extends Screen {
         var done = Ui.button(CommonComponents.GUI_DONE, 60, this::onClose);
         done.setPosition(right - 60, y);
         addRenderableWidget(done);
-        Component listLabel = Component.literal("Waypoints");
+        Component listLabel = Component.literal(Lang.tr("Waypoints"));
         int listWidth = 24 + font.width(listLabel) + 10;
         var list = Ui.menuButton(
                 listLabel, Icons.GRID, listWidth, () -> minecraft.gui.setScreen(new WaypointListScreen(this, system)));
         list.setPosition(done.getX() - Theme.GAP - listWidth, y);
         addRenderableWidget(list);
-        Component centerLabel = Component.literal("Center");
+        Component centerLabel = Component.literal(Lang.tr("Center"));
         int centerWidth = 24 + font.width(centerLabel) + 10;
         var center = Ui.menuButton(centerLabel, Icons.TARGET, centerWidth, this::centerOnPlayer);
         center.setPosition(list.getX() - Theme.GAP - centerWidth, y);
@@ -353,11 +352,11 @@ final class WorldMapScreen extends Screen {
                 BAR_HEIGHT + Theme.PANEL_RADIUS,
                 1.0F);
         Shapes.draw(graphics, Shape.DIAMOND, 16, BAR_HEIGHT / 2.0F, 9, 0, Theme.ACCENT);
-        graphics.text(font, TITLE, 26, BAR_HEIGHT / 2 - 4, Theme.TEXT, false);
+        graphics.text(font, this.title, 26, BAR_HEIGHT / 2 - 4, Theme.TEXT, false);
         graphics.text(
                 font,
                 WaypointListScreen.dimensionName(dimension()),
-                30 + font.width(TITLE),
+                30 + font.width(this.title),
                 BAR_HEIGHT / 2 - 4,
                 Theme.MUTED,
                 false);
@@ -365,8 +364,8 @@ final class WorldMapScreen extends Screen {
         String where = "X " + (int) Math.floor(worldX(mouseX)) + "   Z " + (int) Math.floor(worldZ(mouseY)) + "   ·   "
                 + zoomText();
         String hint = hovered != null
-                ? "Click to edit " + hovered.name()
-                : "Drag to move  ·  Scroll to zoom  ·  Right-click to add a waypoint";
+                ? Lang.format("Click to edit %s", hovered.name())
+                : Lang.tr("Drag to move  ·  Scroll to zoom  ·  Right-click to add a waypoint");
         int barY = height - 18;
         int whereWidth = font.width(where) + 12;
         RoundRects.fill(graphics, 6, barY, whereWidth, 14, Theme.RADIUS, Theme.FLOATING);
@@ -382,7 +381,7 @@ final class WorldMapScreen extends Screen {
     /** "1 block = 2 px"-like: how many blocks a GUI unit, or units a block, as words a player reads. */
     private String zoomText() {
         int percent = Math.round(scale * 100);
-        return "Zoom " + percent + "%";
+        return Lang.format("Zoom %s%%", percent);
     }
 
     /** The player: an arrow the way they face, ringed so it's found at a glance. */

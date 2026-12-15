@@ -1,5 +1,6 @@
 package incari.client.eagler;
 
+import incari.framework.lang.Lang;
 import incari.net.eagler.EaglerPassword;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -25,8 +26,6 @@ import org.jspecify.annotations.Nullable;
  * with it. The server's own words are shown above the field. A server that wants the password
  * unhashed gets it only if the player agrees on this screen: anyone between the player and the
  * server could read it.
- *
- * <p>English only for now; Incari's screens don't have language files yet.
  */
 public final class PasswordScreen extends Screen {
 
@@ -43,7 +42,7 @@ public final class PasswordScreen extends Screen {
     private @Nullable Button logIn;
 
     public PasswordScreen(Screen parent, ServerData server, ServerAddress address, EaglerAuth.Request request) {
-        super(Component.literal("Password"));
+        super(Component.literal(Lang.tr("Password")));
         this.parent = parent;
         this.server = server;
         this.address = address;
@@ -63,7 +62,7 @@ public final class PasswordScreen extends Screen {
     protected void init() {
         int x = this.width / 2 - 100;
         int y = this.height / 2 - 20;
-        String said = request.message().isBlank() ? "This server needs a password." : request.message();
+        String said = request.message().isBlank() ? Lang.tr("This server needs a password.") : request.message();
         // The server's message sits just above the field (and the plain-text notice), as many lines
         // as fit below the title: a long one is cut, never drawn over the notice or the field.
         int bottom = noticeY() - (plaintext() ? 4 : -5);
@@ -75,7 +74,7 @@ public final class PasswordScreen extends Screen {
         // The widget is as wide as its longest line: centred over the field, not left-aligned to it.
         message.setPosition(this.width / 2 - message.getWidth() / 2, bottom - message.getHeight());
         this.addRenderableWidget(message);
-        EditBox box = new EditBox(this.font, x, y, 200, 20, password, Component.literal("Password"));
+        EditBox box = new EditBox(this.font, x, y, 200, 20, password, Component.literal(Lang.tr("Password")));
         box.setMaxLength(127);
         // Shown as stars; the text itself stays in the box.
         box.addFormatter((text, offset) -> FormattedCharSequence.forward("*".repeat(text.length()), Style.EMPTY));
@@ -83,16 +82,22 @@ public final class PasswordScreen extends Screen {
         password = this.addRenderableWidget(box);
         int buttons = y + 30;
         if (plaintext()) {
-            this.addRenderableWidget(
-                    CycleButton.<Boolean>builder(allowed -> Component.literal(allowed ? "Yes" : "No"), plaintextAllowed)
-                            .withValues(List.of(false, true))
-                            .create(x, buttons, 200, 20, Component.literal("Send as plain text"), (button, allowed) -> {
+            this.addRenderableWidget(CycleButton.<Boolean>builder(
+                            allowed -> Component.literal(allowed ? Lang.tr("Yes") : Lang.tr("No")), plaintextAllowed)
+                    .withValues(List.of(false, true))
+                    .create(
+                            x,
+                            buttons,
+                            200,
+                            20,
+                            Component.literal(Lang.tr("Send as plain text")),
+                            (button, allowed) -> {
                                 plaintextAllowed = allowed;
                                 updateLogIn();
                             }));
             buttons += 24;
         }
-        logIn = this.addRenderableWidget(Button.builder(Component.literal("Log In"), button -> logIn())
+        logIn = this.addRenderableWidget(Button.builder(Component.literal(Lang.tr("Log In")), button -> logIn())
                 .bounds(x, buttons, 98, 20)
                 .build());
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> onClose())
@@ -137,7 +142,7 @@ public final class PasswordScreen extends Screen {
         if (plaintext()) {
             graphics.centeredText(
                     this.font,
-                    Component.literal("This server wants your password as plain text.")
+                    Component.literal(Lang.tr("This server wants your password as plain text."))
                             .withStyle(ChatFormatting.YELLOW),
                     this.width / 2,
                     noticeY(),

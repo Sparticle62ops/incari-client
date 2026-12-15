@@ -14,6 +14,7 @@ import incari.client.ui.Icons;
 import incari.client.ui.ListScreen;
 import incari.client.ui.Theme;
 import incari.client.ui.Ui;
+import incari.framework.lang.Lang;
 import incari.framework.online.Online;
 import incari.online.OnlineService;
 import java.util.ArrayList;
@@ -34,87 +35,96 @@ import org.jspecify.annotations.Nullable;
  */
 public final class IncariSettingsScreen extends ListScreen {
 
-    /** The title, also the pause menu's button's label. */
+    /**
+     * The title in English, for what translates it itself (a {@code MenuButton}'s label). Shown text
+     * uses {@link #title()}: a constant would keep the language of the time it was made.
+     */
     public static final Component TITLE = Component.literal("Incari Settings");
 
     private long revision;
     private @Nullable StringWidget titleWidget;
 
     public IncariSettingsScreen(@Nullable Screen parent) {
-        super(TITLE, parent);
+        super(title(), parent);
+    }
+
+    /** The title, also the pause menu's button's label, in the player's language. */
+    public static Component title() {
+        return Component.literal(Lang.tr("Incari Settings"));
     }
 
     @Override
     protected Component caption() {
-        return Component.literal("Incari Client " + IncariBuild.VERSION);
+        return Component.literal(Lang.format("Incari Client %s", IncariBuild.VERSION));
     }
 
     @Override
     protected List<ControlList.Row> rows(ControlList list) {
         List<ControlList.Row> rows = new ArrayList<>();
-        rows.add(list.heading(Component.literal("Menus")));
+        rows.add(list.heading(Component.literal(Lang.tr("Menus"))));
         List<Ui.Tile> tiles = new ArrayList<>();
-        tiles.add(tile(Icons.GRID, "Modules", "Turn modules on and off and change their settings.", () -> {
-            IncariModules.openMenu(this);
-        }));
-        tiles.add(tile(Icons.LAYOUT, "Edit HUD", "Move and resize HUD elements.", () -> {
+        tiles.add(tile(
+                Icons.GRID, Lang.tr("Modules"), Lang.tr("Turn modules on and off and change their settings."), () -> {
+                    IncariModules.openMenu(this);
+                }));
+        tiles.add(tile(Icons.LAYOUT, Lang.tr("Edit HUD"), Lang.tr("Move and resize HUD elements."), () -> {
             IncariModules.openHudEditor(this);
         }));
-        tiles.add(tile(Icons.HANGER, "Cosmetics", "Capes, hats, wings, trails and emotes.", () -> {
+        tiles.add(tile(Icons.HANGER, Lang.tr("Cosmetics"), Lang.tr("Capes, hats, wings, trails and emotes."), () -> {
             minecraft.gui.setScreen(new WardrobeScreen(this));
         }));
-        tiles.add(tile(Icons.CAMERA, "Screenshots", "View, rename and download screenshots.", () -> {
+        tiles.add(tile(Icons.CAMERA, Lang.tr("Screenshots"), Lang.tr("View, rename and download screenshots."), () -> {
             ModuleScreenshots.openGallery(this);
         }));
         // Shown even where it can't record (the desktop), so it's clear where it lives.
         Ui.Tile record = Ui.tile(
                 Icons.TARGET,
-                Component.literal("Record Screen"),
+                Component.literal(Lang.tr("Record Screen")),
                 () -> !ScreenRecorder.supported()
-                        ? "Only in the browser build."
+                        ? Lang.tr("Only in the browser build.")
                         : ScreenRecorder.active()
-                                ? "Recording now. Open to stop and save."
-                                : "Record the game, its sound and your mic.",
+                                ? Lang.tr("Recording now. Open to stop and save.")
+                                : Lang.tr("Record the game, its sound and your mic."),
                 () -> minecraft.gui.setScreen(new RecorderScreen(this)));
         record.active = ScreenRecorder.supported();
         tiles.add(record);
-        tiles.add(tile(Icons.CHAT, "Incari Chat", "Friends and messages with Incari players.", () -> {
+        tiles.add(tile(Icons.CHAT, Lang.tr("Incari Chat"), Lang.tr("Friends and messages with Incari players."), () -> {
             ChatMenu.open(this);
         }));
         tiles.add(Ui.tile(
                 Icons.PERSON,
-                Component.literal("Incari Account"),
+                Component.literal(Lang.tr("Incari Account")),
                 () -> IncariOnline.service().status() == Online.Status.SIGNED_IN
-                        ? "Signed in. Manage your account."
-                        : "Sign in to chat, add friends and save cosmetics.",
+                        ? Lang.tr("Signed in. Manage your account.")
+                        : Lang.tr("Sign in to chat, add friends and save cosmetics."),
                 () -> minecraft.gui.setScreen(new AccountScreen(this))));
         // Two to a row.
         for (int i = 0; i < tiles.size(); i += 2) {
             rows.add(list.across(tiles.subList(i, Math.min(i + 2, tiles.size()))));
         }
 
-        rows.add(list.heading(Component.literal("Settings")));
+        rows.add(list.heading(Component.literal(Lang.tr("Settings"))));
         rows.add(toggle(
                 list,
-                "Copy screenshots",
-                "Copies each screenshot (F2) to the clipboard too.",
+                Lang.tr("Copy screenshots"),
+                Lang.tr("Copies each screenshot (F2) to the clipboard too."),
                 ClientSettings.COPY_SCREENSHOTS));
         rows.add(toggle(
                 list,
-                "Show Incari badges",
-                "Incari's badge beside other signed-in Incari players' names.",
+                Lang.tr("Show Incari badges"),
+                Lang.tr("Incari's badge beside other signed-in Incari players' names."),
                 ClientSettings.SHOW_BADGES));
         rows.add(showMyBadge(list));
         rows.add(toggle(
                 list,
-                "Auto reconnect",
-                "After a kick, joins the server again in 5 seconds.",
+                Lang.tr("Auto reconnect"),
+                Lang.tr("After a kick, joins the server again in 5 seconds."),
                 ClientSettings.AUTO_RECONNECT));
         rows.add(toggle(
                 list,
-                "Usage counts",
-                "Once a day, sends Incari a random number, the version and the build, nothing else. "
-                        + "It helps us know how many people play.",
+                Lang.tr("Usage counts"),
+                Lang.tr(
+                        "Once a day, sends Incari a random number, the version and the build, nothing else. It helps us know how many people play."),
                 ClientSettings.USAGE_COUNTS));
         rows.add(list.heading(Component.literal("Transfer")));
         rows.add(list.row(
@@ -134,6 +144,7 @@ public final class IncariSettingsScreen extends ListScreen {
         return rows;
     }
 
+    /** A tile; {@code title} and {@code description} are translated already. */
     private static Ui.Tile tile(Icons icon, String title, String description, Runnable action) {
         return Ui.tile(icon, Component.literal(title), () -> description, action);
     }
@@ -150,7 +161,10 @@ public final class IncariSettingsScreen extends ListScreen {
     private ControlList.Row showMyBadge(ControlList list) {
         OnlineService online = IncariOnline.service();
         var button = Ui.toggle(
-                Component.literal("Show others I use Incari"), online.showsBadge(), Theme.CONTROL_WIDTH / 2, on -> {
+                Component.literal(Lang.tr("Show others I use Incari")),
+                online.showsBadge(),
+                Theme.CONTROL_WIDTH / 2,
+                on -> {
                     online.setShowBadge(on, result -> revision++);
                 });
         Runnable refresh = () -> {
@@ -159,9 +173,9 @@ public final class IncariSettingsScreen extends ListScreen {
         };
         refresh.run();
         return list.row(
-                Component.literal("Show others I use Incari"),
-                "Shows Incari's badge beside your name to other Incari players. Needs an Incari account."
-                        + " Turning it off doesn't hide you from friends or messages.",
+                Component.literal(Lang.tr("Show others I use Incari")),
+                Lang.tr(
+                        "Shows Incari's badge beside your name to other Incari players. Needs an Incari account. Turning it off doesn't hide you from friends or messages."),
                 List.of(button),
                 refresh);
     }
@@ -184,7 +198,7 @@ public final class IncariSettingsScreen extends ListScreen {
         titleWidget = null;
         for (var child : children()) {
             if (child instanceof StringWidget text
-                    && text.getMessage().getString().equals(TITLE.getString())) {
+                    && text.getMessage().getString().equals(this.title.getString())) {
                 titleWidget = text;
                 break;
             }

@@ -11,6 +11,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
+import net.minecraft.client.renderer.fog.FogData;
+import net.minecraft.client.renderer.fog.environment.AtmosphericFogEnvironment;
+import net.minecraft.client.renderer.fog.environment.FogEnvironment;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.ReloadableTexture;
@@ -32,7 +35,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * The personal effects modules hold (ADR 0061): the block outline's color, width and fill (Block
  * Outline), the hurt tint (Hit Color), the enchantment glint's color (Enchant Glint), and particles
- * on what the player hit and where it died (Hit &amp; Kill Effects). All on this client only.
+ * on what the player hit and where it died (Hit &amp; Kill Effects), and the air's fog No Fog lifts.
+ * All on this client only.
  *
  * <p>Render and game thread (one thread in Incari's builds). The outline's hooks run each frame:
  * while no module holds the outline they're a field read.
@@ -72,14 +76,70 @@ public final class ModuleEffects {
     private static float lastHeight = 1.8F;
     private static boolean hadTarget;
 
+    private static boolean noFog;
+
     private ModuleEffects() {}
+
+    // ---------------------------------------------------------------------------------------------
+    // No Fog
+    // ---------------------------------------------------------------------------------------------
+
+    /** {@code Game.noFog}'s. */
+    static void noFog(boolean on) {
+        noFog = on;
+    }
+
+    /**
+     * Hook ({@code FogRenderer.setupFog}, after the environment set the fog): the air's fog (rain's,
+     * the Nether's and the End's with it) lifted past the render distance while No Fog is on, and
+     * the render distance's own fade with it ({@link #renderDistanceFog}). The sky's fog goes too: it is what paints
+     * the sky fog-colored out from the render distance, most of the sky at a short one. Only the
+     * atmospheric environment: water, lava, powder snow, blindness and darkness come before it and
+     * keep theirs (ADR 0076). Clouds keep their fade. Once a frame; no allocation.
+     */
+    public static void fog(FogEnvironment environment, FogData fog, float renderDistance) {
+        liftedThisFrame = noFog && environment instanceof AtmosphericFogEnvironment;
+        if (liftedThisFrame) {
+            fog.environmentalStart = liftedFog(renderDistance);
+            fog.environmentalEnd = liftedFog(renderDistance);
+            fog.skyEnd = NO_SKY_FOG;
+        }
+    }
+
+    /** Whether {@link #fog} lifted this frame's fog: the air's, not water's or an effect's. */
+    private static boolean liftedThisFrame;
+
+    /**
+     * Hook ({@code FogRenderer.setupFog}, after it set the render distance's fade): the fade lifted
+     * too when {@link #fog} lifted the air's, so the world ends at a hard edge rather than fading
+     * into fog color. Chunks are seen loading in, as the player chose. Once a frame; no allocation.
+     */
+    public static void renderDistanceFog(FogData fog) {
+        if (liftedThisFrame) {
+            fog.renderDistanceStart = liftedFog(fog.renderDistanceEnd);
+            fog.renderDistanceEnd = liftedFog(fog.renderDistanceEnd);
+        }
+    }
+
+    /** Past the sky's farthest point (its disc is 512 blocks out), so none of it is fogged. */
+    static final float NO_SKY_FOG = 4096;
+
+    /**
+     * Where No Fog puts the air's fog, for {@code renderDistance} blocks. The air's fog is measured
+     * as a sphere and the render distance's fade as a cylinder ({@code fog.glsl}), whose corners are
+     * up to √2 times as far: at the render distance itself the air's fog would be a hard sphere of
+     * fog color cutting through what the cylinder still shows. Twice it is past every corner.
+     */
+    static float liftedFog(float renderDistance) {
+        return 2 * renderDistance;
+    }
 
     // ---------------------------------------------------------------------------------------------
     // Fullbright
     // ---------------------------------------------------------------------------------------------
 
     /** {@code Game.overrideBrightness}'s. */
-    static void brightness(float level) {
+    public static void brightness(float level) {
         brightness = Math.clamp(level, 0, 1);
     }
 

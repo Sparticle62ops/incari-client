@@ -1,6 +1,7 @@
 package incari.client.world;
 
 import com.mojang.logging.LogUtils;
+import incari.framework.lang.Lang;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -68,7 +69,7 @@ public final class WorldImport {
                     SystemToast.addOrUpdate(
                             minecraft.gui.toastManager(),
                             TOAST,
-                            Component.literal("World imported"),
+                            Component.literal(Lang.tr("World imported")),
                             Component.literal(String.join(", ", imported)));
                 }
                 if (notWorlds > 0) {

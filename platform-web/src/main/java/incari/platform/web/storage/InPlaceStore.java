@@ -16,6 +16,16 @@ interface InPlaceStore {
     /** The stored file's bytes, all of them; empty if it isn't there. Suspends until read. */
     byte[] read(String path) throws IOException;
 
+    /**
+     * {@code length} bytes of the stored file from {@code at}: fewer at its end, none past it or if
+     * it isn't there. Suspends until read. Only those bytes are read, where the store can.
+     */
+    default byte[] read(String path, int at, int length) throws IOException {
+        byte[] whole = read(path);
+        int from = Math.min(Math.max(0, at), whole.length);
+        return java.util.Arrays.copyOfRange(whole, from, from + Math.min(Math.max(0, length), whole.length - from));
+    }
+
     /** Opens the stored file at {@code path} where it is, creating it (and its folders) if it isn't there. */
     Handle open(String path) throws IOException;
 

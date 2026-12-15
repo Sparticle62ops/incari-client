@@ -6,6 +6,7 @@ import incari.client.ui.ControlList;
 import incari.client.ui.ListScreen;
 import incari.client.ui.Theme;
 import incari.client.ui.Ui;
+import incari.framework.lang.Lang;
 import incari.platform.api.PlatformShell;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -66,8 +67,8 @@ final class FileChooserScreen extends ListScreen {
         String kinds = String.join(", ", extensions);
         return Component.literal(
                 ClientPlatform.get().shell().showsFolders()
-                        ? "Put " + kinds + " files in the folder to see them here."
-                        : "Add " + kinds + " files from your computer, or drop them here.");
+                        ? Lang.format("Put %s files in the folder to see them here.", kinds)
+                        : Lang.format("Add %s files from your computer, or drop them here.", kinds));
     }
 
     /** Reads the folder's files again. */
@@ -132,13 +133,13 @@ final class FileChooserScreen extends ListScreen {
     protected List<ControlList.Row> rows(ControlList list) {
         List<ControlList.Row> rows = new ArrayList<>();
         if (files.isEmpty()) {
-            rows.add(list.heading(Component.literal("No files yet").withColor(Theme.MUTED)));
+            rows.add(list.heading(Component.literal(Lang.tr("No files yet")).withColor(Theme.MUTED)));
         }
         int labelWidth = list.getRowWidth() - Theme.SMALL_BUTTON_WIDTH - Theme.GAP * 4;
         for (Path file : files) {
             String name = file.getFileName().toString();
             long bytes = size(file);
-            Button choose = Ui.button(Component.literal("Load"), Theme.SMALL_BUTTON_WIDTH, () -> choose(file));
+            Button choose = Ui.button(Component.literal(Lang.tr("Load")), Theme.SMALL_BUTTON_WIDTH, () -> choose(file));
             choose.active = bytes >= 0 && bytes <= MAX_SIZE;
             String label = Ui.fit(this.font, name, labelWidth);
             rows.add(list.row(Component.literal(label), name + ", " + sizeText(bytes), List.of(choose), () -> {}));
@@ -149,7 +150,7 @@ final class FileChooserScreen extends ListScreen {
     /** "2.4 MB", "830 KB". */
     static String sizeText(long bytes) {
         if (bytes < 0) {
-            return "unreadable";
+            return Lang.tr("unreadable");
         }
         if (bytes >= 1L << 20) {
             return String.format(Locale.ROOT, "%.1f MB", bytes / (double) (1L << 20));
@@ -163,7 +164,8 @@ final class FileChooserScreen extends ListScreen {
             bytes = Files.readAllBytes(file);
         } catch (IOException e) {
             LOGGER.warn("Couldn't read {}: {}", file, e.toString());
-            caption = Component.literal("Couldn't read " + file.getFileName()).withStyle(ChatFormatting.RED);
+            caption = Component.literal(Lang.format("Couldn't read %s", file.getFileName()))
+                    .withStyle(ChatFormatting.RED);
             return;
         }
         this.minecraft.gui.setScreen(parent);
@@ -174,7 +176,9 @@ final class FileChooserScreen extends ListScreen {
     protected void footer(LinearLayout footer) {
         PlatformShell shell = ClientPlatform.get().shell();
         footer.addChild(Ui.button(
-                Component.literal(shell.showsFolders() ? "Open folder" : "Add files"), FOOTER_BUTTON, () -> {
+                Component.literal(shell.showsFolders() ? Lang.tr("Open folder") : Lang.tr("Add files")),
+                FOOTER_BUTTON,
+                () -> {
                     try {
                         Files.createDirectories(folder);
                     } catch (IOException e) {
@@ -182,7 +186,7 @@ final class FileChooserScreen extends ListScreen {
                     }
                     shell.openPath(folder.toAbsolutePath().toString());
                 }));
-        footer.addChild(Ui.button(Component.literal("Refresh"), FOOTER_BUTTON, this::list));
+        footer.addChild(Ui.button(Component.literal(Lang.tr("Refresh")), FOOTER_BUTTON, this::list));
         footer.addChild(Ui.button(CommonComponents.GUI_CANCEL, FOOTER_BUTTON, this::onClose));
     }
 
@@ -213,8 +217,11 @@ final class FileChooserScreen extends ListScreen {
             }
         }
         if (skipped > 0) {
-            caption = Component.literal(skipped + (skipped == 1 ? " file wasn't" : " files weren't") + " added: only "
-                            + String.join(", ", extensions))
+            String only = String.join(", ", extensions);
+            caption = Component.literal(
+                            skipped == 1
+                                    ? Lang.format("1 file wasn't added: only %s", only)
+                                    : Lang.format("%s files weren't added: only %s", skipped, only))
                     .withStyle(ChatFormatting.GOLD);
         } else if (added > 0) {
             caption = defaultCaption();

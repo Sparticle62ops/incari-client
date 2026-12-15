@@ -15,10 +15,7 @@
  *
  *  Modified for Incari (tools/teavm-patches/README.md): the absolute bulk put(int, ByteBuffer, int,
  *  int) returned without copying when the source had nothing remaining after its position, which
- *  an absolute put doesn't read; it now returns early only for an empty range. And allocateDirect
- *  on WebAssembly GC handed out linear memory as its allocator left it, where the JDK's direct
- *  buffers start zeroed: a new region file's header (RegionFile reads none from an empty file and
- *  keeps the buffer's contents) pointed its chunks at random sectors. It now clears the memory.
+ *  an absolute put doesn't read; it now returns early only for an empty range.
  */
 package org.teavm.classlib.java.nio;
 
@@ -51,6 +48,8 @@ public abstract class TByteBuffer extends TBuffer implements TComparable<TByteBu
         }
         if (PlatformDetector.isC()) {
             var memory = Memory.malloc(capacity);
+            // A new direct buffer is zero-filled, as in the JDK; malloc does not clear memory.
+            Address.fillZero(memory, capacity);
             var result = new TByteBufferNative(null, null, 0, null, memory, capacity, false);
             GC.registerDirectBuffer(Address.ofObject(result).toStructure());
             result.limit = capacity;
@@ -61,14 +60,8 @@ public abstract class TByteBuffer extends TBuffer implements TComparable<TByteBu
             if (addr == null) {
                 throw new TOutOfMemoryError();
             }
-            // Incari: direct buffers start zeroed, as the JDK's do.
-            int i = 0;
-            for (; i + 8 <= capacity; i += 8) {
-                addr.add(i).putLong(0);
-            }
-            for (; i < capacity; i++) {
-                addr.add(i).putByte((byte) 0);
-            }
+            // A new direct buffer is zero-filled, as in the JDK; Heap.alloc does not clear memory.
+            Address.fillZero(addr, capacity);
             var result = new TByteBufferWasmGC(null, null, 0, null, addr, capacity, false);
             result.regKey = JSObjects.create();
             result.regToken = JSObjects.create();

@@ -158,6 +158,12 @@ public interface Game {
         public void showPackSkies(float brightness) {}
 
         @Override
+        public void noFog(boolean on) {}
+
+        @Override
+        public void motionBlur(float strength) {}
+
+        @Override
         public void overrideHitColor(int rgb, int strength) {}
 
         @Override
@@ -333,6 +339,22 @@ public interface Game {
     void overrideBrightness(float level);
 
     /**
+     * Lifts the air's fog (with rain's, the Nether's and the End's), the sky's and the fade at the
+     * render distance's edge when {@code on}, on this client only: the world ends at a hard edge.
+     * Water, lava,
+     * powder snow, blindness and darkness keep theirs. False gives the game's own back. Held until
+     * changed.
+     */
+    void noFog(boolean on);
+
+    /**
+     * Blurs the world along the way it moves on screen as the player turns and moves, on this client
+     * only: {@code strength} is the share of a sixtieth of a second's movement smeared, from 0 (off:
+     * the game's own picture) to 1. The hand, HUD and menus stay sharp. Held until changed.
+     */
+    void motionBlur(float strength);
+
+    /**
      * Draws the custom skies the resource packs bring (OptiFine's {@code optifine/sky/world0}), in
      * the overworld on this client only, at {@code brightness} from 0 (none: the game's own sky) to
      * 1 (as the pack made them). The game's sky is drawn under them. Held until changed.
@@ -411,4 +433,9 @@ public interface Game {
      * file's name and contents (game thread, screen closed), and isn't called on cancel.
      */
     void chooseFile(String title, String folder, List<String> extensions, BiConsumer<String, byte[]> chosen);
+
+    /** Recording worlds and watching them again (ADR 0078). {@link Replay#NONE} where there's none. */
+    default Replay replay() {
+        return Replay.NONE;
+    }
 }

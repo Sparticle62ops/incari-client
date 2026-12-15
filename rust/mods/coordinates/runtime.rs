@@ -4,6 +4,9 @@
 // and HUD element are the module's in `incari_core::modules` (the Java ids). No game types:
 // rust/lib.rs tests it.
 
+use incari_core::lang;
+use std::rc::Rc;
+
 /// The module's id, as the Java client's profiles name it.
 pub const ID: &str = "coordinates";
 /// Its HUD element's id.
@@ -27,17 +30,18 @@ pub fn sector(yaw: f32) -> usize {
     ((heading / 45.0).round() as usize) % 8
 }
 
-/// The compass point of `sector`, with the axis that way runs along.
+/// The compass point of `sector`, with the axis that way runs along, in English (translated
+/// where it's shown).
 pub fn facing(sector: usize) -> &'static str {
     [
-        "North (-Z)",
-        "Northeast",
-        "East (+X)",
-        "Southeast",
-        "South (+Z)",
-        "Southwest",
-        "West (-X)",
-        "Northwest",
+        "North (-Z)", // lang
+        "Northeast",  // lang
+        "East (+X)",  // lang
+        "Southeast",  // lang
+        "South (+Z)", // lang
+        "Southwest",  // lang
+        "West (-X)",  // lang
+        "Northwest",  // lang
     ][sector % 8]
 }
 
@@ -78,31 +82,31 @@ pub struct Shown {
 
 pub const MAX_ROWS: usize = 5;
 
-/// A row: its label ("" for none) and its value.
-pub type Row = (&'static str, String);
+/// A row: its label ("" for none) and its value, in the player's language.
+pub type Row = (Rc<str>, String);
 
 /// The rows for `spot`, up to `MAX_ROWS`.
 pub fn rows(spot: Spot, shown: Shown) -> Vec<Row> {
     let [x, y, z] = spot.at;
     let mut rows = Vec::with_capacity(MAX_ROWS);
     if shown.one_line {
-        rows.push(("", format!("X {x}  Y {y}  Z {z}")));
+        rows.push(("".into(), format!("X {x}  Y {y}  Z {z}")));
     } else {
         rows.extend([
-            ("X", x.to_string()),
-            ("Y", y.to_string()),
-            ("Z", z.to_string()),
+            ("X".into(), x.to_string()),
+            ("Y".into(), y.to_string()),
+            ("Z".into(), z.to_string()),
         ]);
     }
     if shown.facing {
-        rows.push(("", facing(spot.sector).to_owned()));
+        rows.push(("".into(), lang::tr(facing(spot.sector)).to_string()));
     }
     if shown.other && spot.nether {
         let [ox, oz] = spot.overworld_at;
-        rows.push(("Overworld", format!("{ox}, {oz}")));
+        rows.push((lang::tr("Overworld"), format!("{ox}, {oz}")));
     } else if shown.other && spot.overworld {
         rows.push((
-            "Nether",
+            lang::tr("Nether"),
             format!("{}, {}", x.div_euclid(8), z.div_euclid(8)),
         ));
     }
@@ -115,9 +119,10 @@ pub fn muted(row: usize, label: &str) -> bool {
     label.is_empty() && row >= 1
 }
 
-type Cached = (Option<(Spot, Shown)>, Vec<Row>);
+type Cached = (Option<(Spot, Shown, u64)>, Vec<Row>);
 
-// Hot path, don't allocate: made again only when the block, the facing or a setting changes.
+// Hot path, don't allocate: made again only when the block, the facing, a setting or the language
+// changes.
 thread_local! {
     static ROWS: std::cell::RefCell<Cached> = const { std::cell::RefCell::new((None, Vec::new())) };
 }
@@ -126,8 +131,9 @@ thread_local! {
 pub fn with_rows<R>(spot: Spot, shown: Shown, f: impl FnOnce(&[Row]) -> R) -> R {
     ROWS.with(|cell| {
         let mut cached = cell.borrow_mut();
-        if cached.0 != Some((spot, shown)) {
-            *cached = (Some((spot, shown)), rows(spot, shown));
+        let key = Some((spot, shown, lang::generation()));
+        if cached.0 != key {
+            *cached = (key, rows(spot, shown));
         }
         f(&cached.1)
     })
@@ -145,6 +151,10 @@ mod tests {
             nether,
             overworld: !nether,
         }
+    }
+
+    fn plain(rows: &[Row]) -> Vec<(&str, &str)> {
+        rows.iter().map(|(l, v)| (&**l, v.as_str())).collect()
     }
 
     const ALL: Shown = Shown {
@@ -173,25 +183,22 @@ mod tests {
     fn shows_the_other_dimension() {
         let rows = rows(spot([-9, 64, 17], false), ALL);
         assert_eq!(rows.len(), MAX_ROWS);
-        assert_eq!(rows[4], ("Nether", "-2, 2".to_owned()));
+        assert_eq!(plain(&rows)[4], ("Nether", "-2, 2"));
         let line = Shown {
             one_line: true,
             facing: false,
             other: true,
         };
         assert_eq!(
-            super::rows(spot([3, 70, -1], true), line),
-            [
-                ("", "X 3  Y 70  Z -1".to_owned()),
-                ("Overworld", "24, -8".to_owned())
-            ]
+            plain(&super::rows(spot([3, 70, -1], true), line)),
+            [("", "X 3  Y 70  Z -1"), ("Overworld", "24, -8")]
         );
         let end = Spot {
             overworld: false,
             ..spot([0, 0, 0], false)
         };
         assert_eq!(super::rows(end, line).len(), 1);
-        assert_eq!(super::rows(SAMPLE, ALL)[3], ("", "North (-Z)".to_owned()));
+        assert_eq!(plain(&super::rows(SAMPLE, ALL))[3], ("", "North (-Z)"));
     }
 
     #[test]
@@ -202,7 +209,7 @@ mod tests {
             overworld_at: [807, -4],
             ..spot([100, 70, -1], true)
         };
-        assert_eq!(rows(there, ALL)[4], ("Overworld", "807, -4".to_owned()));
+        assert_eq!(plain(&rows(there, ALL))[4], ("Overworld", "807, -4"));
     }
 
     #[test]

@@ -21,11 +21,14 @@ import incari.features.keystrokes.Keystrokes;
 import incari.features.lowfire.LowFire;
 import incari.features.lowshield.LowShield;
 import incari.features.minimap.Minimap;
+import incari.features.motionblur.MotionBlurModule;
+import incari.features.nofog.NoFog;
 import incari.features.nohurtcam.NoHurtCam;
 import incari.features.norender.NoRenderModule;
 import incari.features.oldanimations.OldAnimations;
 import incari.features.oldtextures.OldTextures;
 import incari.features.reachdisplay.ReachDisplay;
+import incari.features.replay.ReplayModule;
 import incari.features.saturation.Saturation;
 import incari.features.schematics.SchematicsModule;
 import incari.features.shieldtotem.ShieldTotem;
@@ -74,6 +77,8 @@ final class Features {
                 new ShortItems(),
                 new WeatherChanger(),
                 new Fullbright(),
+                new NoFog(),
+                new MotionBlurModule(),
                 new CustomSky(),
                 new BlockOutline(),
                 new HitColor(),
@@ -86,6 +91,7 @@ final class Features {
                 new NoRenderModule(),
                 new WaypointsModule(),
                 new SchematicsModule(),
+                new ReplayModule(),
                 new ShulkerTooltips());
     }
 }

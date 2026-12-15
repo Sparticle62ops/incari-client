@@ -4,6 +4,7 @@
 //! are copied into the folder. Schematics' Choose... opens it (`for_action`).
 use super::list::List;
 use crate::host_extras::{FileEntry, HostExtras};
+use crate::lang::{self, tr};
 use crate::screen::{Cx, Go, Screen};
 use crate::theme::SMALL_BUTTON_WIDTH;
 use crate::ui;
@@ -46,7 +47,7 @@ fn platform() -> Option<Platform> {
 pub fn for_action(module: &str, setting: &str) -> Option<Box<dyn Screen>> {
     (module == crate::schematic::ID && setting == "choose").then(|| {
         Box::new(FileChooser::new(
-            "Choose a schematic",
+            &tr("Choose a schematic"),
             crate::schematic::FOLDER,
             &crate::schematic::formats::EXTENSIONS,
             crate::schematic::session::choose,
@@ -118,9 +119,9 @@ impl FileChooser {
     fn default_caption(&self) -> String {
         let kinds = self.extensions.join(", ");
         if self.shows_folders() {
-            format!("Put {kinds} files in the folder to see them here.")
+            lang::format("Put %s files in the folder to see them here.", &[&kinds])
         } else {
-            format!("Add {kinds} files from your computer.")
+            lang::format("Add %s files from your computer.", &[&kinds])
         }
     }
 
@@ -132,11 +133,14 @@ impl FileChooser {
             .and_then(|e| e.read_file(&format!("{}/{name}", self.folder)));
         match bytes {
             None => {
-                self.caption = Some(format!("Couldn't read {name}"));
+                self.caption = Some(lang::format("Couldn't read %s", &[&name]));
                 false
             }
             Some(b) if b.len() > MAX_SIZE => {
-                self.caption = Some(format!("{name} is too big: over {} MB", MAX_SIZE >> 20));
+                self.caption = Some(lang::format(
+                    "%s is too big: over %s MB",
+                    &[&name, &(MAX_SIZE >> 20)],
+                ));
                 false
             }
             Some(b) => {
@@ -152,8 +156,12 @@ impl FileChooser {
         let ok = self.accepted(name)
             && crate::host_extras::safe_path(name)
             && platform().is_some_and(|p| (p.write)(&format!("{}/{name}", self.folder), data));
-        self.caption =
-            (!ok).then(|| format!("{name} wasn't added: only {}", self.extensions.join(", ")));
+        self.caption = (!ok).then(|| {
+            lang::format(
+                "%s wasn't added: only %s",
+                &[&name, &self.extensions.join(", ")],
+            )
+        });
         self.list_files();
     }
 }
@@ -172,10 +180,11 @@ impl Screen for FileChooser {
             .clone()
             .unwrap_or_else(|| self.default_caption());
         let open = if self.shows_folders() {
-            "Open folder"
+            tr("Open folder")
         } else {
-            "Add files"
+            tr("Add files")
         };
+        let (no_files, load_label, refresh) = (tr("No files yet"), tr("Load"), tr("Refresh"));
         let cancel = cx.host.translate("gui.cancel");
         let files = &self.files;
         let mut load = None;
@@ -186,18 +195,18 @@ impl Screen for FileChooser {
             false,
             |cx, rows| {
                 if files.is_empty() {
-                    rows.heading(cx, "No files yet");
+                    rows.heading(cx, &no_files);
                 }
                 for (i, file) in files.iter().enumerate() {
                     let Some(r) = rows.row(cx, &file.name, "", &[SMALL_BUTTON_WIDTH]) else {
                         continue;
                     };
-                    if ui::button(cx.p, cx.ui, rows.visible(r[0]), "Load", true) {
+                    if ui::button(cx.p, cx.ui, rows.visible(r[0]), &load_label, true) {
                         load = Some(i);
                     }
                 }
             },
-            &[open, "Refresh", cancel.as_str()],
+            &[&open, &refresh, cancel.as_str()],
             Some(FOOTER_BUTTON),
         );
         if let Some(i) = load {

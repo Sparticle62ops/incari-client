@@ -14,6 +14,7 @@ import incari.client.ui.Ui;
 import incari.framework.Category;
 import incari.framework.Module;
 import incari.framework.ModuleSystem;
+import incari.framework.lang.Lang;
 import incari.framework.setting.ChoiceSetting;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -51,8 +52,6 @@ final class ModuleListScreen extends Screen {
     private static final int CARD_HEIGHT = 46;
     private static final int GAP = 6;
     private static final int SCROLL_STEP = 24;
-    private static final Component EDIT_HUD = Component.literal("Edit HUD");
-    private static final Component COSMETICS = Component.literal("Cosmetics");
     /** The narrowest the search field gets before Edit HUD and Cosmetics lose their words. */
     private static final int MIN_SEARCH = 80;
     /** An icon-only menu button: the icon and its margins. */
@@ -79,7 +78,7 @@ final class ModuleListScreen extends Screen {
     private int shown;
 
     ModuleListScreen(@Nullable Screen parent, ModuleSystem system) {
-        super(Component.literal("Modules"));
+        super(Component.literal(Lang.tr("Modules")));
         this.parent = parent;
         this.system = system;
     }
@@ -109,7 +108,7 @@ final class ModuleListScreen extends Screen {
         // categories don't run into the Theme, GUI and Profile lines.
         int step = y + counts.size() * (ENTRY + 2) + ENTRY + 2 <= bottom - 3 * (ENTRY + 2) ? ENTRY + 2 : ENTRY;
         addRenderableWidget(new Entry(
-                Component.literal("All"),
+                Component.literal(Lang.tr("All")),
                 String.valueOf(listed),
                 x,
                 y,
@@ -135,7 +134,7 @@ final class ModuleListScreen extends Screen {
         Module theme = system.module("theme");
         if (theme != null) {
             addRenderableWidget(new Entry(
-                    Component.literal("Theme"),
+                    Component.literal(Lang.tr("Theme")),
                     theme.settings().get("preset") instanceof ChoiceSetting<?> preset ? preset.label() : "",
                     x,
                     bottom - 3 * step,
@@ -144,13 +143,19 @@ final class ModuleListScreen extends Screen {
                     () -> IncariModules.openSettings(this, theme)));
         }
         addRenderableWidget(new Entry(
-                Component.literal("GUI"), label(Look.preset()), x, bottom - 2 * step, entryWidth, () -> false, () -> {
+                Component.literal(Lang.tr("GUI")),
+                label(Look.preset()),
+                x,
+                bottom - 2 * step,
+                entryWidth,
+                () -> false,
+                () -> {
                     Look.set(Look.normal() ? GuiPreset.POTATO : GuiPreset.NORMAL);
                     rebuildWidgets();
                 }));
         addRenderableWidget(new Entry(
-                Component.literal("Profile"),
-                system.activeProfile(),
+                Component.literal(Lang.tr("Profile")),
+                Presets.shownName(system.activeProfile()),
                 x,
                 bottom - step,
                 entryWidth,
@@ -165,35 +170,37 @@ final class ModuleListScreen extends Screen {
         // The HUD editor, beside the search: the layout is a click from the menu's first view.
         // Cosmetics (ADR 0061) beside it: what's worn isn't a module, but players look for it here.
         // Where their words would leave the search too narrow to type in, only their icons show.
-        int editWidth = 24 + font.width(EDIT_HUD) + 10;
-        int cosmeticsWidth = 24 + font.width(COSMETICS) + 10;
+        Component editHudLabel = Component.literal(Lang.tr("Edit HUD"));
+        Component cosmeticsLabel = Component.literal(Lang.tr("Cosmetics"));
+        int editWidth = 24 + font.width(editHudLabel) + 10;
+        int cosmeticsWidth = 24 + font.width(cosmeticsLabel) + 10;
         boolean iconsOnly = gridWidth - editWidth - cosmeticsWidth - 2 * Theme.GAP < MIN_SEARCH;
         if (iconsOnly) {
             editWidth = ICON_BUTTON;
             cosmeticsWidth = ICON_BUTTON;
         }
         var editHud = Ui.menuButton(
-                iconsOnly ? Component.empty() : EDIT_HUD,
+                iconsOnly ? Component.empty() : editHudLabel,
                 Icons.LAYOUT,
                 editWidth,
                 () -> IncariModules.openHudEditor(this));
         editHud.setPosition(gridX + gridWidth - editWidth, panelY + PADDING);
         addRenderableWidget(editHud);
         var cosmetics = Ui.menuButton(
-                iconsOnly ? Component.empty() : COSMETICS,
+                iconsOnly ? Component.empty() : cosmeticsLabel,
                 Icons.HANGER,
                 cosmeticsWidth,
                 () -> minecraft.gui.setScreen(new WardrobeScreen(this)));
         cosmetics.setPosition(gridX + gridWidth - editWidth - Theme.GAP - cosmeticsWidth, panelY + PADDING);
         addRenderableWidget(cosmetics);
         if (iconsOnly) {
-            editHud.setTooltip(Ui.tooltip(EDIT_HUD.getString()));
-            cosmetics.setTooltip(Ui.tooltip(COSMETICS.getString()));
+            editHud.setTooltip(Ui.tooltip(editHudLabel.getString()));
+            cosmetics.setTooltip(Ui.tooltip(cosmeticsLabel.getString()));
         }
         EditBox search = Ui.textField(
-                font, Component.literal("Search"), gridWidth - editWidth - cosmeticsWidth - 2 * Theme.GAP, 64);
+                font, Component.literal(Lang.tr("Search")), gridWidth - editWidth - cosmeticsWidth - 2 * Theme.GAP, 64);
         search.setPosition(gridX, panelY + PADDING);
-        search.setHint(Component.literal("Search modules"));
+        search.setHint(Component.literal(Lang.tr("Search modules")));
         search.setValue(query);
         search.setResponder(text -> {
             query = text;
@@ -290,7 +297,7 @@ final class ModuleListScreen extends Screen {
         if (shown == 0) {
             graphics.centeredText(
                     font,
-                    Component.literal("No modules match \"" + query.trim() + "\""),
+                    Component.literal(Lang.format("No modules match \"%s\"", query.trim())),
                     gridX + gridWidth / 2,
                     gridY + 24,
                     Theme.MUTED);
@@ -319,8 +326,10 @@ final class ModuleListScreen extends Screen {
     }
 
     private static String label(GuiPreset preset) {
-        String name = preset.name().toLowerCase(Locale.ROOT);
-        return Character.toUpperCase(name.charAt(0)) + name.substring(1);
+        return switch (preset) {
+            case POTATO -> Lang.tr("Potato");
+            case NORMAL -> Lang.tr("Normal");
+        };
     }
 
     /** A line in the sidebar: a category, the GUI preset, the profile. */
@@ -342,16 +351,33 @@ final class ModuleListScreen extends Screen {
             this.value = value;
             this.chosen = chosen;
             this.action = action;
-            // A value cut to fit (a long profile name) is shown whole under the pointer.
+            // Text cut to fit (a long profile name, a long label in some languages) is shown whole
+            // under the pointer.
             Font font = net.minecraft.client.Minecraft.getInstance().font;
-            if (!shown(font).equals(value)) {
-                setTooltip(Ui.tooltip(label.getString() + ": " + value));
+            boolean cutLabel = !shownLabel(font).equals(label.getString());
+            if (cutLabel || !shown(font).equals(value)) {
+                setTooltip(
+                        Ui.tooltip(value.isEmpty() || count() ? label.getString() : label.getString() + ": " + value));
             }
         }
 
-        /** The value as drawn: cut short of the label. */
+        /** Whether the value is a count (a category's modules): always shown, the label cut beside it. */
+        private boolean count() {
+            return !value.isEmpty() && value.chars().allMatch(c -> c >= '0' && c <= '9');
+        }
+
+        /** The label as drawn: cut short of a count, or of the entry's edge. */
+        private String shownLabel(Font font) {
+            int right = getRight() - 6 - (count() ? font.width(value) + 4 : 0);
+            return Ui.fit(font, getMessage().getString(), right - (getX() + 7));
+        }
+
+        /** The value as drawn: cut short of the label (a count always fits: the label was cut). */
         private String shown(Font font) {
-            int labelRight = getX() + 7 + font.width(getMessage()) + 6;
+            if (count()) {
+                return value;
+            }
+            int labelRight = getX() + 7 + font.width(shownLabel(font)) + 6;
             return Ui.fit(font, value, getRight() - 6 - labelRight);
         }
 
@@ -378,7 +404,7 @@ final class ModuleListScreen extends Screen {
             }
             Font font = net.minecraft.client.Minecraft.getInstance().font;
             int textY = getY() + (getHeight() - 7) / 2;
-            graphics.text(font, getMessage(), getX() + 7, textY, on ? Theme.TEXT : Theme.MUTED, false);
+            graphics.text(font, shownLabel(font), getX() + 7, textY, on ? Theme.TEXT : Theme.MUTED, false);
             // A long profile name is cut, never drawn over the label.
             String shown = shown(font);
             graphics.text(font, shown, getRight() - 6 - font.width(shown), textY, Theme.MUTED, false);

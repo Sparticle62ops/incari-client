@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
  * In the browser it's also how a module reads the clipboard: the field takes the player's paste,
  * which is the only way a page gets the clipboard's text. Enter is Done, Escape cancels.
  */
-final class TextEntryScreen extends Screen {
+public final class TextEntryScreen extends Screen {
 
     private static final int PADDING = 12;
     private static final int MAX_WIDTH = 300;
@@ -38,7 +38,8 @@ final class TextEntryScreen extends Screen {
     private int panelY;
     private int panelWidth;
 
-    TextEntryScreen(@Nullable Screen parent, String title, String prompt, String initial, Consumer<String> entered) {
+    public TextEntryScreen(
+            @Nullable Screen parent, String title, String prompt, String initial, Consumer<String> entered) {
         super(Component.literal(title));
         this.parent = parent;
         this.prompt = Component.literal(prompt);

@@ -236,7 +236,7 @@ impl Screen for Pause {
             cx.p,
             cx.ui,
             [left, top, WIDE, CONTROL_HEIGHT],
-            "Incari Settings",
+            &crate::lang::tr("Incari Settings"),
             Some(Icon::Incari),
             "",
             true,

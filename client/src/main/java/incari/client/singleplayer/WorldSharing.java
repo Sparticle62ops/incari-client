@@ -3,6 +3,7 @@ package incari.client.singleplayer;
 import com.mojang.logging.LogUtils;
 import incari.client.platform.ClientPlatform;
 import incari.client.settings.ClientSettings;
+import incari.framework.lang.Lang;
 import incari.net.relay.RelayHost;
 import incari.platform.api.net.NetConnection;
 import incari.platform.api.threads.PlatformChannel;
@@ -43,6 +44,9 @@ final class WorldSharing {
     /** Eaglercraft's public relays, as its clients list them. */
     static final String DEFAULT_RELAYS =
             "wss://relay.deev.is/;wss://relay.lax1dude.net/;wss://relay.shhnowisnottheti.me/";
+
+    /** Stands for the join code in the shared message's sentence: never in a translation's own text. */
+    private static final String CODE_MARK = "\u0001";
 
     private final PlatformChannel worker;
     private final String worldName;
@@ -95,7 +99,7 @@ final class WorldSharing {
             return;
         }
         if (relayIndex >= relays.size()) {
-            say(Component.literal("Couldn't share the world: no relay responded")
+            say(Component.literal(Lang.tr("Couldn't share the world: no relay responded"))
                     .withStyle(ChatFormatting.RED));
             stop();
             return;
@@ -184,11 +188,18 @@ final class WorldSharing {
                             .withColor(ChatFormatting.AQUA)
                             .withUnderlined(true)
                             .withClickEvent(new ClickEvent.CopyToClipboard(code))
-                            .withHoverEvent(new HoverEvent.ShowText(Component.literal("Copy the code"))));
-            say(Component.literal("Your world is shared. Join code: ")
-                    .append(codeText)
-                    .append(Component.literal(" on " + relay + ". Friends join from Multiplayer, Shared..."))
-                    .withStyle(ChatFormatting.GRAY));
+                            .withHoverEvent(new HoverEvent.ShowText(Component.literal(Lang.tr("Copy the code")))));
+            // One sentence to translate; the code, a styled link, goes where its mark ends up.
+            String sentence = Lang.format(
+                    "Your world is shared. Join code: %s on %s. Friends join from Multiplayer, Shared...",
+                    CODE_MARK, relay);
+            int at = sentence.indexOf(CODE_MARK);
+            MutableComponent message = at < 0
+                    ? Component.literal(sentence + " ").append(codeText)
+                    : Component.literal(sentence.substring(0, at))
+                            .append(codeText)
+                            .append(sentence.substring(at + CODE_MARK.length()));
+            say(message.withStyle(ChatFormatting.GRAY));
         }
 
         @Override
@@ -240,7 +251,8 @@ final class WorldSharing {
                 tryNextRelay();
                 return;
             }
-            say(Component.literal("The world is no longer shared: " + reason).withStyle(ChatFormatting.RED));
+            say(Component.literal(Lang.format("The world is no longer shared: %s", reason))
+                    .withStyle(ChatFormatting.RED));
             stopped = true;
             worker.send(WorldMessages.SHARED, new byte[] {0}, 0, 1);
         }

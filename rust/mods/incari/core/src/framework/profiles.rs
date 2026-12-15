@@ -3,9 +3,22 @@
 use super::module::Module;
 use serde_json::{Map, Value, json};
 
-pub const FORMAT: i64 = 1;
+/// The format's version (Java's `ProfileCodec.FORMAT`): 1 is Incari 0.1.8 and before; 2 drops a
+/// format 1 profile's Replay "Record servers on join", which saved the old default (on) and can't
+/// tell it from a choice (ADR 0080).
+pub const FORMAT: i64 = 2;
 pub const DEFAULT: &str = "Default";
 pub const INDEX: &str = "profiles.json";
+
+/// A profile's name as the menus show it: the built-in one in the player's language (it stays
+/// "Default" in the files), one the player named as they wrote it.
+pub fn shown_name(name: &str) -> String {
+    if name == DEFAULT {
+        crate::lang::tr("Default").to_string()
+    } else {
+        name.to_owned()
+    }
+}
 const MAX_NAME: usize = 24;
 
 /// A profile's file, beside the index.
@@ -36,6 +49,8 @@ pub fn write(modules: &[Module], unknown: &Map<String, Value>) -> Value {
 /// Reads a profile into the modules (ProfileCodec.read); returns the entries of modules this
 /// build doesn't have, to write back as they were.
 pub fn read(root: &Value, modules: &mut [Module]) -> Map<String, Value> {
+    let migrated = migrate(root);
+    let root = migrated.as_ref().unwrap_or(root);
     let entries = root.get("modules").and_then(Value::as_object);
     let mut unknown = Map::new();
     if let Some(entries) = entries {
@@ -64,6 +79,23 @@ pub fn read(root: &Value, modules: &mut [Module]) -> Map<String, Value> {
                 .unwrap_or(false);
     }
     unknown
+}
+
+/// `root` as the current format has it (Java's `ProfileCodec.migrate`): a copy with what older
+/// formats meant differently taken out, so it reads as the default; None if it's current.
+pub fn migrate(root: &Value) -> Option<Value> {
+    let format = root.get("format").and_then(Value::as_i64).unwrap_or(1);
+    if format >= 2 {
+        return None;
+    }
+    let mut copy = root.clone();
+    if let Some(settings) = copy
+        .pointer_mut("/modules/replay/settings")
+        .and_then(Value::as_object_mut)
+    {
+        settings.remove("servers");
+    }
+    Some(copy)
 }
 
 /// The index: the profiles' names and the active one.
@@ -164,6 +196,24 @@ mod tests {
         let mut again = modules();
         read(&written, &mut again);
         assert_eq!(again, m);
+    }
+
+    #[test]
+    fn a_format_one_profile_forgets_replays_old_record_on_join() {
+        let old = json!({"format": 1, "modules": {"replay": {"enabled": true,
+            "settings": {"servers": true, "singleplayer": true}}}});
+        let migrated = migrate(&old).unwrap();
+        assert!(
+            migrated
+                .pointer("/modules/replay/settings/servers")
+                .is_none()
+        );
+        assert_eq!(
+            migrated["modules"]["replay"]["settings"]["singleplayer"],
+            true
+        );
+        let current = json!({"format": 2, "modules": {"replay": {"settings": {"servers": true}}}});
+        assert!(migrate(&current).is_none());
     }
 
     #[test]

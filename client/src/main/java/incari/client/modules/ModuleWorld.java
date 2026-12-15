@@ -49,7 +49,10 @@ public final class ModuleWorld implements WorldCanvas {
     public static void submit(PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
         ModuleSystem system = IncariModules.current();
         ClientLevel level = Minecraft.getInstance().level;
-        if (system == null || level == null || system.events().count(Events.WORLD) == 0) {
+        boolean modules = system != null && system.events().count(Events.WORLD) > 0;
+        // A replay's camera path, shown as a line (Replay).
+        boolean path = incari.client.replay.ReplayPreview.wanted();
+        if (level == null || (!modules && !path)) {
             return;
         }
         float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -60,7 +63,12 @@ public final class ModuleWorld implements WorldCanvas {
         // Boxes are the game's gizmos: collected with the frame's own, drawn after this.
         try (Gizmos.TemporaryCollection _ =
                 Minecraft.getInstance().levelRenderer.collectPerFrameRenderThreadGizmos()) {
-            system.events().fireWorld(CANVAS);
+            if (modules && system != null) {
+                system.events().fireWorld(CANVAS);
+            }
+            if (path) {
+                incari.client.replay.ReplayPreview.draw();
+            }
         } finally {
             CANVAS.poseStack = null;
             CANVAS.collector = null;

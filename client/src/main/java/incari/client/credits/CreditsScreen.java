@@ -1,5 +1,6 @@
 package incari.client.credits;
 
+import incari.framework.lang.Lang;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
@@ -19,15 +20,11 @@ import org.jspecify.annotations.Nullable;
  * the vanilla Credits & Attribution screen. Each entry links to its source and its license, which
  * is what GPL-3.0 asks a build to come with.
  *
- * <p>English only for now; Incari's screens don't have language files yet.
+ * <p>Incari's own words are in the player's language; the software's names, authors and licenses
+ * are as their makers wrote them.
  */
 public final class CreditsScreen extends Screen {
 
-    private static final Component TITLE = Component.literal("Incari & Open Source");
-    private static final Component NOTICE = Component.literal(
-            "Incari Client is free software that runs on Minecraft: Java Edition. It is not an official Minecraft"
-                    + " product, and is not approved by or associated with Mojang or Microsoft. This build contains"
-                    + " the software below, each under its own license.");
     private static final int BODY_WIDTH = 300;
     private static final int BUTTON_WIDTH = 103;
     private static final int BUTTON_SPACING = 4;
@@ -37,23 +34,31 @@ public final class CreditsScreen extends Screen {
     private @Nullable ScrollableLayout body;
 
     public CreditsScreen(Screen parent) {
-        super(TITLE);
+        super(title());
         this.parent = parent;
+    }
+
+    /** The title, in the player's language. */
+    private static Component title() {
+        return Component.literal(Lang.tr("Incari & Open Source"));
     }
 
     /** The button that opens this screen from {@code parent}, for the vanilla screen's list. */
     public static Button button(Screen parent, int width) {
-        return Button.builder(TITLE, button -> Minecraft.getInstance().gui.setScreen(new CreditsScreen(parent)))
+        return Button.builder(title(), button -> Minecraft.getInstance().gui.setScreen(new CreditsScreen(parent)))
                 .width(width)
                 .build();
     }
 
     @Override
     protected void init() {
-        this.layout.addTitleHeader(TITLE, this.font);
+        this.layout.addTitleHeader(this.title, this.font);
         LinearLayout content = LinearLayout.vertical().spacing(12);
         content.defaultCellSetting().alignHorizontallyCenter();
-        content.addChild(new MultiLineTextWidget(NOTICE, this.font)
+        Component notice = Component.literal(
+                Lang.tr(
+                        "Incari Client is free software that runs on Minecraft: Java Edition. It is not an official Minecraft product, and is not approved by or associated with Mojang or Microsoft. This build contains the software below, each under its own license."));
+        content.addChild(new MultiLineTextWidget(notice, this.font)
                 .setMaxWidth(BODY_WIDTH)
                 .setCentered(true));
         for (Credit credit : Credits.all()) {
@@ -81,13 +86,15 @@ public final class CreditsScreen extends Screen {
                 .setMaxWidth(BODY_WIDTH)
                 .setCentered(true));
         LinearLayout links = entry.addChild(LinearLayout.horizontal().spacing(BUTTON_SPACING));
-        links.addChild(Button.builder(Component.literal("Source"), ConfirmLinkScreen.confirmLink(this, credit.source()))
+        links.addChild(Button.builder(
+                        Component.literal(Lang.tr("Source")), ConfirmLinkScreen.confirmLink(this, credit.source()))
                 .width(BUTTON_WIDTH)
                 .build());
-        links.addChild(
-                Button.builder(Component.literal("License"), ConfirmLinkScreen.confirmLink(this, credit.licenseText()))
-                        .width(BUTTON_WIDTH)
-                        .build());
+        links.addChild(Button.builder(
+                        Component.literal(Lang.tr("License")),
+                        ConfirmLinkScreen.confirmLink(this, credit.licenseText()))
+                .width(BUTTON_WIDTH)
+                .build());
         return entry;
     }
 

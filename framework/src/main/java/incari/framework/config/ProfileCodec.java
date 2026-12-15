@@ -28,7 +28,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <pre>{@code
  * {
- *   "format": 1,
+ *   "format": 2,
  *   "modules": {
  *     "togglesprint": {
  *       "enabled": true,
@@ -45,8 +45,17 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ProfileCodec {
 
-    /** The format's version; a newer one is read as far as it's understood. */
-    public static final int FORMAT = 1;
+    /**
+     * The format's version; a newer one is read as far as it's understood, an older one is brought
+     * up to date as it's read ({@link #migrate}).
+     *
+     * <ul>
+     *   <li>1: Incari 0.1.8 and before.
+     *   <li>2: Replay's "Record servers on join" starts off (ADR 0080); a format 1 profile's value
+     *       is dropped, as format 1 saved the old default (on) and can't tell it from a choice.
+     * </ul>
+     */
+    public static final int FORMAT = 2;
 
     private ProfileCodec() {}
 
@@ -86,7 +95,7 @@ public final class ProfileCodec {
      * @return the entries of modules this build doesn't have, to write back later
      */
     public static JsonObject read(JsonObject root, List<Module> modules) {
-        JsonObject entries = object(root, "modules");
+        JsonObject entries = object(migrate(root), "modules");
         JsonObject unknown = new JsonObject();
         if (entries != null) {
             for (Map.Entry<String, JsonElement> entry : entries.entrySet()) {
@@ -150,6 +159,30 @@ public final class ProfileCodec {
                 setting.reset();
             }
         }
+    }
+
+    /**
+     * {@code root} as the current format has it: a copy with what older formats meant differently
+     * taken out, so it reads as the default. {@code root} itself if it's current.
+     */
+    static JsonObject migrate(JsonObject root) {
+        JsonElement version = root.get("format");
+        int format = version != null
+                        && version.isJsonPrimitive()
+                        && version.getAsJsonPrimitive().isNumber()
+                ? version.getAsInt()
+                : 1;
+        if (format >= 2) {
+            return root;
+        }
+        JsonObject copy = root.deepCopy();
+        JsonObject entries = object(copy, "modules");
+        JsonObject replay = entries == null ? null : object(entries, "replay");
+        JsonObject settings = replay == null ? null : object(replay, "settings");
+        if (settings != null) {
+            settings.remove("servers");
+        }
+        return copy;
     }
 
     private static @Nullable Module find(List<Module> modules, String id) {

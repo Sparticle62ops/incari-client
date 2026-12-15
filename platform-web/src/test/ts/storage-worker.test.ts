@@ -31,7 +31,15 @@ class FakeFile {
 
   reads = 0;
 
-  getFile(): Promise<{ lastModified: number; size: number; arrayBuffer(): Promise<ArrayBuffer> }> {
+  /** Bytes read whole ({@code arrayBuffer} of the whole file), and in slices. */
+  sliceReads = 0;
+
+  getFile(): Promise<{
+    lastModified: number;
+    size: number;
+    arrayBuffer(): Promise<ArrayBuffer>;
+    slice(start: number, end: number): { arrayBuffer(): Promise<ArrayBuffer> };
+  }> {
     const copy = this.data.slice();
     const lastModified = this.lastModified;
     return Promise.resolve({
@@ -41,6 +49,12 @@ class FakeFile {
         this.reads++;
         return Promise.resolve(copy.buffer);
       },
+      slice: (start: number, end: number) => ({
+        arrayBuffer: () => {
+          this.sliceReads++;
+          return Promise.resolve(copy.slice(start, end).buffer);
+        },
+      }),
     });
   }
 
@@ -254,7 +268,7 @@ class Worker {
     return new Promise((resolve) => this.waiting.push({ match, resolve }));
   }
 
-  open(inPlace?: { within: string; suffixes: string[] }): Promise<Message> {
+  open(inPlace?: { within: string; suffixes: string[] }[]): Promise<Message> {
     return this.request({ type: "open", root: "/incari", lock: "incari-storage", inPlace });
   }
 }
@@ -373,15 +387,21 @@ describe("the storage worker", () => {
     const first = new Worker({ opfs });
     await first.open();
     const region = "/incari/game/saves/World/region/r.0.0.mca";
+    const replay = "/incari/game/replays/2026-12-08 World.ireplay";
     await first.apply([
       { op: "write", path: region, size: 5, at: 0, data: bytes("chunk"), mtime: 1 },
       { op: "write", path: "/incari/game/saves/World/level.dat", size: 1, at: 0, data: bytes("L"), mtime: 1 },
       { op: "write", path: "/incari/game/r.0.0.mca", size: 3, at: 0, data: bytes("not"), mtime: 1 },
+      { op: "write", path: replay, size: 10, at: 0, data: bytes("0123456789"), mtime: 1 },
+      { op: "write", path: "/incari/game/replays/notes.txt", size: 1, at: 0, data: bytes("n"), mtime: 1 },
     ]);
     const reads = fileAt(opfs, region)?.reads ?? -1;
 
     const second = new Worker({ opfs });
-    const opened = await second.open({ within: "/saves/", suffixes: [".mca", ".mcc"] });
+    const opened = await second.open([
+      { within: "/saves/", suffixes: [".mca", ".mcc"] },
+      { within: "/replays/", suffixes: [".ireplay"] },
+    ]);
     const entries = opened.entries as (Entry & { size?: number; stored?: boolean })[];
     const stored = entries.find((entry) => entry.path === region);
     assert.deepEqual([stored?.stored, stored?.size, stored?.data], [true, 5, null]);
@@ -389,6 +409,19 @@ describe("the storage worker", () => {
     // Only inside a saves folder.
     assert.equal(entries.find((entry) => entry.path === "/incari/game/r.0.0.mca")?.stored, undefined);
     assert.ok(listing(opened).includes("/incari/game/saves/World/level.dat=L"));
+    // A second rule: replays too, but nothing else in their folder.
+    const storedReplay = entries.find((entry) => entry.path === replay);
+    assert.deepEqual([storedReplay?.stored, storedReplay?.size, storedReplay?.data], [true, 10, null]);
+    assert.ok(listing(opened).includes("/incari/game/replays/notes.txt=n"));
+
+    // A range of a file, read as a slice: never the whole file. Past the end, fewer bytes.
+    const wholeReads = fileAt(opfs, replay)?.reads ?? -1;
+    const part = await second.request({ type: "read", path: replay, at: 3, length: 4 });
+    assert.equal(new TextDecoder().decode(part.data as ArrayBuffer), "3456");
+    const end = await second.request({ type: "read", path: replay, at: 8, length: 100 });
+    assert.equal(new TextDecoder().decode(end.data as ArrayBuffer), "89");
+    assert.equal(fileAt(opfs, replay)?.reads, wholeReads);
+    assert.equal(fileAt(opfs, replay)?.sliceReads, 2);
 
     const stat = await second.request({ type: "stat", path: "/incari/game/saves/World" });
     const sizes = (stat.entries as { path: string; size?: number }[])
@@ -478,6 +511,8 @@ describe("the storage worker", () => {
     assert.equal(applied.error, undefined);
     const second = new Worker({ opfs: null, indexedDB });
     assert.deepEqual(listing(await second.open()), afterChanges);
+    const part = await second.request({ type: "read", path: "/incari/game/options.txt", at: 4, length: 3 });
+    assert.equal(new TextDecoder().decode(part.data as ArrayBuffer), "0.5");
   });
 
   it("keeps nothing when the browser offers no storage", async () => {

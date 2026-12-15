@@ -2,6 +2,7 @@ package incari.client.online;
 
 import incari.client.ui.Theme;
 import incari.client.ui.Ui;
+import incari.framework.lang.Lang;
 import incari.framework.online.IncariPlayer;
 import incari.online.OnlineService;
 import incari.online.OnlineService.ReportReason;
@@ -34,7 +35,7 @@ final class ReportScreen extends FormScreen {
     private boolean sent;
 
     private ReportScreen(Screen parent, String who, Send send) {
-        super("Report " + who, parent);
+        super(Lang.format("Report %s", who), parent);
         this.who = who;
         this.send = send;
     }
@@ -54,23 +55,23 @@ final class ReportScreen extends FormScreen {
     @Override
     protected void build() {
         if (sent) {
-            text("Report about " + who + " sent. Block them to stop hearing from them.", Theme.POSITIVE);
+            text(Lang.format("Report about %s sent. Block them to stop hearing from them.", who), Theme.POSITIVE);
             button(CommonComponents.GUI_DONE.getString(), this::onClose);
             onSubmit(this::onClose);
             return;
         }
-        centred("What's wrong?", Theme.MUTED);
+        centred(Lang.tr("What's wrong?"), Theme.MUTED);
         widget(Ui.choice(
-                Component.literal("Reason"),
+                Component.literal(Lang.tr("Reason")),
                 List.of(ReportReason.values()),
                 reason,
-                each -> Component.literal(each.label()),
+                each -> Component.literal(Lang.tr(each.label())),
                 CONTENT_WIDTH,
                 chosen -> reason = chosen));
-        note = field("More about it (optional)", MAX_NOTE);
+        note = field(Lang.tr("More about it (optional)"), MAX_NOTE);
         statusLine();
         row(
-                new String[] {CommonComponents.GUI_CANCEL.getString(), "Send Report"},
+                new String[] {CommonComponents.GUI_CANCEL.getString(), Lang.tr("Send Report")},
                 new Runnable[] {this::onClose, this::report});
         onSubmit(this::report);
     }
@@ -80,7 +81,7 @@ final class ReportScreen extends FormScreen {
         if (box == null || busy()) {
             return;
         }
-        sending("Sending...");
+        sending(Lang.tr("Sending..."));
         send.send(online, reason, box.getValue(), result -> {
             if (answered(result)) {
                 sent = true;

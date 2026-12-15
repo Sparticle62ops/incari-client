@@ -32,6 +32,10 @@ Nothing here is a mod's code. Bracketed options turn a change off.
   (`OpfsFiles`), writing straight to the file. Hand-over sends sizes after a storage `sync`; hand-back
   releases handles and `stat`s the files. With IndexedDB or no sync handles, files travel with their
   bytes as in ADR 0039.
+- **Replays in place (2026-12):** replays (`/replays/*.ireplay`, ADR 0078) are in-place files
+  too, so start-up loads none. The page reads one a 256 KiB block at a time (a ranged `read`), never
+  whole; opened to write (a rename, markers), it's read whole. `PlatformStorage.release` lets go of a
+  recording's bytes once the store has them (none it couldn't keep).
 - **A direct line to storage:** the worker sends file changes straight to the storage worker through
   a port the page hands it (`BrowserStore.connect`), in the page's queue. A file keeps up to 8
   changed ranges (writes <512 bytes apart merge), so a region write sends its header and its chunk.

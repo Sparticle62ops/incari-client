@@ -1,0 +1,26 @@
+# Incari's No Fog (features/nofog) for the Rust build (ADR 0068, 0069). Hooks by name only
+# (native-hooks.json). Its module is the client's (rust/mods/incari), shown in the module menu.
+[mod]
+id = "incari_nofog"
+version = "0.1.0"
+priority = 100
+
+[[module]]
+id = "runtime"
+file = "crates/horizon-client/src/game.rs"
+name = "incari_nofog"
+source = "runtime.rs"
+
+[[injection]]
+# render_fog: the frame's final fog (FogRenderer.setupFog's, after Horizon's Fog option), before
+# it's uploaded. Not on the title screen.
+id = "fog"
+hook = "render_fog"
+hook_version = 1
+kind = "HEAD"
+helper = "fog.rs"
+bindings = [
+  { name = "game", ty = "&crate::game::Game<'_>", value = "self" },
+  { name = "fog_type", ty = "horizon_client::fog::FogType", value = "fog_type" },
+  { name = "fog", ty = "&mut horizon_client::fog::FogData", value = "&mut *fog" },
+]

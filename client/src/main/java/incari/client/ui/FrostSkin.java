@@ -365,6 +365,19 @@ final class FrostSkin implements GuiSkin {
         p = 1.0F - (1.0F - p) * (1.0F - p);
         int band = Math.max(16, width / 3);
         int left = x - band + Math.round(p * (width + band));
+        // A button scrolled out of its list's clip shows none of the band: the clip would be empty,
+        // and an empty clip stops the game ("Scissor size must be >0").
+        if (width <= 2 || height <= 2) {
+            return;
+        }
+        net.minecraft.client.gui.navigation.ScreenRectangle clip = graphics.incariScissor();
+        if (clip != null
+                && clip.intersection(new net.minecraft.client.gui.navigation.ScreenRectangle(
+                                        x + 1, y + 1, width - 2, height - 2)
+                                .transformAxisAligned(graphics.pose()))
+                        == null) {
+            return;
+        }
         graphics.enableScissor(x + 1, y + 1, x + width - 1, y + height - 1);
         RoundRects.band(graphics, left, y, band, height, Panels.alpha(0x38FFFFFF, fade));
         graphics.disableScissor();

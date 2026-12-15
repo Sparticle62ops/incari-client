@@ -3,6 +3,7 @@ package incari.client.relay;
 import com.mojang.logging.LogUtils;
 import incari.client.net.ServerConnections;
 import incari.client.platform.ClientPlatform;
+import incari.framework.lang.Lang;
 import incari.net.relay.RelayJoin;
 import incari.net.relay.RelayWorldAddress;
 import io.netty.channel.ChannelFuture;
@@ -37,12 +38,12 @@ public final class RelayConnectScreen extends Screen {
     private final Screen parent;
     private final String code;
     private final RelayJoin join;
-    private Component status = Component.literal("Connecting...");
+    private Component status = Component.literal(Lang.tr("Connecting..."));
     private volatile @Nullable Connection connection;
     private volatile boolean cancelled;
 
     public RelayConnectScreen(Screen parent, String relay, String code) {
-        super(Component.literal("Joining a shared world"));
+        super(Component.literal(Lang.tr("Joining a shared world")));
         this.parent = parent;
         this.code = code;
         ClientPlatformHolder platform = new ClientPlatformHolder();
@@ -75,7 +76,8 @@ public final class RelayConnectScreen extends Screen {
                                         public void closed(@org.jspecify.annotations.Nullable Throwable cause) {}
                                     })
                                     .close();
-                            failed("The host is on a different Incari Client version. You both need the same one.");
+                            failed(Lang.tr(
+                                    "The host is on a different Incari Client version. You both need the same one."));
                             return;
                         }
                         login(address);
@@ -88,7 +90,7 @@ public final class RelayConnectScreen extends Screen {
                                     .gui
                                     .setScreen(new DisconnectedScreen(
                                             parent,
-                                            Component.literal("Couldn't join " + code),
+                                            Component.literal(Lang.format("Couldn't join %s", code)),
                                             Component.literal(reason)));
                         }
                     }
@@ -134,9 +136,10 @@ public final class RelayConnectScreen extends Screen {
 
     /** The data channel is open: log in over it, as the connect screen does over a socket. */
     private void login(RelayWorldAddress address) {
-        status = Component.literal("Logging in");
+        status = Component.literal(Lang.tr("Logging in"));
         Minecraft minecraft = Minecraft.getInstance();
-        ServerData server = new ServerData("Shared world " + code, "relay:" + code, ServerData.Type.OTHER);
+        ServerData server =
+                new ServerData(Lang.format("Shared world %s", code), "relay:" + code, ServerData.Type.OTHER);
         Screen screen = this;
         // Via may load its data first: off the render thread, as the connect screen's connector.
         Thread thread = new Thread("Shared World Connector") {
@@ -176,7 +179,7 @@ public final class RelayConnectScreen extends Screen {
                         if (screen.equals(minecraft.gui.screen())) {
                             minecraft.gui.setScreen(new DisconnectedScreen(
                                     parent,
-                                    Component.literal("Couldn't join " + code),
+                                    Component.literal(Lang.format("Couldn't join %s", code)),
                                     Component.literal(String.valueOf(e.getMessage()))));
                         }
                     });

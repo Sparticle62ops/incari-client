@@ -1,5 +1,7 @@
 package incari.client.modules;
 
+import incari.framework.config.Profiles;
+import incari.framework.lang.Lang;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -15,21 +17,18 @@ final class Presets {
 
     /**
      * A preset: its name (also its profile's), what it's for, the ids of the modules it turns on,
-     * and the settings it sets ({@code "module.setting"} to its config text).
+     * and the settings it sets ({@code "module.setting"} to its config text). The name and description
+     * are English, marked {@code // lang}: translate them where they're shown.
      */
     record Preset(String name, String description, Set<String> modules, Map<String, String> settings) {}
-
-    /** What every preset adds, said in each one's description. */
-    private static final String SHARED = "Also Fullbright, Freelook, Weather Changer and auto sprint.";
 
     /** Auto sprint: what every preset sets. */
     private static final Map<String, String> AUTO_SPRINT = Map.of("togglesprint.sprint", "always");
 
     static final List<Preset> ALL = List.of(
             new Preset(
-                    "1.8 PvP",
-                    "Old-school combat: 1.7 animations, old textures, short swords, keystrokes, CPS and a block outline. "
-                            + SHARED,
+                    "1.8 PvP", // lang
+                    "Old-school combat: 1.7 animations, old textures, short swords, keystrokes, CPS and a block outline. Also Fullbright, Freelook, Weather Changer and auto sprint.", // lang
                     Set.of(
                             "oldanimations",
                             "oldtextures",
@@ -45,8 +44,8 @@ final class Presets {
                             "weatherchanger"),
                     AUTO_SPRINT),
             new Preset(
-                    "Modern PvP",
-                    "1.9+ combat: shield and totem HUD, armor view, reach display and a block outline. " + SHARED,
+                    "Modern PvP", // lang
+                    "1.9+ combat: shield and totem HUD, armor view, reach display and a block outline. Also Fullbright, Freelook, Weather Changer and auto sprint.", // lang
                     Set.of(
                             "shieldtotem",
                             "lowshield",
@@ -60,8 +59,8 @@ final class Presets {
                             "weatherchanger"),
                     AUTO_SPRINT),
             new Preset(
-                    "QoL",
-                    "Getting around: minimap, waypoints, coordinates, zoom, saturation, FPS and more. " + SHARED,
+                    "QoL", // lang
+                    "Getting around: minimap, waypoints, coordinates, zoom, saturation, FPS and more. Also Fullbright, Freelook, Weather Changer and auto sprint.", // lang
                     Set.of(
                             "minimap",
                             "waypoints",
@@ -77,6 +76,22 @@ final class Presets {
                             "fullbright",
                             "weatherchanger"),
                     AUTO_SPRINT));
+
+    /**
+     * A profile's name as the player reads it: the built-in ones ({@code Profiles.DEFAULT} and the
+     * presets') translated, a name the player typed as it is. The stored name doesn't change.
+     */
+    static String shownName(String profile) {
+        if (profile.equals(Profiles.DEFAULT)) {
+            return Lang.tr("Default");
+        }
+        for (Preset preset : ALL) {
+            if (preset.name().equalsIgnoreCase(profile)) {
+                return Lang.tr(preset.name());
+            }
+        }
+        return profile;
+    }
 
     private Presets() {}
 }

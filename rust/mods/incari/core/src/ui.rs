@@ -316,21 +316,38 @@ pub fn entry(
         p.round(r[0], r[1] + 4.0, 2.0, r[3] - 8.0, 1.0, th.accent);
     }
     let text_y = r[1] + ((r[3] - 7.0) / 2.0).floor();
+    let right = r[0] + r[2] - 6.0;
+    // A count (a category's modules) is always shown and the label cut beside it; any other value
+    // (a profile's name) is cut, never drawn over the label. Cut text is whole under the pointer.
+    let count = !value.is_empty() && value.chars().all(|c| c.is_ascii_digit());
+    let label_room = if count {
+        right - p.width(value) - 4.0 - (r[0] + 7.0)
+    } else {
+        right - (r[0] + 7.0)
+    };
+    let label_shown = p.fit(label, label_room).into_owned();
     p.text(
-        label,
+        &label_shown,
         r[0] + 7.0,
         text_y,
         if chosen { th.text } else { th.muted },
         false,
     );
-    // A long value (a profile's name) is cut, never drawn over the label; whole under the pointer.
-    let label_right = r[0] + 7.0 + p.width(label) + 6.0;
-    let shown = p.fit(value, r[0] + r[2] - 6.0 - label_right).into_owned();
-    if hot && shown != value {
-        ui.tooltip(format!("{label}: {value}"));
+    let label_right = r[0] + 7.0 + p.width(&label_shown) + 6.0;
+    let shown = if count {
+        value.to_owned()
+    } else {
+        p.fit(value, right - label_right).into_owned()
+    };
+    if hot && (shown != value || label_shown != label) {
+        ui.tooltip(if value.is_empty() || count {
+            label.to_owned()
+        } else {
+            format!("{label}: {value}")
+        });
     }
     let w = p.width(&shown);
-    p.text(&shown, r[0] + r[2] - 6.0 - w, text_y, th.muted, false);
+    p.text(&shown, right - w, text_y, th.muted, false);
     ui.clicked(r)
 }
 
@@ -339,7 +356,11 @@ pub fn switch(p: &mut Painter, ui: &mut Ui, r: Rect, on: bool) -> bool {
     let hot = ui.over(r);
     skin::button(p, r, false, hot, 1.0);
     let th = p.theme;
-    let label = if on { "On" } else { "Off" };
+    let label = if on {
+        crate::lang::tr("On")
+    } else {
+        crate::lang::tr("Off")
+    };
     let sx = r[0] + r[2] - 8.0 - crate::panels::SWITCH_WIDTH;
     crate::panels::toggle(
         p,
@@ -349,7 +370,7 @@ pub fn switch(p: &mut Painter, ui: &mut Ui, r: Rect, on: bool) -> bool {
         1.0,
     );
     p.text(
-        label,
+        &label,
         r[0] + 8.0,
         r[1] + ((r[3] - 7.0) / 2.0).floor(),
         if on { th.text } else { th.muted },

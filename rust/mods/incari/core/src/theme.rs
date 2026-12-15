@@ -22,8 +22,8 @@ impl Preset {
     }
     pub fn label(self) -> &'static str {
         match self {
-            Preset::Potato => "Potato",
-            Preset::Normal => "Normal",
+            Preset::Potato => "Potato", // lang
+            Preset::Normal => "Normal", // lang
         }
     }
     pub fn parse(text: &str) -> Option<Self> {

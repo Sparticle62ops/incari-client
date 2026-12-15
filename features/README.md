@@ -30,11 +30,14 @@ Rust build has it (ADR 0068, 0069): its settings and HUD are the Rust client's o
 | [Low Fire](lowfire/README.md) | Visual | Fire overlay drawn lower | Ported |
 | [Low Shield](lowshield/README.md) | Visual | Shield drawn lower | Ported |
 | [Minimap](minimap/README.md) | HUD | Live map, world map, remembered exploration | Ported |
+| [Motion Blur](motionblur/README.md) | Visual | The world blurred as you turn and move | Ported |
+| [No Fog](nofog/README.md) | Visual | No fog in the air or sky, no fade at the edge | Ported |
 | [No Hurt Cam](nohurtcam/README.md) | Visual | No camera tilt when hurt | Ported |
 | [No Render](norender/README.md) | Visual | Hide items on the ground, XP orbs, particles | Ported |
 | [Old Textures](oldtextures/README.md) | Visual | Programmer Art on and off | Ported |
 | [Reach Display](reachdisplay/README.md) | Combat | Your last hit's reach | Ported |
 | [Saturation](saturation/README.md) | HUD | Saturation shown on the hunger bar | Ported |
+| [Replay](replay/README.md) | Utility | Record what you play, watch it from any angle, fly camera paths | Not yet |
 | [Schematics](schematics/README.md) | Utility | Ghost blocks of a schematic to build by | Ported |
 | [Shield & Totem HUD](shieldtotem/README.md) | HUD | Shield durability and totem count | Ported |
 | [Short Items](shortitems/README.md) | Visual | Smaller first-person held items | Ported |

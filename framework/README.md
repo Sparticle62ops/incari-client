@@ -20,6 +20,7 @@ No game types: features see the game only through this module, and `client`'s
 - `hud`: `HudElement`, `HudCanvas`, `Anchor`, `Tone`; `WorldCanvas` for the world itself (beams,
   `BlockGhosts`' ghost blocks, boxes).
 - `game`: `Game`, the game as modules see it; `Blocks`, its block states and the world's blocks.
+- `lang`: `Lang`, the client's text in the player's language, keyed by the English (ADR 0079).
 - `config`: `Profiles`, `ProfileCodec` (the JSON), `ConfigStorage`.
 - Test fixtures: `incari.framework.testing.TestGame`, the game's side faked for feature tests;
   `FakeBlocks`, a world of blocks.
@@ -32,6 +33,8 @@ No game types: features see the game only through this module, and `client`'s
   the drawn list.
 - **Firing an event allocates nothing**; nor do the listener arrays until someone (un)subscribes.
 - **Game thread only.** Nothing here is thread-safe.
+- **Names stay English in code**: `Module`, `Setting`, `ChoiceSetting`, `Category`, `HudElement` and
+  `MenuButton` translate theirs when read, so the language can change at any time.
 - **Ids are config keys**: a module's, a setting's or a HUD element's id never changes once shipped.
 
 ## How to test

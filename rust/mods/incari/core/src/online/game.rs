@@ -57,16 +57,16 @@ impl WorldTracker {
 }
 
 /// The button under the chat box: a chat icon, "Incari Chat", and a red count of what's unread.
-pub const CHAT_BUTTON_LABEL: &str = "Incari Chat";
+pub const CHAT_BUTTON_LABEL: &str = "Incari Chat"; // lang
 pub const CHAT_BUTTON_HEIGHT: f32 = 14.0;
-pub const CHAT_BUTTON_TOOLTIP: &str = "Friends and messages (O)";
+pub const CHAT_BUTTON_TOOLTIP: &str = "Friends and messages (O)"; // lang
 
 /// Where it goes: under the chat box's last line (40 above the bottom), over the input field.
 pub fn chat_button_rect(p: &Painter, screen: [f32; 2]) -> [f32; 4] {
     [
         2.0,
         screen[1] - 33.0,
-        18.0 + p.width(CHAT_BUTTON_LABEL) + 8.0,
+        18.0 + p.width(&crate::lang::tr(CHAT_BUTTON_LABEL)) + 8.0,
         CHAT_BUTTON_HEIGHT,
     ]
 }
@@ -91,7 +91,13 @@ pub fn draw_chat_button(p: &mut Painter, screen: [f32; 2], mouse: [f32; 2], coun
         8.0,
         if hot { th.accent } else { th.text },
     );
-    p.text(CHAT_BUTTON_LABEL, x + 17.0, y + 3.0, th.text, false);
+    p.text(
+        &crate::lang::tr(CHAT_BUTTON_LABEL),
+        x + 17.0,
+        y + 3.0,
+        th.text,
+        false,
+    );
     if count > 0 {
         let label = if count > 9 {
             "9+".to_owned()
@@ -140,7 +146,7 @@ pub fn chat_button_frame(
 
 /// Whether a press at `at` lands on the chat box's button.
 pub fn chat_button_hit(measure: &dyn crate::paint::Measure, size: [f32; 2], at: [f32; 2]) -> bool {
-    let w = 18.0 + measure.width(CHAT_BUTTON_LABEL) + 8.0;
+    let w = 18.0 + measure.width(&crate::lang::tr(CHAT_BUTTON_LABEL)) + 8.0;
     crate::draw::contains([2.0, size[1] - 33.0, w, CHAT_BUTTON_HEIGHT], at)
 }
 

@@ -2,6 +2,7 @@ package incari.client.net;
 
 import incari.client.ui.Theme;
 import incari.client.ui.Ui;
+import incari.framework.lang.Lang;
 import incari.net.WebSocketUrl;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.components.Button;
@@ -52,8 +53,9 @@ final class WispScreen extends Screen {
         LinearLayout contents = layout.addToContents(LinearLayout.vertical().spacing(Theme.GAP));
         contents.defaultCellSetting().alignHorizontallyCenter();
         contents.addChild(new MultiLineTextWidget(
-                        Component.literal("Joins this Java server (host:port) through a Wisp proxy, so a browser can"
-                                + " reach it. Everything sent to the server passes through the proxy."),
+                        Component.literal(
+                                Lang.tr(
+                                        "Joins this Java server (host:port) through a Wisp proxy, so a browser can reach it. Everything sent to the server passes through the proxy.")),
                         this.font)
                 .setMaxWidth(Math.min(TEXT_WIDTH, this.width - 20))
                 .setMaxRows(3)
@@ -66,9 +68,9 @@ final class WispScreen extends Screen {
                         Theme.CONTROL_HEIGHT,
                         Component.literal("Wispcraft"),
                         (button, value) -> on = value));
-        contents.addChild(new StringWidget(Component.literal("Wisp proxy"), this.font));
-        EditBox field =
-                contents.addChild(Ui.textField(this.font, Component.literal("Wisp proxy"), WIDTH, MAX_PROXY_LENGTH));
+        contents.addChild(new StringWidget(Component.literal(Lang.tr("Wisp proxy")), this.font));
+        EditBox field = contents.addChild(
+                Ui.textField(this.font, Component.literal(Lang.tr("Wisp proxy")), WIDTH, MAX_PROXY_LENGTH));
         field.setValue(proxy);
         field.setHint(Component.literal(WispChoice.DEFAULT_PROXY).withStyle(EditBox.SEARCH_HINT_STYLE));
         field.setResponder(text -> {

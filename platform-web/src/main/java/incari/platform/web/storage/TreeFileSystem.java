@@ -17,9 +17,10 @@ import org.teavm.runtime.fs.VirtualFileSystem;
  * {@link Journal} collects for the persistent store (ADR 0011).
  *
  * <p>Everything is synchronous: the game reads and writes files as on the desktop. One kind of
- * file call suspends (must not block: coroutines): opening a world's region file that's kept in
- * place ({@link StoredFile}, ADR 0041), which the page reads from the store then and the server's
- * worker opens where it is; and moving one, on the page. No JavaScript callback opens one. Game
+ * file call suspends (must not block: coroutines): opening a world's region file or a replay
+ * that's kept in place ({@link StoredFile}, ADR 0041), which the page reads from the store then (a
+ * replay a block at a time, {@link StreamedFileAccessor}) and the server's worker opens where it
+ * is; and moving one, on the page. No JavaScript callback opens one. Game
  * thread only.
  *
  * <p>Where TeaVM's own in-memory file system differs from the JDK, this one follows the JDK:
@@ -303,6 +304,30 @@ public final class TreeFileSystem implements VirtualFileSystem {
         return file;
     }
 
+    /**
+     * Lets go of the bytes of the in-place file at {@code path} (ADR 0041), kept in memory since the
+     * page wrote or read it whole: it's known by its size again, read from the store when next
+     * opened, as if just loaded. Not noted as a change: the caller has made sure the store has every
+     * write to it, and nothing has it open. False (and nothing done) if it isn't an in-place file in
+     * memory, or has a change still to send.
+     */
+    boolean release(String path) {
+        String absolute = normalize(path);
+        if (!InPlaceFiles.matches(absolute)
+                || !(find(absolute) instanceof DataFile file)
+                || journal.pending(file, absolute)) {
+            return false;
+        }
+        Directory parent = file.parent;
+        if (parent == null) {
+            return false;
+        }
+        StoredFile stored = new StoredFile(file.name, file.lastModified, file.size);
+        stored.readOnly = file.readOnly;
+        parent.attach(file.name, stored);
+        return true;
+    }
+
     /** Reads every in-place file under {@code node} into memory (before the page moves it). */
     private void materializeAll(Node node, String path) throws IOException {
         if (node instanceof Directory directory) {
@@ -469,6 +494,10 @@ public final class TreeFileSystem implements VirtualFileSystem {
                     InPlaceStore store = inPlace;
                     if (store != null && store.opensInPlace()) {
                         return openInPlace(stored, store, readable, writable, append);
+                    }
+                    if (store != null && !writable && InPlaceFiles.streamed(path)) {
+                        // A replay, read a block at a time: it stays in the store.
+                        return new StreamedFileAccessor(store, path, stored.size);
                     }
                     // The page's way: the whole file read into memory, then opened as any other.
                     file = materialize(stored, path);

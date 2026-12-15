@@ -3,6 +3,7 @@
 //! screen closed; the key does the same as the button. Its settings are saved into
 //! `settings.txt` with the Java client's keys when it closes.
 use super::list::List;
+use crate::lang::{self, tr};
 use crate::recorder::{self, Recorder, Settings, State};
 use crate::screen::{Cx, Go, Screen};
 use crate::theme::CONTROL_WIDTH;
@@ -55,29 +56,29 @@ impl Screen for RecorderScreen {
     fn draw(&mut self, cx: &mut Cx) {
         let caption = match self.recorder.error() {
             Some(e) if !e.is_empty() => e,
-            _ => format!(
-                "Records the game and its sound. The video downloads when you stop. {} also starts and stops it.",
-                self.key
+            _ => lang::format(
+                "Records the game and its sound. The video downloads when you stop. %s also starts and stops it.",
+                &[&self.key],
             ),
         };
         let toggle = if self.recorder.state() != State::Idle {
-            "Stop and Download"
+            tr("Stop and Download")
         } else {
-            "Start Recording"
+            tr("Start Recording")
         };
         let done = cx.host.translate("gui.done");
         let s = &mut self.settings;
         let mut changed = false;
         let pressed = self.list.draw(
             cx,
-            "Record Screen",
+            &tr("Record Screen"),
             &caption,
             false,
             |cx, rows| {
                 if let Some(r) = rows.row(
                     cx,
-                    "Frame rate",
-                    "Frames per second in the video.",
+                    &tr("Frame rate"),
+                    &tr("Frames per second in the video."),
                     &[CONTROL_WIDTH],
                 ) {
                     let fps = if RATES.contains(&s.fps) { s.fps } else { 30 };
@@ -86,11 +87,11 @@ impl Screen for RecorderScreen {
                         changed = true;
                     }
                 }
-                let tip = format!(
-                    "Higher is sharper but uses more memory while recording, about {} MB a minute.",
-                    s.kbps * 60 / 8 / 1000
+                let tip = lang::format(
+                    "Higher is sharper but uses more memory while recording, about %s MB a minute.",
+                    &[&(s.kbps * 60 / 8 / 1000)],
                 );
-                if let Some(r) = rows.row(cx, "Quality", &tip, &[CONTROL_WIDTH]) {
+                if let Some(r) = rows.row(cx, &tr("Quality"), &tip, &[CONTROL_WIDTH]) {
                     let kbps = if QUALITIES.contains(&s.kbps) {
                         s.kbps
                     } else {
@@ -125,16 +126,16 @@ impl Screen for RecorderScreen {
                     };
                 if let Some(r) = rows.row(
                     cx,
-                    "Game sound",
-                    "How loud the game is in the video compared to what you hear.",
+                    &tr("Game sound"),
+                    &tr("How loud the game is in the video compared to what you hear."),
                     &[CONTROL_WIDTH],
                 ) {
                     volume(cx, r[0], 0, &mut s.game_volume, &mut changed);
                 }
                 if let Some(r) = rows.row(
                     cx,
-                    "Microphone",
-                    "Records your microphone too. Your browser asks for permission the first time.",
+                    &tr("Microphone"),
+                    &tr("Records your microphone too. Your browser asks for permission the first time."),
                     &[CONTROL_WIDTH],
                 ) && ui::switch(cx.p, cx.ui, r[0], s.microphone)
                 {
@@ -142,12 +143,12 @@ impl Screen for RecorderScreen {
                     changed = true;
                 }
                 if s.microphone
-                    && let Some(r) = rows.row(cx, "Microphone volume", "", &[CONTROL_WIDTH])
+                    && let Some(r) = rows.row(cx, &tr("Microphone volume"), "", &[CONTROL_WIDTH])
                 {
                     volume(cx, r[0], 1, &mut s.microphone_volume, &mut changed);
                 }
             },
-            &[toggle, &done],
+            &[&toggle, &done],
             None,
         );
         self.changed |= changed;

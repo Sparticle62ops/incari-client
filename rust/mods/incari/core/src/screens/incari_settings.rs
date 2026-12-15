@@ -4,11 +4,13 @@
 use super::list::List;
 use crate::color::{alpha, mix};
 use crate::icons::Icon;
+use crate::lang::tr;
 use crate::motion;
 use crate::panels;
 use crate::screen::{Cx, Go, Screen};
 use crate::theme::CONTROL_WIDTH;
 use crate::ui;
+use std::rc::Rc;
 
 /// Tall enough for a tile's title and two lines of description.
 const TILE: f32 = 44.0;
@@ -25,54 +27,54 @@ impl Screen for IncariSettings {
         let caption = format!("Incari Client {}", cx.host.build_info().version);
         let recorder = cx.host.recorder();
         let (record_text, record_on) = (
-            crate::recorder::tile_text(recorder.as_ref()),
+            crate::recorder::tile_text(recorder.as_ref()).to_string(),
             recorder.supported(),
         );
         let done = cx.host.translate("gui.done");
         let mut opened: Option<usize> = None;
         let pressed = self.list.draw(
             cx,
-            "Incari Settings",
+            &tr("Incari Settings"),
             &caption,
             true,
             |cx, rows| {
-                rows.heading(cx, "Menus");
-                let tiles: [(Icon, &str, &str, bool); 7] = [
+                rows.heading(cx, &tr("Menus"));
+                let tiles: [(Icon, Rc<str>, String, bool); 7] = [
                     (
                         Icon::Grid,
-                        "Modules",
-                        "Turn modules on and off and change their settings.",
+                        tr("Modules"),
+                        tr("Turn modules on and off and change their settings.").to_string(),
                         true,
                     ),
                     (
                         Icon::Layout,
-                        "Edit HUD",
-                        "Move and resize HUD elements.",
+                        tr("Edit HUD"),
+                        tr("Move and resize HUD elements.").to_string(),
                         true,
                     ),
                     (
                         Icon::Hanger,
-                        "Cosmetics",
-                        "Capes, hats, wings, trails and emotes.",
+                        tr("Cosmetics"),
+                        tr("Capes, hats, wings, trails and emotes.").to_string(),
                         true,
                     ),
                     (
                         Icon::Camera,
-                        "Screenshots",
-                        "View, rename and download screenshots.",
+                        tr("Screenshots"),
+                        tr("View, rename and download screenshots.").to_string(),
                         true,
                     ),
-                    (Icon::Target, "Record Screen", record_text, record_on),
+                    (Icon::Target, tr("Record Screen"), record_text, record_on),
                     (
                         Icon::Chat,
-                        "Incari Chat",
-                        "Friends and messages with Incari players.",
+                        tr("Incari Chat"),
+                        tr("Friends and messages with Incari players.").to_string(),
                         true,
                     ),
                     (
                         Icon::Person,
-                        "Incari Account",
-                        crate::online::account_tile_text(),
+                        tr("Incari Account"),
+                        crate::online::account_tile_text().to_string(),
                         true,
                     ),
                 ];
@@ -88,32 +90,33 @@ impl Screen for IncariSettings {
                         }
                     }
                 }
-                rows.heading(cx, "Settings");
+                rows.heading(cx, &tr("Settings"));
                 let half = (CONTROL_WIDTH / 2.0).floor();
-                let flags: [(&str, &str, Flag); 3] = [
+                let flags: [(Rc<str>, Rc<str>, Flag); 3] = [
                     (
-                        "Copy screenshots",
-                        "Copies each screenshot (F2) to the clipboard too.",
+                        tr("Copy screenshots"),
+                        tr("Copies each screenshot (F2) to the clipboard too."),
                         |p| &mut p.copy_screenshots,
                     ),
                     (
-                        "Show Incari badges",
-                        "Incari's badge beside other signed-in Incari players' names.",
+                        tr("Show Incari badges"),
+                        tr("Incari's badge beside other signed-in Incari players' names."),
                         |p| &mut p.show_badges,
                     ),
                     (
-                        "Usage counts",
-                        "Once a day, sends Incari a random number, the version and the build, \
-                         nothing else. It helps us know how many people play.",
+                        tr("Usage counts"),
+                        tr("Once a day, sends Incari a random number, the version and the build, nothing else. It helps us know how many people play."),
                         |p| &mut p.usage_counts,
                     ),
                 ];
+                // The game's own words, as Java's on/off buttons.
+                let (on_word, off_word) = (cx.host.translate("options.on"), cx.host.translate("options.off"));
                 for (i, (label, tip, flag)) in flags.into_iter().enumerate() {
-                    let Some(r) = rows.row(cx, label, tip, &[half]) else {
+                    let Some(r) = rows.row(cx, &label, &tip, &[half]) else {
                         continue;
                     };
                     let on = *flag(cx.prefs);
-                    if ui::button(cx.p, cx.ui, r[0], if on { "ON" } else { "OFF" }, true) {
+                    if ui::button(cx.p, cx.ui, r[0], if on { &on_word } else { &off_word }, true) {
                         *flag(cx.prefs) = !on;
                         cx.prefs.dirty = true;
                     }
@@ -122,10 +125,10 @@ impl Screen for IncariSettings {
                         let (shows, can) = crate::online::show_my_badge();
                         if let Some(r) = rows.row(
                             cx,
-                            crate::online::SHOW_MY_BADGE,
-                            crate::online::SHOW_MY_BADGE_TIP,
+                            &tr(crate::online::SHOW_MY_BADGE),
+                            &tr(crate::online::SHOW_MY_BADGE_TIP),
                             &[half],
-                        ) && ui::button(cx.p, cx.ui, r[0], if shows { "ON" } else { "OFF" }, can)
+                        ) && ui::button(cx.p, cx.ui, r[0], if shows { &on_word } else { &off_word }, can)
                         {
                             let t = crate::online::with(|o| o.set_show_badge(!shows));
                             crate::online::with(|o| o.forget(t));

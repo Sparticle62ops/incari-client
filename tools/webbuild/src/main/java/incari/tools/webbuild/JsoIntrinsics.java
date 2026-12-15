@@ -1,11 +1,9 @@
 package incari.tools.webbuild;
 
-import org.teavm.ast.InvocationExpr;
 import org.teavm.backend.wasm.BaseWasmFunctionRepository;
 import org.teavm.backend.wasm.TeaVMWasmGCHost;
 import org.teavm.backend.wasm.intrinsics.WasmGCInlineIntrinsic;
 import org.teavm.backend.wasm.intrinsics.WasmGCInlineIntrinsicContext;
-import org.teavm.backend.wasm.model.WasmLocal;
 import org.teavm.backend.wasm.model.WasmType;
 import org.teavm.backend.wasm.model.instruction.WasmConditional;
 import org.teavm.backend.wasm.model.instruction.WasmExternConversionType;
@@ -14,6 +12,8 @@ import org.teavm.backend.wasm.model.instruction.WasmIntBinaryOperation;
 import org.teavm.backend.wasm.model.instruction.WasmIntType;
 import org.teavm.model.MethodReference;
 import org.teavm.model.ValueType;
+import org.teavm.model.Variable;
+import org.teavm.model.instructions.InvokeInstruction;
 import org.teavm.vm.spi.TeaVMHost;
 import org.teavm.vm.spi.TeaVMPlugin;
 
@@ -28,7 +28,7 @@ import org.teavm.vm.spi.TeaVMPlugin;
  * value (WebAssembly's JS API), so an {@code int} in [-2^30, 2^30) goes as one; WebGL's enums,
  * sizes and offsets all fit. Others still take the import.
  *
- * <p>Registered in {@code META-INF/services}, as {@link MathIntrinsics} is. The system property
+ * <p>Registered in {@code META-INF/services}. The system property
  * {@code incari.jsoIntrinsics=false} ({@code -Pteavm.noJsoIntrinsics}) leaves it out, to compare.
  */
 public final class JsoIntrinsics implements TeaVMPlugin {
@@ -57,22 +57,21 @@ public final class JsoIntrinsics implements TeaVMPlugin {
 
         @Override
         public void apply(
-                InvocationExpr invocation, WasmGCInlineIntrinsicContext context, WasmInstructionBuilder builder) {
-            WasmLocal value = context.tempVars().acquire(WasmType.INT32);
-            context.generate(builder, invocation.getArguments().get(0));
-            builder.teeLocal(value);
+                InvokeInstruction invocation, WasmGCInlineIntrinsicContext context, WasmInstructionBuilder builder) {
+            // The argument is a variable (or a constant), so reading it again costs nothing.
+            Variable value = invocation.getArguments().get(0);
+            context.emitLocal(builder, value);
             // value + 2^30 < 2^31 (unsigned) exactly when value is in [-2^30, 2^30).
             builder.i32Const(1 << 30);
             builder.intBinary(WasmIntType.INT32, WasmIntBinaryOperation.ADD);
             builder.i32Const(Integer.MIN_VALUE);
             builder.intBinary(WasmIntType.INT32, WasmIntBinaryOperation.LT_UNSIGNED);
             WasmConditional fits = builder.conditional(WasmType.EXTERN);
-            new WasmInstructionBuilder(fits.getThenBlock())
-                    .getLocal(value)
+            context.emitLocal(new WasmInstructionBuilder(fits.getThenBlock()), value)
                     .i31Ref()
                     .externConvert(WasmExternConversionType.ANY_TO_EXTERN);
-            new WasmInstructionBuilder(fits.getElseBlock()).getLocal(value).call(functions.forStaticMethod(WRAP_INT));
-            context.tempVars().release(value);
+            context.emitLocal(new WasmInstructionBuilder(fits.getElseBlock()), value)
+                    .call(functions.forStaticMethod(WRAP_INT));
         }
     }
 }

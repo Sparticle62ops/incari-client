@@ -6,6 +6,7 @@ import incari.client.ui.Circles;
 import incari.client.ui.Look;
 import incari.client.ui.RoundRects;
 import incari.client.ui.Theme;
+import incari.framework.lang.Lang;
 import incari.online.Cosmetic;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -36,10 +37,22 @@ public final class EmoteWheelScreen extends Screen {
      */
     private final boolean tapped;
 
+    /** The line under the wheel, made with the layout: it names the key, so it's put together once. */
+    private Component hint = Component.empty();
+
     public EmoteWheelScreen() {
-        super(Component.literal("Emotes"));
+        super(Component.literal(Lang.tr("Emotes")));
         this.emotes = IncariOnline.service().wardrobe().emotes();
         this.tapped = !IncariKeys.EMOTE_WHEEL.isDown();
+    }
+
+    @Override
+    protected void init() {
+        String key = IncariKeys.EMOTE_WHEEL.getTranslatedKeyMessage().getString();
+        hint = Component.literal(
+                tapped
+                        ? Lang.format("Click an emote to play it, or press %s to close", key)
+                        : Lang.format("Release %s or click to play", key));
     }
 
     @Override
@@ -55,7 +68,7 @@ public final class EmoteWheelScreen extends Screen {
             double angle = angle(i, count);
             int x = Math.round(cx + (float) Math.sin(angle) * LABEL_RADIUS);
             int y = Math.round(cy - (float) Math.cos(angle) * LABEL_RADIUS);
-            Component name = Component.literal(emotes.get(i).name());
+            Component name = Component.literal(Lang.tr(emotes.get(i).name()));
             int textWidth = font.width(name);
             boolean on = i == hovered;
             if (on) {
@@ -64,14 +77,9 @@ public final class EmoteWheelScreen extends Screen {
             graphics.text(font, name, x - textWidth / 2, y - 4, on ? Theme.ON_ACCENT : Theme.TEXT, false);
         }
         Component middle = hovered >= 0
-                ? Component.literal(emotes.get(hovered).name())
-                : Component.literal(count == 0 ? "No emotes" : "Emotes");
+                ? Component.literal(Lang.tr(emotes.get(hovered).name()))
+                : Component.literal(count == 0 ? Lang.tr("No emotes") : Lang.tr("Emotes"));
         graphics.centeredText(font, middle, (int) cx, (int) cy - 4, hovered >= 0 ? Theme.ACCENT : Theme.MUTED);
-        String key = IncariKeys.EMOTE_WHEEL.getTranslatedKeyMessage().getString();
-        Component hint = Component.literal(
-                tapped
-                        ? "Click an emote to play it, or press " + key + " to close"
-                        : "Release " + key + " or click to play");
         graphics.centeredText(font, hint, (int) cx, (int) (cy + RADIUS + 10), Theme.MUTED);
     }
 

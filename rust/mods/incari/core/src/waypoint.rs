@@ -8,9 +8,11 @@
 //! change them. Files go through `Storage` (relative to `incari/modules/`), the player through
 //! `set_player` (the game side sets it each frame). No game types.
 use crate::framework::system::Storage;
+use crate::lang;
 use crate::paint::Shape;
 use serde_json::Value;
 use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The colours the editor offers, `0xRRGGBB`, in order: each new waypoint takes the next.
@@ -43,7 +45,8 @@ pub const END: &str = "minecraft:the_end";
 pub const SERVER_PREFIX: &str = "server/";
 
 /// The name and colour a death's waypoint gets (WaypointsModule).
-pub const DEATH_NAME: &str = "Death";
+/// In English: translated when the waypoint is made, as the name is then the player's.
+pub const DEATH_NAME: &str = "Death"; // lang
 pub const DEATH_COLOR: u32 = COLORS[0];
 /// Within this many blocks of a death's waypoint, the player has got back to it.
 pub const ARRIVED: f64 = 4.0;
@@ -71,18 +74,18 @@ pub fn shape_key(shape: Shape) -> &'static str {
     }
 }
 
-/// What the editor calls a shape (`Shape.label`).
-pub fn shape_label(shape: Shape) -> &'static str {
+/// What the editor calls a shape (`Shape.label`), in the player's language.
+pub fn shape_label(shape: Shape) -> Rc<str> {
     match shape {
-        Shape::Circle => "Circle",
-        Shape::Square => "Square",
-        Shape::Diamond => "Diamond",
-        Shape::Triangle => "Triangle",
-        Shape::Star => "Star",
-        Shape::Heart => "Heart",
-        Shape::Hexagon => "Hexagon",
-        Shape::Cross => "Cross",
-        Shape::Arrow => "Arrow",
+        Shape::Circle => lang::tr("Circle"),
+        Shape::Square => lang::tr("Square"),
+        Shape::Diamond => lang::tr("Diamond"),
+        Shape::Triangle => lang::tr("Triangle"),
+        Shape::Star => lang::tr("Star"),
+        Shape::Heart => lang::tr("Heart"),
+        Shape::Hexagon => lang::tr("Hexagon"),
+        Shape::Cross => lang::tr("Cross"),
+        Shape::Arrow => lang::tr("Arrow"),
     }
 }
 
@@ -491,10 +494,11 @@ impl Waypoints {
     }
 }
 
-/// "Waypoint 1", or the first number from the count on that no waypoint is called.
+/// "Waypoint 1", or the first number from the count on that no waypoint is called; in the
+/// player's language, as the name is then theirs.
 pub fn next_name(all: &[Waypoint]) -> String {
     (all.len() + 1..)
-        .map(|n| format!("Waypoint {n}"))
+        .map(|n| lang::format("Waypoint %s", &[&n]))
         .find(|name| all.iter().all(|w| w.name != *name))
         .expect("a free number")
 }
@@ -512,23 +516,38 @@ pub fn draft(all: &[Waypoint], x: i32, y: i32, z: i32, dimension: &str) -> Waypo
     )
 }
 
-/// "the Overworld", "the Nether", "the End", or a modded dimension's path ("Deep dark").
+/// "the Overworld", "the Nether", "the End" (in the player's language), or a modded dimension's
+/// path ("Deep dark").
 pub fn dimension_name(dimension: &str) -> String {
     match dimension {
-        OVERWORLD => "the Overworld".into(),
-        NETHER => "the Nether".into(),
-        END => "the End".into(),
-        _ => {
-            let path = dimension
-                .split_once(':')
-                .map_or(dimension, |p| p.1)
-                .replace('_', " ");
-            let mut chars = path.chars();
-            match chars.next() {
-                None => dimension.to_owned(),
-                Some(first) => first.to_uppercase().chain(chars).collect(),
-            }
-        }
+        OVERWORLD => lang::tr("the Overworld").to_string(),
+        NETHER => lang::tr("the Nether").to_string(),
+        END => lang::tr("the End").to_string(),
+        _ => mod_dimension_name(dimension),
+    }
+}
+
+/// "In the Overworld", "In the Nether", "In the End", or in a modded dimension, in the player's
+/// language (WaypointListScreen.inDimension).
+pub fn in_dimension(dimension: &str) -> String {
+    match dimension {
+        OVERWORLD => lang::tr("In the Overworld").to_string(),
+        NETHER => lang::tr("In the Nether").to_string(),
+        END => lang::tr("In the End").to_string(),
+        _ => lang::format("In %s", &[&mod_dimension_name(dimension)]),
+    }
+}
+
+/// A modded dimension's path, as words.
+fn mod_dimension_name(dimension: &str) -> String {
+    let path = dimension
+        .split_once(':')
+        .map_or(dimension, |p| p.1)
+        .replace('_', " ");
+    let mut chars = path.chars();
+    match chars.next() {
+        None => dimension.to_owned(),
+        Some(first) => first.to_uppercase().chain(chars).collect(),
     }
 }
 
@@ -602,8 +621,15 @@ impl DeathWatch {
                 store.remove(last);
             }
             let [x, y, z] = p.block();
-            let mut death =
-                Waypoint::new(DEATH_NAME, x, y, z, &p.dimension, DEATH_COLOR, Shape::Cross);
+            let mut death = Waypoint::new(
+                &lang::tr(DEATH_NAME),
+                x,
+                y,
+                z,
+                &p.dimension,
+                DEATH_COLOR,
+                Shape::Cross,
+            );
             death.death = true;
             // A server's address can be many maps (a network's lobby and its games): there a death
             // is marked for this visit only, never kept in the server's file for the next map.

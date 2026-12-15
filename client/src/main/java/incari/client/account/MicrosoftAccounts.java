@@ -3,6 +3,7 @@ package incari.client.account;
 import com.mojang.logging.LogUtils;
 import incari.client.net.WispServers;
 import incari.client.platform.ClientPlatform;
+import incari.framework.lang.Lang;
 import incari.net.https.HttpsClient;
 import incari.net.msa.MicrosoftAccount;
 import incari.net.msa.MicrosoftEndpoints;
@@ -136,9 +137,11 @@ public final class MicrosoftAccounts {
         return new MicrosoftSignIn(HttpsClient.pinned(transport, MicrosoftEndpoints.HOSTS), System::currentTimeMillis);
     }
 
-    /** How sign-in reaches Microsoft, for the screen: "directly", or the proxy's address. */
+    /** How sign-in reaches Microsoft, said for the screen: directly, or through the proxy's address. */
     public static String route() {
-        return ClientPlatform.get().network().canOpenSockets() ? "directly" : "through " + WispServers.signInProxy();
+        return ClientPlatform.get().network().canOpenSockets()
+                ? Lang.tr("Sign-in goes directly, encrypted end to end.")
+                : Lang.format("Sign-in goes through %s, encrypted end to end.", WispServers.signInProxy());
     }
 
     /** The chat keys for the signed-in account, or null when signed out. */

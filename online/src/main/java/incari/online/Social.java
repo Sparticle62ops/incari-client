@@ -1,5 +1,6 @@
 package incari.online;
 
+import incari.framework.lang.Lang;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -25,11 +26,17 @@ public final class Social {
     /** Who may message the player. */
     public enum MessagesFrom {
         /** Friends, and Incari players on the same server. */
-        EVERYONE("everyone", "Friends and players on your server"),
+        EVERYONE(
+                "everyone", // wire
+                "Friends and players on your server"), // lang
         /** Friends only: the default. */
-        FRIENDS("friends", "Friends only"),
+        FRIENDS(
+                "friends", // wire
+                "Friends only"), // lang
         /** Nobody: messaging is off. */
-        NOBODY("nobody", "Nobody (off)");
+        NOBODY(
+                "nobody", // wire
+                "Nobody (off)"); // lang
 
         final String wire;
         private final String label;
@@ -449,7 +456,12 @@ public final class Social {
     void friend(Friend friend, boolean announce) {
         Friend old = friends.put(friend.fid(), friend);
         if (old == null && announce) {
-            notices.add(new Notice(friend.username(), true, "New friend", friend.username() + " is now your friend."));
+            // Worded in the language of the moment: a notice is shown as it comes.
+            notices.add(new Notice(
+                    friend.username(),
+                    true,
+                    Lang.tr("New friend"),
+                    Lang.format("%s is now your friend.", friend.username())));
         }
         revision++;
     }
@@ -463,7 +475,7 @@ public final class Social {
 
     void request(Request request) {
         if (requests.put(request.rid(), request) == null && request.incoming()) {
-            notices.add(new Notice(request.label(), true, request.label(), "Sent you a friend request"));
+            notices.add(new Notice(request.label(), true, request.label(), Lang.tr("Sent you a friend request")));
         }
         revision++;
     }

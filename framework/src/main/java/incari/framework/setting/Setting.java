@@ -1,5 +1,6 @@
 package incari.framework.setting;
 
+import incari.framework.lang.Lang;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -20,6 +21,9 @@ public abstract class Setting<S extends Setting<S>> {
     private final String id;
     private final String name;
     private String description = "";
+    private String[] descriptionArgs = NO_ARGS;
+
+    private static final String[] NO_ARGS = {};
     private @Nullable BooleanSupplier visible;
     private boolean hidden;
     private final List<Runnable> listeners = new ArrayList<>(1);
@@ -39,19 +43,40 @@ public abstract class Setting<S extends Setting<S>> {
         return id;
     }
 
-    /** The name the settings screen shows. */
+    /** The name the settings screen shows, in the player's language. */
     public final String name() {
-        return name;
+        return Lang.tr(name);
     }
 
-    /** One sentence the settings screen shows as the setting's tooltip; empty for none. */
+    /**
+     * One sentence the settings screen shows as the setting's tooltip, in the player's language;
+     * empty for none.
+     */
     public final String description() {
-        return description;
+        if (descriptionArgs.length == 0) {
+            return Lang.tr(description);
+        }
+        Object[] args = new Object[descriptionArgs.length];
+        for (int i = 0; i < args.length; i++) {
+            args[i] = Lang.tr(descriptionArgs[i]);
+        }
+        return Lang.format(description, args);
     }
 
-    /** Sets the tooltip sentence. */
+    /** Sets the tooltip sentence, in English (it's translated when shown). */
     public final S describedAs(String sentence) {
         this.description = sentence;
+        this.descriptionArgs = NO_ARGS;
+        return self();
+    }
+
+    /**
+     * Sets the tooltip sentence, in English, with Incari's own text put in its {@code %s} ({@link
+     * Lang#format}): the sentence and the arguments are each translated when shown.
+     */
+    public final S describedAs(String sentence, String... args) {
+        this.description = sentence;
+        this.descriptionArgs = args.clone();
         return self();
     }
 

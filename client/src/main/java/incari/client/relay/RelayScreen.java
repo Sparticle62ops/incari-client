@@ -3,6 +3,7 @@ package incari.client.relay;
 import com.mojang.logging.LogUtils;
 import incari.client.platform.ClientPlatform;
 import incari.client.ui.EditedScreen;
+import incari.framework.lang.Lang;
 import incari.net.WebSocketUrl;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -45,14 +46,14 @@ public final class RelayScreen extends Screen {
     private Component message = CommonComponents.EMPTY;
 
     public RelayScreen(Screen parent) {
-        super(Component.literal("Join Shared World"));
+        super(Component.literal(Lang.tr("Join Shared World")));
         this.parent = parent;
     }
 
     /** {@code JoinMultiplayerScreen}: the button to this screen. */
     public static void addButton(LinearLayout row, Screen multiplayerScreen) {
         row.addChild(Button.builder(
-                        Component.literal("Shared..."),
+                        Component.literal(Lang.tr("Shared...")),
                         button -> Minecraft.getInstance().gui.setScreen(new RelayScreen(multiplayerScreen)))
                 .width(ROW_BUTTON)
                 .build());
@@ -100,18 +101,18 @@ public final class RelayScreen extends Screen {
     @Override
     protected void init() {
         int x = this.width / 2 - 100;
-        EditBox relayBox = new EditBox(this.font, x, 70, 200, 20, relay, Component.literal("Relay"));
+        EditBox relayBox = new EditBox(this.font, x, 70, 200, 20, relay, Component.literal(Lang.tr("Relay")));
         relayBox.setMaxLength(256);
         if (relay == null) {
             relayBox.setValue(lastRelay());
         }
         relayBox.setResponder(text -> update());
         relay = this.addRenderableWidget(relayBox);
-        EditBox codeBox = new EditBox(this.font, x, 110, 200, 20, code, Component.literal("World code"));
+        EditBox codeBox = new EditBox(this.font, x, 110, 200, 20, code, Component.literal(Lang.tr("World code")));
         codeBox.setMaxLength(32);
         codeBox.setResponder(text -> update());
         code = this.addRenderableWidget(codeBox);
-        join = this.addRenderableWidget(Button.builder(Component.literal("Join"), button -> join())
+        join = this.addRenderableWidget(Button.builder(Component.literal(Lang.tr("Join")), button -> join())
                 .bounds(x, 150, 98, 20)
                 .build());
         this.addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> onClose())
@@ -132,7 +133,8 @@ public final class RelayScreen extends Screen {
                 && !text(code).isBlank();
         message = supported
                 ? CommonComponents.EMPTY
-                : Component.literal("Shared worlds only work in the browser.").withStyle(ChatFormatting.RED);
+                : Component.literal(Lang.tr("Shared worlds only work in the browser."))
+                        .withStyle(ChatFormatting.RED);
     }
 
     private void join() {
@@ -180,8 +182,8 @@ public final class RelayScreen extends Screen {
         super.extractRenderState(graphics, mouseX, mouseY, a);
         graphics.centeredText(this.font, this.title, this.width / 2, 20, 0xFFFFFFFF);
         int x = this.width / 2 - 100;
-        graphics.text(this.font, Component.literal("Relay (ws:// or wss://)"), x, 58, 0xFFA0A0A0);
-        graphics.text(this.font, Component.literal("World code"), x, 98, 0xFFA0A0A0);
+        graphics.text(this.font, Component.literal(Lang.tr("Relay (ws:// or wss://)")), x, 58, 0xFFA0A0A0);
+        graphics.text(this.font, Component.literal(Lang.tr("World code")), x, 98, 0xFFA0A0A0);
         graphics.centeredText(this.font, message, this.width / 2, 180, 0xFFFFFFFF);
     }
 

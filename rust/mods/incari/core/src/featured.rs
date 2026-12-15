@@ -11,7 +11,7 @@
 use crate::paint::Painter;
 
 /// The label on each featured entry.
-pub const LABEL: &str = "Sponsored";
+pub const LABEL: &str = "Sponsored"; // lang
 
 /// A featured server: what the list calls it and where it is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -61,9 +61,10 @@ pub fn is_saved_copy(name: &str, address: &str, own: bool, entries: &[Entry]) ->
 /// faint accent pill. Its width.
 pub fn draw_label(p: &mut Painter, x: f32, y: f32) -> f32 {
     let accent = p.theme.accent;
-    let width = p.width(LABEL) + 8.0;
+    let label = crate::lang::tr(LABEL);
+    let width = p.width(&label) + 8.0;
     p.round(x, y - 1.0, width, 10.0, 3.0, accent & 0x40FF_FFFF);
-    p.text(LABEL, x + 4.0, y, accent, false);
+    p.text(&label, x + 4.0, y, accent, false);
     width
 }
 

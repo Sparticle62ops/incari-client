@@ -1,5 +1,6 @@
 package incari.client.online;
 
+import incari.framework.lang.Lang;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
@@ -12,18 +13,18 @@ final class SignInScreen extends FormScreen {
     private @Nullable EditBox password;
 
     SignInScreen(Screen parent) {
-        super("Sign In", parent);
+        super(Lang.tr("Sign In"), parent);
     }
 
     @Override
     protected void build() {
-        username = usernameField("Incari username");
-        password = passwordField("Password");
+        username = usernameField(Lang.tr("Incari username"));
+        password = passwordField(Lang.tr("Password"));
         statusLine();
         row(
-                new String[] {CommonComponents.GUI_CANCEL.getString(), "Sign In"},
+                new String[] {CommonComponents.GUI_CANCEL.getString(), Lang.tr("Sign In")},
                 new Runnable[] {this::onClose, this::signIn});
-        button("Forgot Password", () -> show(new ForgotPasswordScreen(parent)));
+        button(Lang.tr("Forgot Password"), () -> show(new ForgotPasswordScreen(parent)));
         onSubmit(this::signIn);
         setInitialFocus(username.getValue().isEmpty() ? username : password);
     }
@@ -35,10 +36,10 @@ final class SignInScreen extends FormScreen {
             return;
         }
         if (name.getValue().isEmpty() || secret.getValue().isEmpty()) {
-            problem("Type your username and password.");
+            problem(Lang.tr("Type your username and password."));
             return;
         }
-        sending("Signing in...");
+        sending(Lang.tr("Signing in..."));
         online.signIn(name.getValue(), secret.getValue(), result -> {
             if (answered(result)) {
                 show(parent);

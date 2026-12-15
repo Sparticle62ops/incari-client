@@ -4,6 +4,7 @@ import incari.client.settings.ClientSettings;
 import incari.client.ui.EditedScreen;
 import incari.client.ui.Theme;
 import incari.client.ui.Ui;
+import incari.framework.lang.Lang;
 import java.util.List;
 import java.util.Objects;
 import net.minecraft.client.Minecraft;
@@ -29,9 +30,6 @@ import org.jspecify.annotations.Nullable;
  * there. Render thread.
  */
 public final class Reconnect {
-
-    private static final Component RECONNECT = Component.literal("Reconnect");
-    private static final Component AUTO_OFF = Component.literal("Auto Reconnect: Off");
 
     /** The disconnection screen the countdown is for; a new one starts it again. */
     private static @Nullable Screen counting;
@@ -60,7 +58,7 @@ public final class Reconnect {
         }
         AbstractWidget back = widgets.getLast();
         int y = back.getY() + back.getHeight() + Theme.GAP;
-        Button reconnect = Ui.button(RECONNECT, back.getWidth(), () -> join(join));
+        Button reconnect = Ui.button(Component.literal(Lang.tr("Reconnect")), back.getWidth(), () -> join(join));
         reconnect.setPosition(back.getX(), y);
         edited.add(reconnect);
         AutoButton auto = new AutoButton(screen, join, back.getWidth());
@@ -78,7 +76,11 @@ public final class Reconnect {
     }
 
     private static Component countdownLabel(int seconds) {
-        return Component.literal("Auto Reconnect: " + seconds + "s");
+        return Component.literal(Lang.format("Auto Reconnect: %ss", seconds));
+    }
+
+    private static Component autoOff() {
+        return Component.literal(Lang.tr("Auto Reconnect: Off"));
     }
 
     /** The switch, its label counting down while it's on. */
@@ -92,7 +94,7 @@ public final class Reconnect {
         private boolean fired;
 
         AutoButton(Screen screen, ServerConnections.Join join, int width) {
-            super(0, 0, width, Theme.CONTROL_HEIGHT, AUTO_OFF, Reconnect::toggle, DEFAULT_NARRATION);
+            super(0, 0, width, Theme.CONTROL_HEIGHT, autoOff(), Reconnect::toggle, DEFAULT_NARRATION);
             this.screen = screen;
             this.join = join;
             this.shown = -1;
@@ -126,7 +128,7 @@ public final class Reconnect {
             }
             if (seconds != shown) {
                 shown = seconds;
-                setMessage(seconds < 0 ? AUTO_OFF : countdownLabel(seconds));
+                setMessage(seconds < 0 ? autoOff() : countdownLabel(seconds));
             }
         }
     }

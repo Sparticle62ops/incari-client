@@ -13,8 +13,12 @@ dependencies {
     compileOnly(libs.teavm.classlib)
     compileOnly(libs.teavm.jso)
     compileOnly(libs.teavm.jso.impl)
+    // PendingTypes keeps large sets in hppc's IntHashSet (TeaVM's relocated copy).
+    // Not transitive: these name the originals as dependencies, which TeaVM's jars don't contain, so
+    // a copied file still importing com.carrotsearch or org.mozilla must fail here, not in the build.
+    compileOnly("org.teavm:teavm-relocated-libs-hppc:${libs.versions.teavm.get()}") { isTransitive = false }
     // The JSO generator's JavaScript bodies are Rhino trees (TeaVM's relocated copy).
-    compileOnly("org.teavm:teavm-relocated-libs-rhino:${libs.versions.teavm.get()}")
+    compileOnly("org.teavm:teavm-relocated-libs-rhino:${libs.versions.teavm.get()}") { isTransitive = false }
 
     // Class library fixes run on the JVM in the tests, checked against the JDK's own behaviour.
     testImplementation(libs.teavm.classlib)

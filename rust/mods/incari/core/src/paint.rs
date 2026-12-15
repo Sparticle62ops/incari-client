@@ -622,7 +622,9 @@ pub fn fit<'t>(measure: &dyn Measure, text: &'t str, width: f32) -> std::borrow:
     format!("{}{ELLIPSIS}", text[..end].trim_end()).into()
 }
 
-/// `text` wrapped at spaces to `width`, at most `max_lines` lines.
+/// `text` wrapped at spaces to `width`, at most `max_lines` lines. A word wider than a line is
+/// broken between characters, as the game's `StringSplitter` does: Chinese and Japanese write
+/// a sentence without spaces, so it is one "word".
 pub fn wrap(measure: &dyn Measure, text: &str, width: f32, max_lines: usize) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     for paragraph in text.split('\n') {
@@ -639,6 +641,15 @@ pub fn wrap(measure: &dyn Measure, text: &str, width: f32, max_lines: usize) -> 
             } else {
                 line = candidate;
             }
+            while measure.width(&line) > width {
+                let at = split_at(measure, &line, width);
+                if at == line.len() {
+                    // One character wider than the line: it stays, alone.
+                    break;
+                }
+                let rest = line.split_off(at);
+                lines.push(std::mem::replace(&mut line, rest));
+            }
         }
         lines.push(line);
     }
@@ -650,6 +661,20 @@ pub fn wrap(measure: &dyn Measure, text: &str, width: f32, max_lines: usize) -> 
         }
     }
     lines
+}
+
+/// Where to break a line too wide for `width`: after as many characters as fit, and at least
+/// one, so a line always gets shorter.
+fn split_at(measure: &dyn Measure, line: &str, width: f32) -> usize {
+    let mut chars = line.char_indices().map(|(i, c)| i + c.len_utf8());
+    let mut end = chars.next().unwrap_or(line.len());
+    for next in chars {
+        if measure.width(&line[..next]) > width {
+            break;
+        }
+        end = next;
+    }
+    end
 }
 
 /// A rounded square's corner image: 0 filled, 1 its one-pixel ring, 2 its soft shadow.
@@ -873,6 +898,17 @@ pub(crate) mod tests {
             2,
         );
         assert_eq!(lines, ["Sprint and sneak", "without holding t..."]);
+    }
+
+    #[test]
+    fn a_sentence_without_spaces_breaks_between_characters() {
+        // 6 per character: four to a 24-wide line.
+        let lines = wrap(&Mono, "キーを押さずにダッシュ", 24.0, 5);
+        assert_eq!(lines, ["キーを押", "さずにダ", "ッシュ"]);
+        let lines = wrap(&Mono, "FPS 毎秒の描画フレーム数", 24.0, 5);
+        assert_eq!(lines, ["FPS", "毎秒の描", "画フレー", "ム数"]);
+        // No room even for one character: one a line, never stuck.
+        assert_eq!(wrap(&Mono, "漢字", 1.0, 5), ["漢", "字"]);
     }
 
     #[test]

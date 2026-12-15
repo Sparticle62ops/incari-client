@@ -3,6 +3,7 @@
 //! the repository to get it. FormScreen's shape: one glass panel in the middle, 236 wide inside.
 use super::confirm_link::{Answer, ConfirmLink};
 use crate::host_extras::HostExtras;
+use crate::lang;
 use crate::panels;
 use crate::screen::{Cx, Go, Screen};
 use crate::theme::{CONTROL_HEIGHT, GAP as THEME_GAP};
@@ -14,7 +15,7 @@ const LINE: f32 = 10.0;
 const GAP: f32 = 6.0;
 
 pub struct ReleaseNotes {
-    title: String,
+    version: String,
     notes: Vec<String>,
     /// The built-in repository (never the service's: ADR 0060).
     repository: String,
@@ -30,7 +31,7 @@ impl ReleaseNotes {
         extras: Box<dyn HostExtras>,
     ) -> Self {
         Self {
-            title: format!("Incari Client {version} is out"),
+            version: version.to_owned(),
             notes,
             repository: repository.to_owned(),
             extras,
@@ -65,7 +66,7 @@ impl Screen for ReleaseNotes {
             }
             *cursor += GAP - 2.0;
         };
-        text(cx, "What's new:", th.muted, &mut cursor);
+        text(cx, &lang::tr("What's new:"), th.muted, &mut cursor);
         for note in &self.notes {
             text(cx, &format!("\u{2022} {note}"), th.text, &mut cursor);
         }
@@ -83,7 +84,8 @@ impl Screen for ReleaseNotes {
             panel_height,
             1.0,
         );
-        cx.p.centered(&self.title, w / 2.0, top + PADDING, th.text, true);
+        let title = lang::format("Incari Client %s is out", &[&self.version]);
+        cx.p.centered(&title, w / 2.0, top + PADDING, th.text, true);
         let base = top + PADDING + LINE + GAP;
         for (line, color, y) in &lines {
             cx.p.text(line, left, base + y, *color, false);
@@ -94,7 +96,7 @@ impl Screen for ReleaseNotes {
             cx.p,
             cx.ui,
             [left, by, each, CONTROL_HEIGHT],
-            "Get It on GitHub",
+            &lang::tr("Get It on GitHub"),
             true,
         ) {
             self.confirm = Some(ConfirmLink::new(self.repository.clone()));

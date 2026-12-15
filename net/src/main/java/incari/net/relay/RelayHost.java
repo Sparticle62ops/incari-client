@@ -1,5 +1,6 @@
 package incari.net.relay;
 
+import incari.net.NetText;
 import incari.platform.api.net.NetConnection;
 import incari.platform.api.net.PlatformNetwork;
 import incari.platform.api.rtc.IceServer;
@@ -120,7 +121,7 @@ public final class RelayHost implements NetConnection.Listener {
         }
         long now = clock.getAsLong();
         if (code == null && now > deadline) {
-            stop("The relay didn't give the world a code");
+            stop(NetText.format("The relay didn't give the world a code"));
             return;
         }
         for (Guest guest : new ArrayList<>(connecting.values())) {
@@ -135,7 +136,7 @@ public final class RelayHost implements NetConnection.Listener {
         }
         stopped = true;
         for (Guest guest : new ArrayList<>(connecting.values())) {
-            guest.fail("The host stopped sharing");
+            guest.fail(NetText.format("The host stopped sharing"));
         }
         closeSocket();
     }
@@ -158,7 +159,7 @@ public final class RelayHost implements NetConnection.Listener {
         try {
             message = RelayPackets.read(in);
         } catch (IndexOutOfBoundsException | DecoderException e) {
-            stop("The relay sent something unreadable");
+            stop(NetText.format("The relay sent something unreadable"));
             return;
         }
         listener.trace("heard " + message.getClass().getSimpleName());
@@ -181,13 +182,13 @@ public final class RelayHost implements NetConnection.Listener {
         } else if (message instanceof RelayPackets.ClientDone done) {
             Guest guest = connecting.get(done.clientId());
             if (guest != null && !done.success()) {
-                guest.fail("The guest's side failed");
+                guest.fail(NetText.format("The guest's side failed"));
             }
         } else if (message instanceof RelayPackets.Refusal refusal) {
             stop(
                     refusal.code() == 0x01
-                            ? "The relay runs a different version (" + refusal.message() + ")"
-                            : "The relay refused: " + refusal.message());
+                            ? NetText.format("The relay runs a different version (%s)", refusal.message())
+                            : NetText.format("The relay refused: %s", refusal.message()));
         }
     }
 
@@ -195,7 +196,10 @@ public final class RelayHost implements NetConnection.Listener {
     public void closed(@Nullable Throwable cause) {
         listener.trace("the relay's connection closed" + (cause == null ? "" : ": " + cause.getMessage()));
         if (!stopped) {
-            stop(cause == null ? "The relay closed the connection" : "Couldn't reach the relay: " + cause.getMessage());
+            stop(
+                    cause == null
+                            ? NetText.format("The relay closed the connection")
+                            : NetText.format("Couldn't reach the relay: %s", String.valueOf(cause.getMessage())));
         }
     }
 
@@ -256,7 +260,7 @@ public final class RelayHost implements NetConnection.Listener {
                 sendCandidates();
             }
             if (now > deadline) {
-                fail("Timed out connecting");
+                fail(NetText.format("Timed out connecting"));
             }
         }
 
@@ -277,7 +281,7 @@ public final class RelayHost implements NetConnection.Listener {
             } catch (RuntimeException e) {
                 // A guest's text that can't be read fails that guest only, never the world's
                 // sharing (or the frame it arrived in: this runs in the platform's event poll).
-                fail("The guest sent something unreadable");
+                fail(NetText.format("The guest sent something unreadable"));
             }
         }
 
@@ -299,7 +303,7 @@ public final class RelayHost implements NetConnection.Listener {
         @Override
         public void stateChanged(String state) {
             if ("failed".equals(state) && connecting.containsKey(id)) {
-                fail("Couldn't connect the host and the guest");
+                fail(NetText.format("Couldn't connect the host and the guest"));
             }
         }
 
@@ -392,7 +396,7 @@ public final class RelayHost implements NetConnection.Listener {
             } else {
                 Guest guest = connecting.get(guestId);
                 if (guest != null) {
-                    guest.fail("The guest's channel closed");
+                    guest.fail(NetText.format("The guest's channel closed"));
                 }
             }
         }

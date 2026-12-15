@@ -47,6 +47,12 @@ browser (`CanvasFonts`: glyphs drawn white, alpha read back; coverage from the `
 Glyphs are drawn at the GUI scale so they stay sharp, and again on a scale change. Resource packs'
 TrueType fonts now work in the browser too.
 
+Red Hat Display has Latin only. The font list (`font/default.json`) goes on: `fallback.ttf`
+(Inter, cut to the Cyrillic, Greek, accented Latin and symbols the game's languages need, about
+1,000 letters, 47 KB gzip; sized as the Inter theme), then the game's own fonts (Unifont for CJK,
+Arabic, Hebrew, Thai...). So every language reads with no setting. The game's pixel font (Theme)
+turns the fallback off too.
+
 ### Screens
 
 - **Title** (`TitleLook`, two hooks; `TitleScreen` stays the class): wordmark and icon buttons on the

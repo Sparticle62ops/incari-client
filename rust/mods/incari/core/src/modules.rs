@@ -6,15 +6,9 @@ use crate::framework::module::{Category, Module};
 use crate::framework::setting::{self as s, Shown};
 use crate::input::Key;
 
-/// A module with its toggle key described as the Java one's: "Turns <name> on and off."
+/// A module (`Module::new` describes its toggle key as the Java one's: "Turns %s on and off.").
 macro_rules! module {
-    ($id:literal, $name:literal, $description:literal, $category:expr) => {{
-        let mut m = Module::new($id, $name, $description, $category);
-        if let Some(toggle) = m.settings.get_mut("toggle") {
-            toggle.description = concat!("Turns ", $name, " on and off.");
-        }
-        m
-    }};
+    ($id:literal, $name:literal, $description:literal, $category:expr) => {{ Module::new($id, $name, $description, $category) }};
 }
 
 /// Hold or Toggle: Toggle Sprint's sneak key, and Freelook's and Zoom's keys.
@@ -191,14 +185,22 @@ fn pixels(v: f64) -> String {
 }
 
 fn blocks(v: f64) -> String {
-    format!("{} blocks", v.round() as i64)
+    crate::lang::format("%s blocks", &[&(v.round() as i64)])
 }
 
 /// Reach Display's "Hide after": "Never" or "3 s".
 fn seconds_or_never(v: f64) -> String {
     match v.round() as i64 {
-        0 => "Never".into(),
+        0 => crate::lang::tr("Never").to_string(),
         n => format!("{n} s"),
+    }
+}
+
+/// Replay's storage limit, in steps of 50 MB: "No limit" or "500 MB".
+fn replay_limit(v: f64) -> String {
+    match v.round() as i64 {
+        0 => crate::lang::tr("No limit").to_string(),
+        n => crate::lang::format("%s MB", &[&(n * 50)]),
     }
 }
 
@@ -210,7 +212,7 @@ fn clock(v: f64) -> String {
 /// The minimap's zoom as "96 blocks across".
 fn blocks_across(v: f64) -> String {
     let level = (v.round() as usize).clamp(1, ZOOMS.len());
-    format!("{} blocks across", ZOOMS[level - 1])
+    crate::lang::format("%s blocks across", &[&ZOOMS[level - 1]])
 }
 
 /// Zoom's amount: "4x", "2.5x" (Java's `Double.toString` for a fraction).
@@ -264,6 +266,8 @@ pub fn all() -> Vec<Module> {
         short_items(),
         weather_changer(),
         fullbright(),
+        no_fog(),
+        motion_blur(),
         custom_sky(),
         block_outline(),
         hit_color(),
@@ -276,6 +280,7 @@ pub fn all() -> Vec<Module> {
         no_render(),
         waypoints(),
         schematics(),
+        replay(),
         shulker_tooltips(),
     ]
 }
@@ -922,6 +927,31 @@ fn fullbright() -> Module {
     )
 }
 
+fn no_fog() -> Module {
+    module!(
+        "nofog",
+        "No Fog",
+        "No fog in the air: see as far as your render distance.",
+        Category::Visual
+    )
+}
+
+fn motion_blur() -> Module {
+    module!(
+        "motionblur",
+        "Motion Blur",
+        "Blurs the world as you turn and move. Costs some frame rate.",
+        Category::Visual
+    )
+    .setting(
+        s::int("strength", "Strength", 10, 100, 50)
+            .formatted(percent)
+            .described(
+                "How long the smear is: at 100% it covers the whole movement of a frame at 60 fps.",
+            ),
+    )
+}
+
 fn custom_sky() -> Module {
     module!(
         "customsky",
@@ -1225,6 +1255,126 @@ fn waypoints() -> Module {
     )
 }
 
+fn replay() -> Module {
+    module!(
+        "replay",
+        "Replay",
+        "Record what you play and watch it again from any angle.",
+        Category::Utility
+    )
+    .setting(s::key("record", "Record key", Key::Keyboard(64)).described(
+        "Starts recording the world you're in, from now. Press again to stop and save.",
+    ))
+    .setting(
+        s::bool("servers", "Record servers on join", false)
+            .described("Starts recording by itself as you join a server."),
+    )
+    .setting(
+        s::bool("singleplayer", "Record singleplayer on join", false)
+            .described("Starts recording by itself as you open a singleplayer world."),
+    )
+    .setting(
+        s::int("limit", "Storage limit", 0, 40, 10)
+            .formatted(replay_limit)
+            .described(
+                "When a recording ends, the oldest replays past this are deleted. Replays you named or marked are kept.",
+            ),
+    )
+    .setting(
+        s::int("skip", "Jump by (seconds)", 1, 60, 10)
+            .described("How far the back and forward keys jump while watching."),
+    )
+    .setting(
+        s::key("pause", "Play/pause key", Key::Keyboard(19))
+            .described("Pauses or plays the replay you're watching."),
+    )
+    .setting(
+        s::key("back", "Back key", Key::Keyboard(80))
+            .described("Jumps back in the replay you're watching."),
+    )
+    .setting(
+        s::key("forward", "Forward key", Key::Keyboard(79))
+            .described("Jumps forward in the replay you're watching."),
+    )
+    .setting(
+        s::key("faster", "Faster key", Key::Keyboard(82))
+            .described("Plays the replay you're watching faster, up to 8x."),
+    )
+    .setting(
+        s::key("slower", "Slower key", Key::Keyboard(81))
+            .described("Plays the replay you're watching slower, down to 0.25x."),
+    )
+    .setting(
+        s::key("timeline", "Timeline key", Key::Keyboard(21)).described(
+            "Opens the timeline: jump with the mouse, edit markers and the camera path.",
+        ),
+    )
+    .setting(
+        s::key("marker", "Marker key", Key::Keyboard(16)).described(
+            "Marks the moment, while recording or watching, to find it on the timeline.",
+        ),
+    )
+    .setting(
+        s::key("players", "Players key", Key::Keyboard(5))
+            .described("Lists the replay's players: watch from one, or hide them."),
+    )
+    .setting(
+        s::key("roll-right", "Roll clockwise key", Key::Keyboard(13))
+            .described("Tilts the camera clockwise while held."),
+    )
+    .setting(
+        s::key("roll-left", "Roll counterclockwise key", Key::Keyboard(15))
+            .described("Tilts the camera counterclockwise while held."),
+    )
+    .setting(
+        s::key("roll-reset", "Level camera key", Key::Keyboard(14))
+            .described("Levels the camera again."),
+    )
+    .setting(
+        s::key("light", "Light key", Key::Keyboard(29))
+            .described("Lights the replay as by day, caves and nights too."),
+    )
+    .setting(
+        s::key("camera-keyframe", "Camera keyframe key", Key::Keyboard(12)).described(
+            "Adds a camera keyframe where you are; the path's cursor then moves on 3 seconds.",
+        ),
+    )
+    .setting(
+        s::key("time-keyframe", "Time keyframe key", Key::Keyboard(24))
+            .described("Adds a time keyframe: the path shows this moment of the replay there."),
+    )
+    .setting(
+        s::key("play-path", "Play path key", Key::Keyboard(40))
+            .described("Plays the camera path from its start, or stops it."),
+    )
+    .setting(
+        s::key("preview", "Show path key", Key::Keyboard(11))
+            .described("Shows or hides the camera path as a line in the world."),
+    )
+    .setting(
+        s::key("smooth", "Smooth path key", Key::Keyboard(18))
+            .described("Switches the camera path between curves and straight lines."),
+    )
+    .setting(
+        s::action("open", "Saved replays", "Open")
+            .described("Lists your replays, to watch, download or delete."),
+    )
+    .element(HudElement::text(
+        "recording",
+        "Recording light",
+        Anchor::TopLeft,
+        4,
+        4,
+    ))
+    .element(HudElement::new(
+        "timeline",
+        "Timeline",
+        Anchor::Bottom,
+        0,
+        6,
+    ))
+}
+
 fn schematics() -> Module {
     // Java shows Place, Turn, Mirror and Unload only while a schematic is loaded, which no setting
     // says: they show always here, and the game side ignores them with none loaded.
@@ -1395,12 +1545,12 @@ mod tests {
 
     #[test]
     fn has_every_java_module() {
-        assert_eq!(all().len(), 36, "Features.all registers 36");
+        assert_eq!(all().len(), 39, "Features.all registers 39");
         let theme = all().into_iter().find(|m| m.id == "theme").unwrap();
         assert!(theme.always_on);
         let fps = all().into_iter().find(|m| m.id == "fpsdisplay").unwrap();
         assert_eq!(
-            fps.settings.get("toggle").unwrap().description,
+            fps.settings.get("toggle").unwrap().description_tr(),
             "Turns FPS Display on and off."
         );
     }

@@ -14,7 +14,7 @@ import java.util.zip.ZipFile;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The shader files in the game's jar, named the way the game names them at run time: a stage by
+ * The shader files in the game's jar, and Incari's own in Incari's pack, named the way the game names them at run time: a stage by
  * the file's id without extension ({@code minecraft:core/gui}), an include by its file name under
  * {@code shaders/include} ({@code minecraft:globals.glsl}), a post effect by its file name under
  * {@code post_effect} ({@code minecraft:blur}).
@@ -37,10 +37,50 @@ final class GameShaderFiles {
                 }
             }
         }
+        files.addIncariPack();
         return files;
     }
 
+    /**
+     * Incari's own shaders, from Incari's pack on the class path ({@code IncariPack}): listed in
+     * its {@code files.txt}, since a class path can't be listed.
+     */
+    private void addIncariPack() throws IOException {
+        String root = "/incari-pack/";
+        try (InputStream list = GameShaderFiles.class.getResourceAsStream(root + "files.txt")) {
+            if (list == null) {
+                throw new IOException("Incari's pack isn't on the class path");
+            }
+            for (String line : new String(list.readAllBytes(), StandardCharsets.UTF_8)
+                    .lines()
+                    .toList()) {
+                String entry = line.trim();
+                if (entry.isEmpty() || entry.startsWith("#")) {
+                    continue;
+                }
+                // "<path> = <file>": the file is served at the path (Incari's shaders are kept as
+                // .frag/.vert, never in the game's .fsh/.vsh, and served as the game names them).
+                int equals = entry.indexOf('=');
+                String path = equals < 0 ? entry : entry.substring(0, equals).trim();
+                String file = equals < 0 ? entry : entry.substring(equals + 1).trim();
+                try (InputStream in = GameShaderFiles.class.getResourceAsStream(root + file)) {
+                    if (in == null) {
+                        throw new IOException("Incari's pack lists " + file + ", which isn't there");
+                    }
+                    add(path, new String(in.readAllBytes(), StandardCharsets.UTF_8));
+                }
+            }
+        }
+    }
+
     private void add(String name, ZipFile jar, ZipEntry entry) throws IOException {
+        // Only shaders and post effects are read: the jar holds thousands of other files.
+        if (name.startsWith("assets/") && (name.contains("/shaders/") || name.contains("/post_effect/"))) {
+            add(name, text(jar, entry));
+        }
+    }
+
+    private void add(String name, String text) {
         // assets/<namespace>/<path>
         String[] parts = name.split("/", 3);
         if (parts.length < 3 || !parts[0].equals("assets")) {
@@ -49,13 +89,13 @@ final class GameShaderFiles {
         String namespace = parts[1];
         String path = parts[2];
         if (path.startsWith("shaders/include/") && path.endsWith(".glsl")) {
-            includes.put(namespace + ":" + path.substring("shaders/include/".length()), text(jar, entry));
+            includes.put(namespace + ":" + path.substring("shaders/include/".length()), text);
         } else if (path.startsWith("shaders/") && path.endsWith(".vsh")) {
-            vertex.put(namespace + ":" + strip(path, "shaders/", ".vsh"), text(jar, entry));
+            vertex.put(namespace + ":" + strip(path, "shaders/", ".vsh"), text);
         } else if (path.startsWith("shaders/") && path.endsWith(".fsh")) {
-            fragment.put(namespace + ":" + strip(path, "shaders/", ".fsh"), text(jar, entry));
+            fragment.put(namespace + ":" + strip(path, "shaders/", ".fsh"), text);
         } else if (path.startsWith("post_effect/") && path.endsWith(".json")) {
-            postEffects.put(namespace + ":" + strip(path, "post_effect/", ".json"), text(jar, entry));
+            postEffects.put(namespace + ":" + strip(path, "post_effect/", ".json"), text);
         }
     }
 

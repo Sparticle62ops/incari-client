@@ -35,15 +35,20 @@ impl Slot {
         }
     }
 
-    /// What the wardrobe's tab says.
-    pub fn label(self) -> &'static str {
+    /// What the wardrobe's tab says, in the player's language.
+    pub fn label(self) -> std::rc::Rc<str> {
+        crate::lang::tr(self.english())
+    }
+
+    /// What the wardrobe's tab says, in English (the key of its translation).
+    pub fn english(self) -> &'static str {
         match self {
-            Slot::Cape => "Capes",
-            Slot::Hat => "Hats",
-            Slot::Back => "Wings & Back",
-            Slot::Nametag => "Name Tags",
-            Slot::Trail => "Trails",
-            Slot::Emote => "Emotes",
+            Slot::Cape => "Capes",        // lang
+            Slot::Hat => "Hats",          // lang
+            Slot::Back => "Wings & Back", // lang
+            Slot::Nametag => "Name Tags", // lang
+            Slot::Trail => "Trails",      // lang
+            Slot::Emote => "Emotes",      // lang
         }
     }
 
@@ -64,10 +69,17 @@ pub struct Cosmetic {
     /// `<slot>.<name>`; never changes.
     pub id: &'static str,
     pub slot: Slot,
-    /// What the wardrobe calls it.
+    /// What the wardrobe calls it, in English: shown through [`Cosmetic::name_tr`].
     pub name: &'static str,
     /// Whether every account owns it.
     pub free: bool,
+}
+
+impl Cosmetic {
+    /// What the wardrobe calls it, in the player's language.
+    pub fn name_tr(&self) -> std::rc::Rc<str> {
+        crate::lang::tr(self.name)
+    }
 }
 
 const fn free(id: &'static str, slot: Slot, name: &'static str) -> Cosmetic {

@@ -18,10 +18,10 @@ import org.jspecify.annotations.Nullable;
 public final class PotatoGraphics {
 
     /**
-     * The preset's name. The game shows a preset's translation key, and a key with no translation
-     * shows as itself; Incari has no language files yet.
+     * The preset's name. The game shows a preset's translation key, translated from Incari's
+     * language files too (so marked {@code // lang}), and a key with no translation shows as itself.
      */
-    public static final String KEY = "Potato";
+    public static final String KEY = "Potato"; // lang
 
     private PotatoGraphics() {}
 

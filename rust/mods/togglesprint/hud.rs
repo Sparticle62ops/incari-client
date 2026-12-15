@@ -15,7 +15,9 @@ fn incari_togglesprint_hud(
         }
         let shown = keys.status(s.choice("sprint"), s.choice("sneak"));
         // In the HUD editor with nothing latched, the longest common line.
-        let text = shown.or(canvas.editing.then_some(m::SPRINTING_TOGGLED))?;
+        let english = shown.or(canvas.editing.then_some(m::SPRINTING_TOGGLED))?;
+        // Hot path: a cached look-up, no allocation.
+        let text = &*incari_core::lang::tr(english);
         let argb = if s.bool("custom-color") {
             s.color("color") | 0xFF00_0000
         } else {

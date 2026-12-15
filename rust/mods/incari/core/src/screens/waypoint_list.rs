@@ -9,6 +9,7 @@ use crate::client::HostFiles;
 use crate::color::alpha;
 use crate::draw::{Rect, intersect};
 use crate::icons::Icon;
+use crate::lang::{self, tr};
 use crate::paint::{Painter, Shape};
 use crate::panels;
 use crate::screen::{Cx, Go, Screen};
@@ -24,8 +25,8 @@ const BUTTON: f32 = 16.0;
 const SCROLL_STEP: f32 = 24.0;
 /// How long a bin waits for its second click, in milliseconds.
 const CONFIRM_MILLIS: f64 = 3000.0;
-const NEW: &str = "New waypoint";
-const TOOLTIPS: [&str; 4] = ["Hide it", "Show it", "Edit", "Delete"];
+const NEW: &str = "New waypoint"; // lang
+const TOOLTIPS: [&str; 4] = ["Hide it", "Show it", "Edit", "Delete"]; // lang
 
 /// A line of the list: a dimension's heading, or a waypoint's row with its second line.
 enum Line {
@@ -39,8 +40,8 @@ pub struct WaypointList {
     scroll: f32,
     content: f32,
     lines: Vec<Line>,
-    /// The waypoints' revision and the query the lines were made for.
-    made: Option<(u64, String)>,
+    /// The waypoints' revision, the language's generation and the query the lines were made for.
+    made: Option<(u64, u64, String)>,
     /// Bins waiting for their second click: the waypoint, and until when.
     confirming: Vec<(u64, f64)>,
 }
@@ -52,7 +53,7 @@ impl WaypointList {
 
     /// The lines again, from the waypoints as they are now.
     fn rebuild(&mut self, all: &[Waypoint], revision: u64) {
-        self.made = Some((revision, self.query.clone()));
+        self.made = Some((revision, lang::generation(), self.query.clone()));
         self.lines.clear();
         let player = waypoint::player();
         let here = player
@@ -92,10 +93,8 @@ impl WaypointList {
         for w in elsewhere {
             if dimension != Some(w.dimension.as_str()) {
                 dimension = Some(&w.dimension);
-                self.lines.push(Line::Heading(format!(
-                    "In {}",
-                    waypoint::dimension_name(&w.dimension)
-                )));
+                self.lines
+                    .push(Line::Heading(waypoint::in_dimension(&w.dimension)));
             }
             self.lines.push(Line::Row {
                 id: w.id(),
@@ -136,18 +135,18 @@ impl Screen for WaypointList {
         if self
             .made
             .as_ref()
-            .is_none_or(|(r, q)| *r != revision || *q != self.query)
+            .is_none_or(|(r, g, q)| *r != revision || *g != lang::generation() || *q != self.query)
         {
             self.rebuild(&all, revision);
         }
         let player = waypoint::player();
 
         // The title and the count.
-        cx.p.text("Waypoints", px + PADDING, py + PADDING, th.text, false);
+        cx.p.text(&tr("Waypoints"), px + PADDING, py + PADDING, th.text, false);
         let count = if all.len() == 1 {
-            "1 waypoint".to_owned()
+            tr("1 waypoint").to_string()
         } else {
-            format!("{} waypoints", all.len())
+            lang::format("%s waypoints", &[&all.len()])
         };
         let cw = cx.p.width(&count);
         cx.p.text(
@@ -160,13 +159,14 @@ impl Screen for WaypointList {
 
         // Search, and New waypoint.
         let top = py + PADDING + 14.0;
-        let new_w = 24.0 + cx.p.width(NEW) + 10.0;
+        let new = tr(NEW);
+        let new_w = 24.0 + cx.p.width(&new) + 10.0;
         let new_r = [px + pw - PADDING - new_w, top, new_w, CONTROL_HEIGHT];
         if ui::menu_button(
             cx.p,
             cx.ui,
             new_r,
-            NEW,
+            &new,
             Some(Icon::Plus),
             "",
             player.is_some(),
@@ -190,7 +190,7 @@ impl Screen for WaypointList {
             ui::id("waypoint-search", 0),
             search,
             &mut self.query,
-            "Search waypoints",
+            &tr("Search waypoints"),
             64,
         ) {
             self.scroll = 0.0;
@@ -296,14 +296,14 @@ impl WaypointList {
         let center = area[0] + (area[2] / 2.0).floor();
         let y = area[1] + (area[3] / 2.0).floor() - 16.0;
         if some {
-            let text = format!("No waypoints match \"{}\"", self.query.trim());
+            let text = lang::format("No waypoints match \"%s\"", &[&self.query.trim()]);
             let shown = cx.p.fit(&text, area[2]).into_owned();
             cx.p.centered(&shown, center, y, th.muted, true);
             return;
         }
         cx.p.shape(Shape::Diamond, center, y - 10.0, 14.0, th.accent);
         cx.p.centered(
-            "No waypoints in this world yet",
+            &tr("No waypoints in this world yet"),
             center,
             y + 6.0,
             th.text,
@@ -315,11 +315,11 @@ impl WaypointList {
             .map(|m| m.settings.key("new"))
             .filter(|k| k.is_bound());
         let hint = match key {
-            Some(k) => format!(
-                "Press {} in a world, or New waypoint, to mark your spot.",
-                k.label()
+            Some(k) => lang::format(
+                "Press %s in a world, or New waypoint, to mark your spot.",
+                &[&k.label()],
             ),
-            None => "Press New waypoint to mark your spot.".to_owned(),
+            None => tr("Press New waypoint to mark your spot.").to_string(),
         };
         let hint = cx.p.fit(&hint, area[2]).into_owned();
         cx.p.centered(&hint, center, y + 20.0, th.muted, true);
@@ -379,11 +379,11 @@ fn row(
         }
     }
     let second = if confirming {
-        "Click the bin again to delete".to_owned()
+        tr("Click the bin again to delete").to_string()
     } else if shown {
         detail.to_owned()
     } else {
-        format!("{detail}  ·  hidden")
+        lang::format("%s  ·  hidden", &[&detail])
     };
     let second = cx.p.fit(&second, name_right - text_x).into_owned();
     cx.p.text(
@@ -413,7 +413,7 @@ fn row(
             1 => TOOLTIPS[2],
             _ => TOOLTIPS[3],
         };
-        cx.ui.tooltip(tip);
+        cx.ui.tooltip(tr(tip).to_string());
     }
     for (i, b) in buttons.iter().enumerate() {
         if cx.ui.clicked(visible(*b)) {

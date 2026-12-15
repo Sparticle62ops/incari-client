@@ -9,7 +9,7 @@ Read the new version's JSON from Mojang's manifest, without changing anything:
 
 | Look at | Why it matters |
 | --- | --- |
-| `javaVersion.majorVersion` | TeaVM 0.16 can't read Java 26 class files. A jump stops the browser build until TeaVM catches up |
+| `javaVersion.majorVersion` | TeaVM 0.17 can't read Java 26 class files. A jump stops the browser build until TeaVM catches up |
 | `libraries` | New libraries need a `tools/survey/rules.txt` rule; LWJGL, Guava and Gson pins must move (step 4) |
 | Netty's version | The browser build links its own Netty (`gradle/libs.versions.toml`). Run the `EventLoopProbe` after any bump |
 | ViaVersion and ViaBackwards | A release that knows the new protocol has to exist before servers on it can be joined |

@@ -308,6 +308,21 @@ final class ModuleGame implements Game {
     }
 
     @Override
+    public incari.framework.game.Replay replay() {
+        return incari.client.replay.Replays.INSTANCE;
+    }
+
+    @Override
+    public void noFog(boolean on) {
+        ModuleEffects.noFog(on);
+    }
+
+    @Override
+    public void motionBlur(float strength) {
+        incari.client.render.MotionBlur.strength(strength);
+    }
+
+    @Override
     public void showPackSkies(float brightness) {
         ModuleSkyLayers.show(brightness);
     }

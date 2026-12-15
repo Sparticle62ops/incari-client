@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: incari-client <335801235+incari-client@users.noreply.github.com>
+Date: Sun, 29 Nov 2026 13:38:20 -0500
+Subject: [PATCH] modules: Motion Blur smears the world along its movement,
+ before the hand
+
+Signed-off-by: bedrock3359 <181285672+nobuildersnotools@users.noreply.github.com>
+
+diff --git a/src/main/java/net/minecraft/client/renderer/GameRenderer.java b/src/main/java/net/minecraft/client/renderer/GameRenderer.java
+index 25f807f27e314f66915b84ceacc8497be197254d..34c2b610523475ae7170d991cad71ec1ab5b469f 100644
+--- a/src/main/java/net/minecraft/client/renderer/GameRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/GameRenderer.java
+@@ -505,2 +505,5 @@
+         } else {
++            // Incari start: a frame without the world starts Motion Blur's trail afresh
++            incari.client.render.MotionBlur.skip();
++            // Incari end
+             this.preparePostEffects(Collections.emptyList());
+@@ -686,2 +689,5 @@
+             .render(this.resourcePool, renderOutline, cameraState, terrainFog, cameraState.fogData.color, !shouldCreateBossFog, consistentDepthRequired);
++        // Incari start: the world smeared along its movement on screen, before the hand (Motion Blur)
++        incari.client.render.MotionBlur.apply(this.mainRenderTarget, projectionMatrix, cameraState);
++        // Incari end
+         this.render3dHud(cameraState, playerState, optionsState, consistentDepthRequired);

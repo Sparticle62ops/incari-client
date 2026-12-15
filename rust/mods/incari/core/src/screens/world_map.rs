@@ -13,6 +13,7 @@ use super::waypoint_edit::WaypointEdit;
 use super::waypoint_list::WaypointList;
 use crate::draw::Rect;
 use crate::icons::Icon;
+use crate::lang::{self, tr};
 use crate::map_memory::{HostBytes, MapSource, REGION_BLOCKS, Region, Remembered};
 use crate::paint::Shape;
 use crate::panels;
@@ -43,7 +44,7 @@ const UNSEEN: u32 = 0xFF0E_1319;
 /// The lines between regions, faint.
 const GRID: u32 = 0x14FF_FFFF;
 const BAR_HEIGHT: f32 = 32.0;
-const TITLE: &str = "World map";
+const TITLE: &str = "World map"; // lang
 /// HID's Space.
 const SPACE: u16 = 44;
 
@@ -474,8 +475,9 @@ impl Screen for WorldMap {
         panels::dark_panel(cx.p, -pr, -pr, w + 2.0 * pr, BAR_HEIGHT + pr, 1.0);
         cx.p.shape(Shape::Diamond, 16.0, BAR_HEIGHT / 2.0, 9.0, th.accent);
         let text_y = (BAR_HEIGHT / 2.0).floor() - 4.0;
-        cx.p.text(TITLE, 26.0, text_y, th.text, false);
-        let tw = cx.p.width(TITLE);
+        let title = tr(TITLE);
+        cx.p.text(&title, 26.0, text_y, th.text, false);
+        let tw = cx.p.width(&title);
         cx.p.text(
             &waypoint::dimension_name(&self.dimension),
             30.0 + tw,
@@ -488,32 +490,26 @@ impl Screen for WorldMap {
         if ui::button(cx.p, cx.ui, done_r, &done, true) {
             cx.go(Go::Back);
         }
-        let list_r = Self::bar_button(cx, done_r[0] - GAP, "Waypoints");
-        if ui::menu_button(cx.p, cx.ui, list_r, "Waypoints", Some(Icon::Grid), "", true) {
+        let waypoints = tr("Waypoints");
+        let list_r = Self::bar_button(cx, done_r[0] - GAP, &waypoints);
+        if ui::menu_button(cx.p, cx.ui, list_r, &waypoints, Some(Icon::Grid), "", true) {
             cx.open(WaypointList::new());
         }
-        let center_r = Self::bar_button(cx, list_r[0] - GAP, "Center");
-        if ui::menu_button(
-            cx.p,
-            cx.ui,
-            center_r,
-            "Center",
-            Some(Icon::Target),
-            "",
-            true,
-        ) {
+        let center = tr("Center");
+        let center_r = Self::bar_button(cx, list_r[0] - GAP, &center);
+        if ui::menu_button(cx.p, cx.ui, center_r, &center, Some(Icon::Target), "", true) {
             self.center = [player.x, player.z];
         }
 
         // Along the bottom: where the pointer is, and how to use the map.
         let [mx, mz] = self.world(mouse, size).map(|v| v.floor() as i64);
-        let where_ = format!(
-            "X {mx}   Z {mz}   ·   Zoom {}%",
-            (self.scale * 100.0).round() as i32
-        );
+        let zoom = lang::format("Zoom %s%%", &[&((self.scale * 100.0).round() as i32)]);
+        let where_ = format!("X {mx}   Z {mz}   ·   {zoom}");
         let hint = match &hovered {
-            Some(wp) => format!("Click to edit {}", wp.name()),
-            None => "Drag to move  ·  Scroll to zoom  ·  Right-click to add a waypoint".to_owned(),
+            Some(wp) => lang::format("Click to edit %s", &[&wp.name()]),
+            None => {
+                tr("Drag to move  ·  Scroll to zoom  ·  Right-click to add a waypoint").to_string()
+            }
         };
         let bar_y = h - 18.0;
         let where_w = cx.p.width(&where_) + 12.0;

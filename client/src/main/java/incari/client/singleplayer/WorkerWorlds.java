@@ -6,6 +6,7 @@ import com.mojang.logging.LogUtils;
 import incari.client.net.PlatformEventLoopGroupHolder;
 import incari.client.net.PlatformSocketChannel;
 import incari.client.platform.ClientPlatform;
+import incari.framework.lang.Lang;
 import incari.platform.api.storage.PlatformStorage;
 import incari.platform.api.threads.PlatformChannel;
 import io.netty.bootstrap.Bootstrap;
@@ -209,7 +210,7 @@ public final class WorkerWorlds {
         if (!started.ready) {
             session = null;
             started.restoreIfLost();
-            showFailure(minecraft, started.failure != null ? started.failure : "The world's server stopped");
+            showFailure(minecraft, started.failure != null ? started.failure : Lang.tr("The world's server stopped"));
             return true;
         }
 
@@ -271,7 +272,7 @@ public final class WorkerWorlds {
     public static net.minecraft.network.chat.@Nullable Component publishedMessage() {
         Session current = session;
         return current != null && current.sharing != null
-                ? net.minecraft.network.chat.Component.literal("Sharing the world...")
+                ? net.minecraft.network.chat.Component.literal(Lang.tr("Sharing the world..."))
                 : null;
     }
 
@@ -390,7 +391,7 @@ public final class WorkerWorlds {
     private static void showFailure(Minecraft minecraft, String message) {
         minecraft.gui.setScreen(new AlertScreen(
                 () -> minecraft.gui.setScreen(new TitleScreen()),
-                Component.literal("Couldn't open the world"),
+                Component.literal(Lang.tr("Couldn't open the world")),
                 Component.literal(message)));
     }
 

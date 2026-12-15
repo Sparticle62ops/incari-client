@@ -306,7 +306,7 @@ impl Form {
     }
 
     pub fn failed(&mut self, failure: Failure) {
-        self.status(failure.message(), Tone::Negative);
+        self.status(&crate::lang::tr(failure.message()), Tone::Negative);
     }
 
     /// Says `text` on the status line.

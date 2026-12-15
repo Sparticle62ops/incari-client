@@ -17,7 +17,13 @@
  *  declare their types with nullable references, as its save and restore blocks already did, since
  *  a value restored after a suspension is nullable even where the original was not. Non-nullable
  *  locals (other than parameters) become nullable, since the save and restore code reads them where
- *  WebAssembly doesn't count them as set.
+ *  WebAssembly doesn't count them as set. And a block or conditional wrapper that takes the list's
+ *  input values but leaves none now declares them: it had no type, so the code inside found an
+ *  empty stack ("not enough arguments on the stack for block"), which TeaVM 0.17's code generator
+ *  reaches by keeping values on the stack across suspending calls. And when a conditional with an
+ *  else arm is split, a break out of it from its then arm still leaves the whole conditional: it
+ *  was sent to the end of the then arm's wrapper, which is where the else arm starts, so the else
+ *  arm ran too (Netty's AbstractUnsafe.close called a null close executor).
  */
 package org.teavm.backend.wasm.transformation;
 
@@ -220,7 +226,7 @@ public class CoroutineTransformation {
             while (insn != null) {
                 var next = insn.getNext();
                 if (collector.isSuspending(insn)) {
-                    if (insn instanceof WasmBlock block && !block.isLoop() && block.getType() == null) {
+                    if (insn instanceof WasmBlock block && isOptimizableBlock(block)) {
                         processOptimizedBlock(block);
                         insn = next;
                         continue;
@@ -266,19 +272,30 @@ public class CoroutineTransformation {
             }
         }
 
+        private boolean isOptimizableBlock(WasmBlock block) {
+            return !block.isLoop() && block.getType() == null
+                    && (typeInference.typeStack.isEmpty() || !usedBreakTargets.contains(block));
+        }
+
         private void processOptimizedBlock(WasmBlock block) {
             var start = block.getBody().getFirst();
+            var outputTypes = List.copyOf(typeInference.typeStack);
             moveAllPreviousTo(block, block.getBody());
             process(start);
-            if (!typeInference.typeStack.isEmpty() || inputTypes.isEmpty()) {
-                block.setType(functionTypes.get(new WasmSignature(mapToNullableTypes(typeInference.typeStack),
+            // Incari: a block that takes the list's inputs needs a type even when it leaves nothing.
+            if (!outputTypes.isEmpty() || !inputTypes.isEmpty()) {
+                block.setType(functionTypes.get(new WasmSignature(mapToNullableTypes(outputTypes),
                         mapToNullableTypes(inputTypes))).asBlock());
             }
+            typeInference.typeStack.clear();
+            typeInference.typeStack.addAll(outputTypes);
         }
 
         private boolean isOptimizableConditional(WasmConditional conditional) {
-            return conditional.getType() == null
-                    || (conditional.getType().getInputTypes().isEmpty() && !usedBreakTargets.contains(conditional));
+            if (conditional.getType() == null) {
+                return typeInference.typeStack.size() == 1 || !usedBreakTargets.contains(conditional);
+            }
+            return conditional.getType().getInputTypes().isEmpty() && !usedBreakTargets.contains(conditional);
         }
 
         private void processOptimizedConditional(WasmConditional conditional) {
@@ -289,7 +306,8 @@ public class CoroutineTransformation {
                 outputTypes.addAll(conditional.getType().getOutputTypes());
             }
             var wrapper = new WasmBlock(false);
-            if (!outputTypes.isEmpty() || inputTypes.isEmpty()) {
+            // Incari: as in processOptimizedBlock, inputs alone need a type.
+            if (!outputTypes.isEmpty() || !inputTypes.isEmpty()) {
                 wrapper.setType(functionTypes.get(new WasmSignature(mapToNullableTypes(outputTypes),
                         mapToNullableTypes(inputTypes)))
                         .asBlock());
@@ -335,9 +353,11 @@ public class CoroutineTransformation {
                 minDepth = backupMinDepth;
                 process(thenWrapper.getNext());
 
+                // Incari: a break to the conditional, from either arm, leaves all of it. thenWrapper's
+                // end is where the else arm starts, so a break from the then arm must not go there.
                 var replacement = new BreakTargetReplacement(target -> {
                     if (target == conditional.getThenBlock()) {
-                        return thenWrapper.getBody();
+                        return wrapper.getBody();
                     } else if (target == conditional.getElseBlock()) {
                         return wrapper.getBody();
                     } else {
@@ -497,6 +517,10 @@ public class CoroutineTransformation {
         block.insertPrevious(breakLabel);
         block.delete();
         block.setLoop(false);
+        // Branches to former loop now continue new loop, but falling through end of loop body means exit from loop
+        if (block.getBody().isEmpty() || !block.getBody().getLast().isTerminating()) {
+            block.getBody().add(new WasmBreak(breakLabel.getBody()));
+        }
         newLoop.getBody().add(block);
         newLoop.getBody().add(new WasmInt32Constant(stateIndex));
         newLoop.getBody().add(new WasmSetLocal(stateLocal));
@@ -536,7 +560,8 @@ public class CoroutineTransformation {
             thenWrapper.setType(functionTypes.get(new WasmSignature(Collections.emptyList(),
                     mapToNullableTypes(inputTypes))).asBlock());
             thenWrapper.getBody().add(new WasmIntUnary(WasmIntType.INT32, WasmIntUnaryOperation.EQZ));
-            thenWrapper.getBody().add(new WasmBranch(conditional.getThenBlock()));
+            // Incari: the condition's false case goes to the else arm, at thenWrapper's end.
+            thenWrapper.getBody().add(new WasmBranch(thenWrapper.getBody()));
             thenWrapper.getBody().transferFrom(conditional.getThenBlock());
             var splitter = new ListSplitter(inputTypes, outputTypes, wrapper.getBody());
             var first = thenWrapper.getBody().getFirst();
@@ -553,9 +578,10 @@ public class CoroutineTransformation {
             }
             splitter.process(wrapper.getBody().getFirst().getNext());
 
+            // Incari: as in ListSplitter.processOptimizedConditional, a break to the conditional leaves it.
             var replacement = new BreakTargetReplacement(target -> {
                 if (target == conditional.getThenBlock()) {
-                    return thenWrapper.getBody();
+                    return wrapper.getBody();
                 } else if (target == conditional.getElseBlock()) {
                     return wrapper.getBody();
                 } else {

@@ -24,7 +24,7 @@ public final class PauseMenuHooks {
      */
     public static void addButtons(GridLayout.RowHelper row) {
         row.addChild(
-                Ui.menuButton(IncariSettingsScreen.TITLE, Icons.INCARI, 204, () -> {
+                Ui.menuButton(IncariSettingsScreen.title(), Icons.INCARI, 204, () -> {
                             Minecraft minecraft = Minecraft.getInstance();
                             minecraft.gui.setScreen(new IncariSettingsScreen(minecraft.gui.screen()));
                         })

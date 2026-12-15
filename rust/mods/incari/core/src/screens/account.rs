@@ -5,6 +5,7 @@
 //! Java's `show(parent)` is `Go::Back` here, `show(new X(parent))` is `Go::Replace`, and
 //! `show(new X(this))` is `Go::Open`.
 use super::form::{CONTENT_WIDTH, Form, Stack, Tone};
+use crate::lang::{self, tr};
 use crate::online::service::Block;
 use crate::online::{self, Answer, ReportReason, Status, rules};
 use crate::screen::{Cx, Go, Screen};
@@ -47,15 +48,15 @@ impl Screen for Account {
         if let Some(outcome) = self.form.poll() {
             match self.action.take() {
                 Some(AccountAction::Share) if self.form.answered(&outcome) => {
-                    self.form.status("Saved.", Tone::Positive);
+                    self.form.status(&tr("Saved."), Tone::Positive);
                 }
                 Some(AccountAction::SignOut { everywhere }) if self.form.answered(&outcome) => {
                     let said = if everywhere {
-                        "Signed out on every device."
+                        tr("Signed out on every device.")
                     } else {
-                        "Signed out."
+                        tr("Signed out.")
                     };
-                    self.form.status(said, Tone::Positive);
+                    self.form.status(&said, Tone::Positive);
                 }
                 _ => {}
             }
@@ -73,66 +74,69 @@ impl Screen for Account {
         match status {
             Status::Off => {
                 s.text(
-                    "Incari accounts aren't available in this version.",
+                    tr("Incari accounts aren't available in this version.").to_string(),
                     Tone::Muted,
                 );
                 ids.done = Some(s.button(&done));
             }
             Status::UpdateNeeded => {
                 s.text(
-                    "Update Incari Client to use your account. Everything else still works.",
+                    tr("Update Incari Client to use your account. Everything else still works.")
+                        .to_string(),
                     Tone::Warning,
                 );
                 ids.done = Some(s.button(&done));
             }
             Status::Connecting => {
                 match &name {
-                    Some(name) => s.centred(format!("Signing in as {name}..."), Tone::Text),
-                    None => s.centred("Connecting to Incari...", Tone::Text),
+                    Some(name) => {
+                        s.centred(lang::format("Signing in as %s...", &[name]), Tone::Text)
+                    }
+                    None => s.centred(tr("Connecting to Incari...").to_string(), Tone::Text),
                 }
                 s.text(
-                    "If this takes a while, your network may be blocking Incari. You can still play without an \
-                     account.",
+                    tr("If this takes a while, your network may be blocking Incari. You can still play without an account.")
+                        .to_string(),
                     Tone::Muted,
                 );
-                let row = s.row(&["Try Again", &done]);
+                let row = s.row(&[&tr("Try Again"), &done]);
                 ids.retry = Some(row);
                 ids.done = Some(row + 1);
                 if name.is_some() {
                     s.gap(2.0);
-                    ids.sign_out_here = Some(s.button("Sign Out on This Device"));
+                    ids.sign_out_here = Some(s.button(&tr("Sign Out on This Device")));
                 }
                 s.status_line();
             }
             Status::SignedOut => {
                 s.text(
-                    "An Incari account is optional. It lets friends find you and others see your cosmetics on \
-                     any server. You only need a username and a password, with no email or real name.",
+                    tr("An Incari account is optional. It lets friends find you and others see your cosmetics on any server. You only need a username and a password, with no email or real name.")
+                        .to_string(),
                     Tone::Muted,
                 );
                 s.gap(2.0);
-                ids.sign_in = Some(s.button("Sign In"));
-                ids.create = Some(s.button("Create Account"));
-                ids.forgot = Some(s.button("Forgot Password"));
+                ids.sign_in = Some(s.button(&tr("Sign In")));
+                ids.create = Some(s.button(&tr("Create Account")));
+                ids.forgot = Some(s.button(&tr("Forgot Password")));
                 s.status_line();
                 ids.done = Some(s.button(&done));
             }
             Status::SignedIn => {
                 s.centred(
-                    format!("Signed in as {}", name.as_deref().unwrap_or("?")),
+                    lang::format("Signed in as %s", &[&name.as_deref().unwrap_or("?")]),
                     Tone::Accent,
                 );
                 s.gap(2.0);
-                ids.share = Some(s.toggle("Show friends which server I'm on", shares));
-                ids.blocked = Some(s.button("Blocked Players"));
-                ids.password = Some(s.row(&["Change Password", "New Recovery Codes"]));
-                ids.sign_out = Some(s.row(&["Sign Out", "Sign Out Everywhere"]));
-                ids.delete = Some(s.button("Delete Account"));
+                ids.share = Some(s.toggle(&tr("Show friends which server I'm on"), shares));
+                ids.blocked = Some(s.button(&tr("Blocked Players")));
+                ids.password = Some(s.row(&[&tr("Change Password"), &tr("New Recovery Codes")]));
+                ids.sign_out = Some(s.row(&[&tr("Sign Out"), &tr("Sign Out Everywhere")]));
+                ids.delete = Some(s.button(&tr("Delete Account")));
                 s.status_line();
                 ids.done = Some(s.button(&done));
             }
         }
-        let pressed = self.form.show(cx, "Incari Account", s).pressed;
+        let pressed = self.form.show(cx, &tr("Incari Account"), s).pressed;
         let Some(p) = pressed else {
             return;
         };
@@ -153,7 +157,7 @@ impl Screen for Account {
         } else if is(ids.share, 0) {
             if !self.form.busy() {
                 let t = online::with(|o| o.set_share_server(!shares));
-                self.form.sending(t, "Saving...");
+                self.form.sending(t, &tr("Saving..."));
                 self.action = Some(AccountAction::Share);
             }
         } else if is(ids.blocked, 0) {
@@ -166,7 +170,7 @@ impl Screen for Account {
             let everywhere = is(ids.sign_out, 1);
             if !self.form.busy() {
                 let t = online::with(|o| o.sign_out(everywhere));
-                self.form.sending(t, "Signing out...");
+                self.form.sending(t, &tr("Signing out..."));
                 self.action = Some(AccountAction::SignOut { everywhere });
             }
         } else if is(ids.delete, 0) {
@@ -198,8 +202,8 @@ struct AccountIds {
 // Sign In
 // -------------------------------------------------------------------------------------------------
 
-const USERNAME: &str = "Incari username";
-const PASSWORD: &str = "Password";
+const USERNAME: &str = "Incari username"; // lang
+const PASSWORD: &str = "Password"; // lang
 
 /// Sign In: an Incari username and password. A failure never says which of the two was wrong.
 #[derive(Default)]
@@ -214,7 +218,7 @@ impl Screen for SignIn {
                 cx.go(Go::Back);
                 return;
             }
-            self.form.set_value(PASSWORD, "");
+            self.form.set_value(&tr(PASSWORD), "");
         }
         // Signed in meanwhile (a resumed session): nothing to do here.
         if !self.form.busy() && online::with(|o| o.signed_in()) {
@@ -223,18 +227,18 @@ impl Screen for SignIn {
         }
         let cancel = cancel_label(cx);
         let mut s = Stack::default();
-        s.username_field(USERNAME);
-        s.password_field(PASSWORD);
+        s.username_field(&tr(USERNAME));
+        s.password_field(&tr(PASSWORD));
         s.status_line();
-        let row = s.row(&[&cancel, "Sign In"]);
-        let forgot = s.button("Forgot Password");
+        let row = s.row(&[&cancel, &tr("Sign In")]);
+        let forgot = s.button(&tr("Forgot Password"));
         s.submit(row + 1);
-        s.focus(if self.form.value(USERNAME).is_empty() {
+        s.focus(&tr(if self.form.value(&tr(USERNAME)).is_empty() {
             USERNAME
         } else {
             PASSWORD
-        });
-        match self.form.show(cx, "Sign In", s).pressed {
+        }));
+        match self.form.show(cx, &tr("Sign In"), s).pressed {
             Some(p) if p == row => cx.go(Go::Back),
             Some(p) if p == row + 1 => self.sign_in(),
             Some(p) if p == forgot => cx.go(Go::Replace(Box::new(ForgotPassword::default()))),
@@ -253,15 +257,15 @@ impl SignIn {
             return;
         }
         let (name, secret) = (
-            self.form.value(USERNAME).to_owned(),
-            self.form.value(PASSWORD).to_owned(),
+            self.form.value(&tr(USERNAME)).to_owned(),
+            self.form.value(&tr(PASSWORD)).to_owned(),
         );
         if name.is_empty() || secret.is_empty() {
-            self.form.problem("Type your username and password.");
+            self.form.problem(&tr("Type your username and password."));
             return;
         }
         let t = online::with(|o| o.sign_in(&name, &secret));
-        self.form.sending(t, "Signing in...");
+        self.form.sending(t, &tr("Signing in..."));
     }
 }
 
@@ -269,9 +273,9 @@ impl SignIn {
 // Create Account
 // -------------------------------------------------------------------------------------------------
 
-const NEW_USERNAME: &str = "Incari username (3-16 letters, digits, _)";
-const NEW_PASSWORD: &str = "Password (10 or more characters)";
-const PASSWORD_AGAIN: &str = "Password again";
+const NEW_USERNAME: &str = "Incari username (3-16 letters, digits, _)"; // lang
+const NEW_PASSWORD: &str = "Password (10 or more characters)"; // lang
+const PASSWORD_AGAIN: &str = "Password again"; // lang
 
 /// Create Account: a username, a password typed twice, and a plain warning that the account can't
 /// be recovered without the password or a recovery code. Sending it solves the service's proof of
@@ -293,23 +297,23 @@ impl Screen for CreateAccount {
         let cancel = cancel_label(cx);
         let mut s = Stack::default();
         s.text(
-            "Your Incari username is separate from your Minecraft name, and only friends you add will see it. \
-             Don't use your real name.",
+            tr("Your Incari username is separate from your Minecraft name, and only friends you add will see it. Don't use your real name.")
+                .to_string(),
             Tone::Muted,
         );
-        s.username_field(NEW_USERNAME);
-        s.password_field(NEW_PASSWORD);
-        s.password_field(PASSWORD_AGAIN);
+        s.username_field(&tr(NEW_USERNAME));
+        s.password_field(&tr(NEW_PASSWORD));
+        s.password_field(&tr(PASSWORD_AGAIN));
         s.text(
-            "There's no email. If you forget your password, you'll need a recovery code. You'll get 10 on the \
-             next screen.",
+            tr("There's no email. If you forget your password, you'll need a recovery code. You'll get 10 on the next screen.")
+                .to_string(),
             Tone::Warning,
         );
         s.status_line();
-        let row = s.row(&[&cancel, "Create Account"]);
+        let row = s.row(&[&cancel, &tr("Create Account")]);
         s.submit(row + 1);
-        s.focus(NEW_USERNAME);
-        match self.form.show(cx, "Create Account", s).pressed {
+        s.focus(&tr(NEW_USERNAME));
+        match self.form.show(cx, &tr("Create Account"), s).pressed {
             Some(p) if p == row => self.escape(cx),
             Some(p) if p == row + 1 => self.create(),
             _ => {}
@@ -319,8 +323,10 @@ impl Screen for CreateAccount {
     fn escape(&mut self, cx: &mut Cx) {
         if self.form.busy() && !online::with(|o| o.cancel_sign_up()) {
             // The form is out and the account may already exist: its codes are moments away.
-            self.form
-                .status("Almost done. Your account is being created...", Tone::Muted);
+            self.form.status(
+                &tr("Almost done. Your account is being created..."),
+                Tone::Muted,
+            );
             return;
         }
         cx.go(Go::Back);
@@ -346,23 +352,24 @@ impl CreateAccount {
         if self.form.busy() {
             return;
         }
-        let name = self.form.value(NEW_USERNAME).to_owned();
-        let secret = self.form.value(NEW_PASSWORD).to_owned();
+        let name = self.form.value(&tr(NEW_USERNAME)).to_owned();
+        let secret = self.form.value(&tr(NEW_PASSWORD)).to_owned();
         if let Some(problem) = rules::username_problem(&name) {
-            self.form.problem(&format!("{problem}."));
+            self.form.problem(&lang::format("%s.", &[&problem]));
             return;
         }
         if let Some(problem) = rules::password_problem(&secret, &name) {
-            self.form.problem(&format!("Password: {problem}."));
+            self.form
+                .problem(&lang::format("Password: %s.", &[&problem]));
             return;
         }
-        if secret != self.form.value(PASSWORD_AGAIN) {
-            self.form.problem("The two passwords don't match.");
+        if secret != self.form.value(&tr(PASSWORD_AGAIN)) {
+            self.form.problem(&tr("The two passwords don't match."));
             return;
         }
         let t = online::with(|o| o.sign_up(&name, &secret));
         self.form
-            .sending(t, "Creating your account (a few seconds)...");
+            .sending(t, &tr("Creating your account (a few seconds)..."));
     }
 }
 
@@ -370,9 +377,9 @@ impl CreateAccount {
 // Forgot Password
 // -------------------------------------------------------------------------------------------------
 
-const CODE: &str = "Recovery code (XXXX-XXXX-XXXX)";
-const NEW: &str = "New password";
-const NEW_AGAIN: &str = "New password again";
+const CODE: &str = "Recovery code (XXXX-XXXX-XXXX)"; // lang
+const NEW: &str = "New password"; // lang
+const NEW_AGAIN: &str = "New password again"; // lang
 
 /// Forgot Password: the username, one recovery code (used up by this) and a new password. Every
 /// other session ends. Without a code there's no way back, and the screen says so.
@@ -392,19 +399,19 @@ impl Screen for ForgotPassword {
         let cancel = cancel_label(cx);
         let mut s = Stack::default();
         s.text(
-            "Enter one of the recovery codes you saved when you made the account. Without one, the account \
-             can't be recovered.",
+            tr("Enter one of the recovery codes you saved when you made the account. Without one, the account can't be recovered.")
+                .to_string(),
             Tone::Muted,
         );
-        s.username_field(USERNAME);
-        s.field(CODE, 20);
-        s.password_field(NEW);
-        s.password_field(NEW_AGAIN);
+        s.username_field(&tr(USERNAME));
+        s.field(&tr(CODE), 20);
+        s.password_field(&tr(NEW));
+        s.password_field(&tr(NEW_AGAIN));
         s.status_line();
-        let row = s.row(&[&cancel, "Set Password"]);
+        let row = s.row(&[&cancel, &tr("Set Password")]);
         s.submit(row + 1);
-        s.focus(USERNAME);
-        match self.form.show(cx, "Forgot Password", s).pressed {
+        s.focus(&tr(USERNAME));
+        match self.form.show(cx, &tr("Forgot Password"), s).pressed {
             Some(p) if p == row => cx.go(Go::Back),
             Some(p) if p == row + 1 => self.recover(),
             _ => {}
@@ -421,28 +428,29 @@ impl ForgotPassword {
         if self.form.busy() {
             return;
         }
-        let name = self.form.value(USERNAME).to_owned();
-        let code = self.form.value(CODE).to_owned();
-        let secret = self.form.value(NEW).to_owned();
+        let name = self.form.value(&tr(USERNAME)).to_owned();
+        let code = self.form.value(&tr(CODE)).to_owned();
+        let secret = self.form.value(&tr(NEW)).to_owned();
         if name.is_empty() {
-            self.form.problem("Type your username.");
+            self.form.problem(&tr("Type your username."));
             return;
         }
         if rules::normalize_code(&code).is_none() {
             self.form
-                .problem("A code is 12 letters and digits, like ABCD-EFGH-JKMN.");
+                .problem(&tr("A code is 12 letters and digits, like ABCD-EFGH-JKMN."));
             return;
         }
         if let Some(problem) = rules::password_problem(&secret, &name) {
-            self.form.problem(&format!("Password: {problem}."));
+            self.form
+                .problem(&lang::format("Password: %s.", &[&problem]));
             return;
         }
-        if secret != self.form.value(NEW_AGAIN) {
-            self.form.problem("The two passwords don't match.");
+        if secret != self.form.value(&tr(NEW_AGAIN)) {
+            self.form.problem(&tr("The two passwords don't match."));
             return;
         }
         let t = online::with(|o| o.recover(&name, &code, &secret));
-        self.form.sending(t, "Setting your new password...");
+        self.form.sending(t, &tr("Setting your new password..."));
     }
 }
 
@@ -450,7 +458,7 @@ impl ForgotPassword {
 // Change Password
 // -------------------------------------------------------------------------------------------------
 
-const CURRENT: &str = "Current password";
+const CURRENT: &str = "Current password"; // lang
 
 /// Change Password: the current one and a new one. Every other session the account has ends.
 #[derive(Default)]
@@ -465,31 +473,31 @@ impl Screen for ChangePassword {
             if self.form.answered(&outcome) {
                 self.changed = true;
             } else {
-                self.form.set_value(CURRENT, "");
+                self.form.set_value(&tr(CURRENT), "");
             }
         }
         let mut s = Stack::default();
         if self.changed {
             s.text(
-                "Your password is changed. Every other device was signed out.",
+                tr("Your password is changed. Every other device was signed out.").to_string(),
                 Tone::Positive,
             );
             let done = s.button(&done_label(cx));
             s.submit(done);
-            if self.form.show(cx, "Change Password", s).pressed == Some(done) {
+            if self.form.show(cx, &tr("Change Password"), s).pressed == Some(done) {
                 cx.go(Go::Back);
             }
             return;
         }
         let cancel = cancel_label(cx);
-        s.password_field(CURRENT);
-        s.password_field(NEW);
-        s.password_field(NEW_AGAIN);
+        s.password_field(&tr(CURRENT));
+        s.password_field(&tr(NEW));
+        s.password_field(&tr(NEW_AGAIN));
         s.status_line();
-        let row = s.row(&[&cancel, "Change Password"]);
+        let row = s.row(&[&cancel, &tr("Change Password")]);
         s.submit(row + 1);
-        s.focus(CURRENT);
-        match self.form.show(cx, "Change Password", s).pressed {
+        s.focus(&tr(CURRENT));
+        match self.form.show(cx, &tr("Change Password"), s).pressed {
             Some(p) if p == row => cx.go(Go::Back),
             Some(p) if p == row + 1 => self.change(),
             _ => {}
@@ -506,19 +514,20 @@ impl ChangePassword {
         if self.form.busy() {
             return;
         }
-        let secret = self.form.value(NEW).to_owned();
+        let secret = self.form.value(&tr(NEW)).to_owned();
         let account = online::with(|o| o.account_name().unwrap_or("").to_owned());
         if let Some(problem) = rules::password_problem(&secret, &account) {
-            self.form.problem(&format!("New password: {problem}."));
+            self.form
+                .problem(&lang::format("New password: %s.", &[&problem]));
             return;
         }
-        if secret != self.form.value(NEW_AGAIN) {
-            self.form.problem("The two new passwords don't match.");
+        if secret != self.form.value(&tr(NEW_AGAIN)) {
+            self.form.problem(&tr("The two new passwords don't match."));
             return;
         }
-        let old = self.form.value(CURRENT).to_owned();
+        let old = self.form.value(&tr(CURRENT)).to_owned();
         let t = online::with(|o| o.change_password(&old, &secret));
-        self.form.sending(t, "Changing your password...");
+        self.form.sending(t, &tr("Changing your password..."));
     }
 }
 
@@ -526,7 +535,7 @@ impl ChangePassword {
 // Confirm Password: new recovery codes, or deleting the account
 // -------------------------------------------------------------------------------------------------
 
-const YOUR_PASSWORD: &str = "Your password";
+const YOUR_PASSWORD: &str = "Your password"; // lang
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Confirming {
@@ -558,10 +567,10 @@ impl ConfirmPassword {
         }
     }
 
-    fn title(&self) -> &'static str {
+    fn title(&self) -> std::rc::Rc<str> {
         match self.what {
-            Confirming::NewCodes => "New Recovery Codes",
-            Confirming::Delete => "Delete Account",
+            Confirming::NewCodes => tr("New Recovery Codes"),
+            Confirming::Delete => tr("Delete Account"),
         }
     }
 }
@@ -581,27 +590,30 @@ impl Screen for ConfirmPassword {
         }
         let (warning, tone, confirm) = match self.what {
             Confirming::NewCodes => (
-                "You'll get ten new recovery codes, and the ones you have now will stop working.",
+                tr(
+                    "You'll get ten new recovery codes, and the ones you have now will stop working.",
+                ),
                 Tone::Muted,
-                "Get New Codes",
+                tr("Get New Codes"),
             ),
             Confirming::Delete => (
-                "This deletes your Incari account with its friends, blocks and cosmetics. It can't be undone, \
-                 and someone else may take the username.",
+                tr(
+                    "This deletes your Incari account with its friends, blocks and cosmetics. It can't be undone, and someone else may take the username.",
+                ),
                 Tone::Negative,
-                "Delete Account",
+                tr("Delete Account"),
             ),
         };
         let cancel = cancel_label(cx);
         let mut s = Stack::default();
-        s.text(warning, tone);
-        s.password_field(YOUR_PASSWORD);
+        s.text(warning.to_string(), tone);
+        s.password_field(&tr(YOUR_PASSWORD));
         s.status_line();
-        let row = s.row(&[&cancel, confirm]);
+        let row = s.row(&[&cancel, &confirm]);
         s.submit(row + 1);
-        s.focus(YOUR_PASSWORD);
+        s.focus(&tr(YOUR_PASSWORD));
         let title = self.title();
-        match self.form.show(cx, title, s).pressed {
+        match self.form.show(cx, &title, s).pressed {
             Some(p) if p == row => cx.go(Go::Back),
             Some(p) if p == row + 1 => self.run(),
             _ => {}
@@ -618,23 +630,23 @@ impl ConfirmPassword {
         if self.form.busy() {
             return;
         }
-        let password = self.form.value(YOUR_PASSWORD).to_owned();
+        let password = self.form.value(&tr(YOUR_PASSWORD)).to_owned();
         if password.is_empty() {
-            self.form.problem("Type your password.");
+            self.form.problem(&tr("Type your password."));
             return;
         }
         let (t, waiting) = match self.what {
             Confirming::NewCodes => (
                 online::with(|o| o.new_recovery_codes(&password)),
-                "Making new codes...",
+                tr("Making new codes..."),
             ),
             Confirming::Delete => (
                 online::with(|o| o.delete_account(&password)),
-                "Deleting your account...",
+                tr("Deleting your account..."),
             ),
         };
-        self.form.sending(t, waiting);
-        self.form.set_value(YOUR_PASSWORD, "");
+        self.form.sending(t, &waiting);
+        self.form.set_value(&tr(YOUR_PASSWORD), "");
     }
 }
 
@@ -666,6 +678,7 @@ impl RecoveryCodes {
 
     /// The file and the clipboard's text.
     pub fn as_text(&self) -> String {
+        // A file the player keeps: English, as the Java client writes it.
         let mut text = String::from("Incari account recovery codes. Each works once.\n\n");
         for code in &self.codes {
             text.push_str(code);
@@ -679,21 +692,22 @@ impl Screen for RecoveryCodes {
     fn draw(&mut self, cx: &mut Cx) {
         let mut s = Stack::default();
         s.text(
-            format!(
-                "{}If you forget your password, use one of these codes to set a new one. Each works once. Save \
-                 them somewhere other than this device.",
-                if self.new_account { "Account created. " } else { "Your old codes no longer work. " }
-            ),
+            if self.new_account {
+                tr("Account created. If you forget your password, use one of these codes to set a new one. Each works once. Save them somewhere other than this device.")
+            } else {
+                tr("Your old codes no longer work. If you forget your password, use one of these codes to set a new one. Each works once. Save them somewhere other than this device.")
+            }
+            .to_string(),
             Tone::Muted,
         );
         // Room for the codes, in two columns.
         s.space(CODE_ROWS as f32 * 12.0 + 6.0);
         s.status_line();
         // Only the browser build reaches the service: the file is a download.
-        let row = s.row(&["Copy", "Download"]);
-        let saved = s.toggle("I saved my recovery codes", self.saved);
-        let proceed = s.button_active("Continue", self.saved);
-        let shown = self.form.show(cx, "Your Recovery Codes", s);
+        let row = s.row(&[&tr("Copy"), &tr("Download")]);
+        let saved = s.toggle(&tr("I saved my recovery codes"), self.saved);
+        let proceed = s.button_active(&tr("Continue"), self.saved);
+        let shown = self.form.show(cx, &tr("Your Recovery Codes"), s);
         if let Some(&[x, y]) = shown.spaces.first() {
             let th = cx.p.theme;
             cx.p.fill(
@@ -714,12 +728,14 @@ impl Screen for RecoveryCodes {
         match shown.pressed {
             Some(p) if p == row => {
                 cx.ui.copy = Some(self.as_text());
-                self.form.status("Copied.", Tone::Positive);
+                self.form.status(&tr("Copied."), Tone::Positive);
             }
             Some(p) if p == row + 1 => {
                 online::download(CODES_FILE, self.as_text().into_bytes());
-                self.form
-                    .status(&format!("Downloading {CODES_FILE}"), Tone::Positive);
+                self.form.status(
+                    &lang::format("Downloading %s", &[&CODES_FILE]),
+                    Tone::Positive,
+                );
             }
             Some(p) if p == saved => self.saved = !self.saved,
             Some(p) if p == proceed => cx.go(Go::Back),
@@ -739,7 +755,7 @@ impl Screen for RecoveryCodes {
 // -------------------------------------------------------------------------------------------------
 
 const PAGE: usize = 5;
-const BLOCK_NAME: &str = "Block by Incari username";
+const BLOCK_NAME: &str = "Block by Incari username"; // lang
 
 #[derive(Clone, PartialEq, Eq)]
 enum BlockAction {
@@ -782,17 +798,19 @@ impl Screen for BlockedPlayers {
             if self.form.answered(&outcome) {
                 match action {
                     Some(BlockAction::Block) => {
-                        self.form.set_value(BLOCK_NAME, "");
+                        self.form.set_value(&tr(BLOCK_NAME), "");
                         self.load();
                         // Said the same whether or not the account exists: the list shows it.
-                        self.form.status("Done.", Tone::Positive);
+                        self.form.status(&tr("Done."), Tone::Positive);
                     }
                     Some(BlockAction::Unblock(block)) => {
                         if let Some(list) = self.blocks.as_mut() {
                             list.retain(|b| *b != block);
                         }
-                        self.form
-                            .status(&format!("Unblocked {}.", block.label), Tone::Positive);
+                        self.form.status(
+                            &lang::format("Unblocked %s.", &[&block.label]),
+                            Tone::Positive,
+                        );
                     }
                     None => {}
                 }
@@ -800,40 +818,42 @@ impl Screen for BlockedPlayers {
         }
         let mut s = Stack::default();
         s.text(
-            "Blocked players can't send you friend requests or messages, and you won't see each other as Incari \
-             players. They aren't told.",
+            tr("Blocked players can't send you friend requests or messages, and you won't see each other as Incari players. They aren't told.")
+                .to_string(),
             Tone::Muted,
         );
-        s.username_field(BLOCK_NAME);
-        let row = s.row(&["Block", "Report"]);
+        s.username_field(&tr(BLOCK_NAME));
+        let row = s.row(&[&tr("Block"), &tr("Report")]);
         s.submit(row);
-        s.focus(BLOCK_NAME);
+        s.focus(&tr(BLOCK_NAME));
         let mut unblocks: Vec<(usize, Block)> = Vec::new();
         let mut turn = None;
         let mut pages = 1;
         match &self.blocks {
-            None => s.centred("Loading...", Tone::Muted),
-            Some(list) if list.is_empty() => s.centred("You haven't blocked anyone.", Tone::Muted),
+            None => s.centred(tr("Loading...").to_string(), Tone::Muted),
+            Some(list) if list.is_empty() => {
+                s.centred(tr("You haven't blocked anyone.").to_string(), Tone::Muted)
+            }
             Some(list) => {
                 pages = list.len().div_ceil(PAGE);
                 self.page = self.page.min(pages - 1);
                 let heading = if pages > 1 {
-                    format!("Blocked ({} of {pages})", self.page + 1)
+                    lang::format("Blocked (%s of %s)", &[&(self.page + 1), &pages])
                 } else {
-                    "Blocked".to_owned()
+                    tr("Blocked").to_string()
                 };
                 s.centred(heading, Tone::Text);
                 for block in list.iter().skip(self.page * PAGE).take(PAGE) {
-                    unblocks.push((s.entry(&block.label, &["Unblock"]), block.clone()));
+                    unblocks.push((s.entry(&block.label, &[&tr("Unblock")]), block.clone()));
                 }
                 if pages > 1 {
-                    turn = Some(s.row(&["Previous", "Next"]));
+                    turn = Some(s.row(&[&tr("Previous"), &tr("Next")]));
                 }
             }
         }
         s.status_line();
         let done = s.button(&done_label(cx));
-        let Some(p) = self.form.show(cx, "Blocked Players", s).pressed else {
+        let Some(p) = self.form.show(cx, &tr("Blocked Players"), s).pressed else {
             return;
         };
         if p == done {
@@ -841,9 +861,10 @@ impl Screen for BlockedPlayers {
         } else if p == row {
             self.block_by_name();
         } else if p == row + 1 {
-            let name = self.form.value(BLOCK_NAME).to_owned();
+            let name = self.form.value(&tr(BLOCK_NAME)).to_owned();
             if rules::username_problem(&name).is_some() {
-                self.form.problem("Type the Incari username to report.");
+                self.form
+                    .problem(&tr("Type the Incari username to report."));
             } else {
                 cx.open(Report::username(&name));
             }
@@ -854,7 +875,7 @@ impl Screen for BlockedPlayers {
             && !self.form.busy()
         {
             let t = online::with(|o| o.unblock(&block.id));
-            self.form.sending(t, "Unblocking...");
+            self.form.sending(t, &tr("Unblocking..."));
             self.action = Some(BlockAction::Unblock(block));
         }
     }
@@ -880,13 +901,13 @@ impl BlockedPlayers {
         if self.form.busy() {
             return;
         }
-        let name = self.form.value(BLOCK_NAME).to_owned();
+        let name = self.form.value(&tr(BLOCK_NAME)).to_owned();
         if rules::username_problem(&name).is_some() {
-            self.form.problem("Type an Incari username.");
+            self.form.problem(&tr("Type an Incari username."));
             return;
         }
         let t = online::with(|o| o.block_username(&name));
-        self.form.sending(t, "Blocking...");
+        self.form.sending(t, &tr("Blocking..."));
         self.action = Some(BlockAction::Block);
     }
 }
@@ -895,7 +916,7 @@ impl BlockedPlayers {
 // Report
 // -------------------------------------------------------------------------------------------------
 
-const NOTE: &str = "More about it (optional)";
+const NOTE: &str = "More about it (optional)"; // lang
 
 /// Who a report is about: the Incari player here by pid, or an account by username.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -943,13 +964,13 @@ impl Screen for Report {
         {
             self.sent = true;
         }
-        let title = format!("Report {}", self.who);
+        let title = lang::format("Report %s", &[&self.who]);
         let mut s = Stack::default();
         if self.sent {
             s.text(
-                format!(
-                    "Report about {} sent. Block them to stop hearing from them.",
-                    self.who
+                lang::format(
+                    "Report about %s sent. Block them to stop hearing from them.",
+                    &[&self.who],
                 ),
                 Tone::Positive,
             );
@@ -961,11 +982,11 @@ impl Screen for Report {
             return;
         }
         let cancel = cancel_label(cx);
-        s.centred("What's wrong?", Tone::Muted);
-        let reason = s.choice(ReportReason::ALL[self.reason].label());
-        s.field(NOTE, online::service::MAX_TEXT);
+        s.centred(tr("What's wrong?").to_string(), Tone::Muted);
+        let reason = s.choice(&tr(ReportReason::ALL[self.reason].label()));
+        s.field(&tr(NOTE), online::service::MAX_TEXT);
         s.status_line();
-        let row = s.row(&[&cancel, "Send Report"]);
+        let row = s.row(&[&cancel, &tr("Send Report")]);
         s.submit(row + 1);
         let shown = self.form.show(cx, &title, s);
         match shown.pressed {
@@ -981,13 +1002,13 @@ impl Screen for Report {
             Some(p) if p == row + 1 && !self.form.busy() => {
                 let (reason, note) = (
                     ReportReason::ALL[self.reason],
-                    self.form.value(NOTE).to_owned(),
+                    self.form.value(&tr(NOTE)).to_owned(),
                 );
                 let t = online::with(|o| match &self.reported {
                     Reported::Player(pid) => o.report_player(pid, reason, &note),
                     Reported::Username(name) => o.report_username(name, reason, &note),
                 });
-                self.form.sending(t, "Sending...");
+                self.form.sending(t, &tr("Sending..."));
             }
             _ => {}
         }

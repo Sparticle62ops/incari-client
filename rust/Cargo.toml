@@ -10,5 +10,10 @@ publish = false
 [lib]
 path = "lib.rs"
 
+# The client, as each runtime.rs reaches it in the game: its text in the player's language
+# (`incari_core::lang`).
+[dependencies]
+incari-core = { path = "mods/incari/core" }
+
 [workspace]
 members = [".", "mods/incari/core"]

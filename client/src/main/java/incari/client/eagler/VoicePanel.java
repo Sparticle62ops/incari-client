@@ -5,6 +5,7 @@ import incari.client.ui.Panels;
 import incari.client.ui.RoundRects;
 import incari.client.ui.ScreenPanels;
 import incari.client.ui.Theme;
+import incari.framework.lang.Lang;
 import incari.platform.api.rtc.Microphone;
 import java.util.ArrayList;
 import java.util.List;
@@ -66,7 +67,7 @@ final class VoicePanel extends AbstractWidget {
     }
 
     private VoicePanel(Screen screen, EaglerVoice voice) {
-        super(0, MARGIN, MAX_WIDTH, 40, Component.literal("Voice Chat"));
+        super(0, MARGIN, MAX_WIDTH, 40, Component.literal(Lang.tr("Voice Chat")));
         this.screen = screen;
         this.voice = voice;
         this.font = Minecraft.getInstance().font;
@@ -105,7 +106,7 @@ final class VoicePanel extends AbstractWidget {
         Panels.panel(graphics, getX(), top, getWidth(), getHeight(), 1.0F);
 
         int y = top + PADDING;
-        graphics.text(font, "Voice Chat", x, y, Theme.TEXT);
+        graphics.text(font, Lang.tr("Voice Chat"), x, y, Theme.TEXT);
         extractState(graphics, right, y, on);
         y += ROW + 3;
 
@@ -120,12 +121,12 @@ final class VoicePanel extends AbstractWidget {
             y += 4;
             y = extractSpeakers(graphics, speakers, x, right, y, mouseX, mouseY);
         } else {
-            graphics.text(font, "Pick a channel to talk", x, y, Theme.MUTED);
+            graphics.text(font, Lang.tr("Pick a channel to talk"), x, y, Theme.MUTED);
             y += ROW;
         }
 
         y += 2;
-        String settings = "Settings...";
+        String settings = Lang.tr("Settings...");
         int settingsWidth = font.width(settings);
         boolean settingsHovered = mouseX >= x && mouseX < x + settingsWidth && mouseY >= y - 1 && mouseY < y + 9;
         graphics.text(font, settings, x, y, settingsHovered ? Theme.TEXT : Theme.MUTED);
@@ -146,7 +147,7 @@ final class VoicePanel extends AbstractWidget {
      * GUI scale.
      */
     private void extractCompact(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        String label = "Voice";
+        String label = Lang.tr("Voice");
         int width = COMPACT_PADDING + 7 + font.width(label) + COMPACT_PADDING;
         int height = 9 + COMPACT_PADDING * 2;
         setWidth(width);
@@ -189,13 +190,13 @@ final class VoicePanel extends AbstractWidget {
         String word;
         int color;
         if (!on) {
-            word = "Off";
+            word = Lang.tr("Off");
             color = Theme.MUTED;
         } else if (voice.transmitting()) {
-            word = "Talking";
+            word = Lang.tr("Talking");
             color = Theme.POSITIVE;
         } else {
-            word = "On";
+            word = Lang.tr("On");
             color = Theme.POSITIVE;
         }
         int wordX = right - font.width(word);
@@ -260,13 +261,13 @@ final class VoicePanel extends AbstractWidget {
             int mouseX,
             int mouseY) {
         if (speakers.isEmpty()) {
-            graphics.text(font, "No one else connected", x, y, Theme.MUTED);
+            graphics.text(font, Lang.tr("No one else connected"), x, y, Theme.MUTED);
             return y + ROW;
         }
-        graphics.text(font, "Connected (" + speakers.size() + ")", x, y, Theme.MUTED);
+        graphics.text(font, Lang.format("Connected (%s)", speakers.size()), x, y, Theme.MUTED);
         y += ROW + 1;
         for (EaglerVoice.Speaker speaker : speakers.stream().limit(MAX_SPEAKERS).toList()) {
-            String toggle = speaker.muted() ? "Muted" : "Mute";
+            String toggle = speaker.muted() ? Lang.tr("Muted") : Lang.tr("Mute");
             int toggleX = right - font.width(toggle);
             boolean hovered = mouseX >= toggleX - 2 && mouseX < right && mouseY >= y - 1 && mouseY < y + 9;
             int dot = speaker.muted() ? Theme.NEGATIVE : speaker.talking() ? Theme.POSITIVE : 0xFF505058;
@@ -286,7 +287,7 @@ final class VoicePanel extends AbstractWidget {
             y += ROW;
         }
         if (speakers.size() > MAX_SPEAKERS) {
-            graphics.text(font, "+" + (speakers.size() - MAX_SPEAKERS) + " more in Settings", x, y, Theme.MUTED);
+            graphics.text(font, Lang.format("+%s more in Settings", speakers.size() - MAX_SPEAKERS), x, y, Theme.MUTED);
             y += ROW;
         }
         return y;
@@ -300,18 +301,18 @@ final class VoicePanel extends AbstractWidget {
         return switch (microphone) {
             case OPEN ->
                 voice.transmitting()
-                        ? new Status("Talking...", Theme.POSITIVE)
-                        : new Status("Hold " + key + " to talk", Theme.MUTED);
-            case OPENING, CLOSED -> new Status("Waiting for microphone", Theme.WARNING);
-            case UNAVAILABLE -> new Status("No mic: listening only", Theme.NEGATIVE);
+                        ? new Status(Lang.tr("Talking..."), Theme.POSITIVE)
+                        : new Status(Lang.format("Hold %s to talk", key), Theme.MUTED);
+            case OPENING, CLOSED -> new Status(Lang.tr("Waiting for microphone"), Theme.WARNING);
+            case UNAVAILABLE -> new Status(Lang.tr("No mic: listening only"), Theme.NEGATIVE);
         };
     }
 
     private static String label(VoiceSettings.Channel channel) {
         return switch (channel) {
-            case OFF -> "Off";
-            case PROXIMITY -> "Nearby";
-            case GLOBAL -> "Global";
+            case OFF -> Lang.tr("Off");
+            case PROXIMITY -> Lang.tr("Nearby");
+            case GLOBAL -> Lang.tr("Global");
         };
     }
 

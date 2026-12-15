@@ -94,3 +94,8 @@ when you make a decision someone would otherwise have to rediscover.
 | [0073](0073-combat-prediction-not-automation.md) | Combat modules predict; they never play for the player |
 | [0074](0074-no-mojang-services-in-the-browser.md) | The browser build never calls Mojang's services on its own |
 | [0075](0075-network-latency-in-the-browser.md) | Server messages reach the game within a frame in the browser |
+| [0076](0076-motion-blur-incaris-own-shader.md) | Motion Blur, Incari's first shader of its own |
+| [0077](0077-teavm-0-17.md) | TeaVM 0.17.0 |
+| [0078](0078-replay.md) | Replay: worlds recorded as the client heard them, watched from a free camera |
+| [0079](0079-incari-in-the-players-language.md) | Incari in the player's language: English keys, the game's language picks |
+| [0080](0080-replay-on-demand.md) | Replay records on demand (F7), keeps to a storage limit, and stays out of memory |

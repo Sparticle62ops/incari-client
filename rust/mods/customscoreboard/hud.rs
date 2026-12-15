@@ -16,11 +16,12 @@ fn incari_customscoreboard_hud(
             None if canvas.editing => {
                 let [w, h] = m::SAMPLE;
                 canvas.fill(0.0, 0.0, w, h, Tone::Background);
-                let tw = canvas.text_width(m::SAMPLE_TITLE);
-                canvas.text(m::SAMPLE_TITLE, ((w - tw) / 2.0).floor(), 1.0, Tone::Text);
-                for (i, (name, score)) in m::SAMPLE_LINES.iter().enumerate() {
+                let title = incari_core::lang::tr(m::SAMPLE_TITLE);
+                let tw = canvas.text_width(&title);
+                canvas.text(&title, ((w - tw) / 2.0).floor(), 1.0, Tone::Text);
+                for (i, (name, score)) in m::SAMPLE_NAMES.iter().zip(m::SAMPLE_SCORES).enumerate() {
                     let y = 10.0 + 9.0 * i as f32;
-                    canvas.text(name, 2.0, y, Tone::Muted);
+                    canvas.text(&incari_core::lang::tr(name), 2.0, y, Tone::Muted);
                     let sw = canvas.text_width(score);
                     canvas.text_argb(score, w - 2.0 - sw, y, 0xFFFF_5555);
                 }

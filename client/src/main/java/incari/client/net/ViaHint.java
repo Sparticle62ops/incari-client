@@ -1,5 +1,6 @@
 package incari.client.net;
 
+import incari.framework.lang.Lang;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.Component;
@@ -13,13 +14,15 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ViaHint {
 
-    // Literal English until Incari has its own language files. Says both ways in: a server from the
-    // list is edited there; one joined by Direct Connect or a link isn't in the list the player sees
-    // (the game keeps it hidden), and Direct Connect has a Via button of its own (DirectJoinVia).
-    static final String HINT = "This server may run another Minecraft version. To join it with ViaVersion, set"
-            + " Via to Auto: edit it in the server list, or use the Via button on Direct Connect.";
-
     private ViaHint() {}
+
+    // Says both ways in: a server from the list is edited there; one joined by Direct Connect or a
+    // link isn't in the list the player sees (the game keeps it hidden), and Direct Connect has a Via
+    // button of its own (DirectJoinVia).
+    static String hint() {
+        return Lang.tr(
+                "This server may run another Minecraft version. To join it with ViaVersion, set Via to Auto: edit it in the server list, or use the Via button on Direct Connect.");
+    }
 
     /** {@code DisconnectedScreen.init}: the reason to show, with the hint below it when it applies. */
     public static Component reason(Component reason) {
@@ -32,7 +35,7 @@ public final class ViaHint {
         return Component.empty()
                 .append(reason)
                 .append("\n\n")
-                .append(Component.literal(HINT).withStyle(ChatFormatting.YELLOW));
+                .append(Component.literal(hint()).withStyle(ChatFormatting.YELLOW));
     }
 
     /**

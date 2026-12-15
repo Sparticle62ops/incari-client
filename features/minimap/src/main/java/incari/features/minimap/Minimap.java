@@ -3,6 +3,7 @@ package incari.features.minimap;
 import incari.framework.Category;
 import incari.framework.Module;
 import incari.framework.game.PlayerView;
+import incari.framework.lang.Lang;
 import incari.framework.setting.BooleanSetting;
 import incari.framework.setting.ChoiceSetting;
 import incari.framework.setting.IntSetting;
@@ -60,7 +61,7 @@ public final class Minimap extends Module {
             .describedAs("On: the way you face is up. Off: north is up and your arrow turns.");
     final IntSetting zoom = settings()
             .integer("zoom", "Zoom", 1, ZOOMS.length, DEFAULT_ZOOM)
-            .formattedAs(level -> blocksAcross(level) + " blocks across")
+            .formattedAs(level -> Lang.format("%s blocks across", blocksAcross(level)))
             .describedAs("How much of the world the map shows.");
     final KeySetting zoomIn =
             settings().key("zoom-in", "Zoom in key", Key.keyboard(KEY_EQUALS)).onPress(() -> zoomBy(1));

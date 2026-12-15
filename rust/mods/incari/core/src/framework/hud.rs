@@ -179,6 +179,11 @@ impl HudElement {
     }
 
     /// Adds a setting of the element's own.
+    /// What the settings screen calls it, in the player's language.
+    pub fn name_tr(&self) -> std::rc::Rc<str> {
+        crate::lang::tr(self.name)
+    }
+
     pub fn with(mut self, setting: s::Setting) -> Self {
         self.settings.add(setting);
         self

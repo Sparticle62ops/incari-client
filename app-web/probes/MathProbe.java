@@ -1,6 +1,7 @@
 /**
- * Probe for tools/webbuild's {@code MathIntrinsics}: {@code Math.floor}, {@code ceil} and
- * {@code sqrt} compiled to WebAssembly's own instructions give Java's answers, signed zeros,
+ * Probe for {@code Math.floor}, {@code ceil} and {@code sqrt} compiled to WebAssembly's own
+ * instructions (TeaVM's since 0.17.0; tools/webbuild's {@code MathIntrinsics} before): they give
+ * Java's answers, signed zeros,
  * infinities and NaN included. Prints "probe passed" when every case matches its bits (any NaN
  * matches any NaN).
  */

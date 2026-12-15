@@ -36,6 +36,7 @@ The page opens as `?name=Player` (straight to the title screen) unless the query
 | `hudeditor.steps` | HUD editor: drag an element, blurred backdrop, saved anchor | — |
 | `waypoints.steps` | Minimap, a new waypoint, its tag and beam, the list, the world map, saved data | — |
 | `newmodules.steps` | Each module from ADRs 0052–0054 turned on and seen working | — |
+| `replay-render.steps` | Replay in the page: records a quick world, watches it, lays a camera path, Render downloads its video | — |
 | `incari-settings.steps` | Block-break sounds, Incari Settings, the screen recorder (F8) | — |
 | `look.steps`, `menus-look.steps` | The Frost look in Potato and Normal; menus checked for overlapping text | — |
 | `old-textures.steps` | Built-in packs listed; Old Textures switches Programmer Art on and off | — |

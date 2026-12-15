@@ -1,5 +1,6 @@
 package incari.net.relay;
 
+import incari.net.NetText;
 import incari.platform.api.net.NetConnection;
 import incari.platform.api.net.PlatformNetwork;
 import incari.platform.api.rtc.PlatformRtc;
@@ -105,7 +106,7 @@ public final class RelayJoin implements NetConnection.Listener, RtcPeer.Listener
     /** Opens the relay's WebSocket. */
     public void start() {
         deadline = clock.getAsLong() + STEP_MILLIS;
-        listener.progress("Connecting to " + relay);
+        listener.progress(NetText.format("Connecting to %s", relay));
         socket = network.openWebSocket(relay, this);
     }
 
@@ -129,19 +130,19 @@ public final class RelayJoin implements NetConnection.Listener, RtcPeer.Listener
         if (now > deadline) {
             fail(
                     switch (state) {
-                        case CONNECTING, HELLO -> "The relay didn't answer";
-                        case ICE_SERVERS -> "The relay didn't send connection details";
-                        case AWAITING_ANSWER -> "The world's host didn't answer (is the code right?)";
-                        case GATHERING -> "Couldn't find a way to connect to the host";
-                        case AWAITING_HOST_CANDIDATES -> "The host couldn't find a way to connect";
-                        default -> "Couldn't reach the world's host";
+                        case CONNECTING, HELLO -> NetText.format("The relay didn't answer");
+                        case ICE_SERVERS -> NetText.format("The relay didn't send connection details");
+                        case AWAITING_ANSWER -> NetText.format("The world's host didn't answer (is the code right?)");
+                        case GATHERING -> NetText.format("Couldn't find a way to connect to the host");
+                        case AWAITING_HOST_CANDIDATES -> NetText.format("The host couldn't find a way to connect");
+                        default -> NetText.format("Couldn't reach the world's host");
                     });
         }
     }
 
     /** Gives up, closing whatever is open. */
     public void cancel() {
-        fail("Cancelled");
+        fail(NetText.format("Cancelled"));
     }
 
     // --- The relay's WebSocket ---------------------------------------------------------------
@@ -165,7 +166,7 @@ public final class RelayJoin implements NetConnection.Listener, RtcPeer.Listener
         try {
             message = RelayPackets.read(in);
         } catch (IndexOutOfBoundsException | DecoderException e) {
-            fail("The relay sent something unreadable");
+            fail(NetText.format("The relay sent something unreadable"));
             return;
         }
         if (message instanceof RelayPackets.Refusal error) {
@@ -173,7 +174,7 @@ public final class RelayJoin implements NetConnection.Listener, RtcPeer.Listener
         } else if (message instanceof RelayPackets.Handshake && state == State.HELLO) {
             state = State.ICE_SERVERS;
             deadline = clock.getAsLong() + STEP_MILLIS;
-            listener.progress("Finding the world " + code);
+            listener.progress(NetText.format("Finding the world %s", code));
         } else if (message instanceof RelayPackets.IceServers servers && state == State.ICE_SERVERS) {
             RtcPeer created = rtc.createPeer(servers.servers(), this);
             peer = created;
@@ -181,25 +182,28 @@ public final class RelayJoin implements NetConnection.Listener, RtcPeer.Listener
             state = State.OFFERING;
             deadline = clock.getAsLong() + STEP_MILLIS;
             created.createOffer();
-            listener.progress("Asking the world's host to connect");
+            listener.progress(NetText.format("Asking the world's host to connect"));
         } else if (message instanceof RelayPackets.Signal signal) {
             signal(signal);
         } else if (!(message instanceof RelayPackets.Ignored)) {
-            fail("The relay sent a message out of turn");
+            fail(NetText.format("The relay sent a message out of turn"));
         }
     }
 
     @Override
     public void closed(@Nullable Throwable cause) {
         if (state != State.JOINED && state != State.FAILED && state != State.OPENING && state != State.HEARING_HOST) {
-            fail(cause == null ? "The relay closed the connection" : "Couldn't reach the relay: " + cause.getMessage());
+            fail(
+                    cause == null
+                            ? NetText.format("The relay closed the connection")
+                            : NetText.format("Couldn't reach the relay: %s", String.valueOf(cause.getMessage())));
         }
     }
 
     private void signal(RelayPackets.Signal signal) {
         RtcPeer current = peer;
         if (current == null) {
-            fail("The relay sent a message out of turn");
+            fail(NetText.format("The relay sent a message out of turn"));
             return;
         }
         if (signal.id() == RelayPackets.DESCRIPTION && state == State.AWAITING_ANSWER) {
@@ -214,17 +218,17 @@ public final class RelayJoin implements NetConnection.Listener, RtcPeer.Listener
                 }
             } catch (RuntimeException e) {
                 // Runs in the platform's event poll: a host's unreadable text fails the join only.
-                fail("The world's host sent something unreadable");
+                fail(NetText.format("The world's host sent something unreadable"));
                 return;
             }
             state = State.OPENING;
             deadline = clock.getAsLong() + STEP_MILLIS;
-            listener.progress("Opening the connection");
+            listener.progress(NetText.format("Opening the connection"));
             if (buffered.isOpen()) {
                 channelOpened();
             }
         } else {
-            fail("The relay sent a message out of turn");
+            fail(NetText.format("The relay sent a message out of turn"));
         }
     }
 
@@ -253,7 +257,7 @@ public final class RelayJoin implements NetConnection.Listener, RtcPeer.Listener
     @Override
     public void stateChanged(String connectionState) {
         if ("failed".equals(connectionState) && state != State.JOINED) {
-            fail("Couldn't connect to the world's host (the network between you may block it)");
+            fail(NetText.format("Couldn't connect to the world's host (the network between you may block it)"));
         }
     }
 
@@ -341,10 +345,10 @@ public final class RelayJoin implements NetConnection.Listener, RtcPeer.Listener
 
     private String errorText(RelayPackets.Refusal error) {
         return switch (error.code()) {
-            case 0x01 -> "The relay runs a different version (" + error.message() + ")";
-            case 0x04, 0x05 -> "No world is shared with the code " + code;
-            case 0x06 -> "The world's host left";
-            default -> "The relay refused: " + error.message();
+            case 0x01 -> NetText.format("The relay runs a different version (%s)", error.message());
+            case 0x04, 0x05 -> NetText.format("No world is shared with the code %s", code);
+            case 0x06 -> NetText.format("The world's host left");
+            default -> NetText.format("The relay refused: %s", error.message());
         };
     }
 }

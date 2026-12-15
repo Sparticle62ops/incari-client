@@ -6,6 +6,7 @@ import incari.client.ui.Theme;
 import incari.client.ui.Ui;
 import incari.framework.ModuleSystem;
 import incari.framework.config.Profiles;
+import incari.framework.lang.Lang;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.components.Button;
@@ -29,13 +30,13 @@ final class ProfilesScreen extends ListScreen {
     private @Nullable Button create;
 
     ProfilesScreen(@Nullable Screen parent, ModuleSystem system) {
-        super(Component.literal("Profiles"), parent);
+        super(Component.literal(Lang.tr("Profiles")), parent);
         this.system = system;
     }
 
     @Override
     protected Component caption() {
-        return Component.literal("A profile saves which modules are on and their settings.");
+        return Component.literal(Lang.tr("A profile saves which modules are on and their settings."));
     }
 
     @Override
@@ -54,24 +55,29 @@ final class ProfilesScreen extends ListScreen {
         for (String profile : system.profiles()) {
             boolean active = profile.equals(system.activeProfile());
             Button use = Ui.button(
-                    Component.literal(active ? "Active" : "Use"),
+                    Component.literal(active ? Lang.tr("Active") : Lang.tr("Use")),
                     Theme.SMALL_BUTTON_WIDTH,
                     () -> system.switchProfile(profile));
             use.active = !active;
-            Button delete =
-                    Ui.button(Component.literal("Delete"), Theme.SMALL_BUTTON_WIDTH, () -> confirmDelete(profile));
+            Button delete = Ui.button(
+                    Component.literal(Lang.tr("Delete")), Theme.SMALL_BUTTON_WIDTH, () -> confirmDelete(profile));
             delete.active = system.profiles().size() > 1;
-            Component label = active ? Component.literal(profile).withColor(Theme.ACCENT) : Component.literal(profile);
+            String shown = Presets.shownName(profile);
+            Component label = active ? Component.literal(shown).withColor(Theme.ACCENT) : Component.literal(shown);
             rows.add(list.row(label, "", List.of(use, delete), () -> {}));
         }
-        rows.add(list.heading(Component.literal("Presets")));
+        rows.add(list.heading(Component.literal(Lang.tr("Presets"))));
         for (Presets.Preset preset : Presets.ALL) {
             boolean active = preset.name().equalsIgnoreCase(system.activeProfile());
             Button apply = Ui.button(
-                    Component.literal(active ? "Reset" : "Use"),
+                    Component.literal(active ? Lang.tr("Reset") : Lang.tr("Use")),
                     Theme.SMALL_BUTTON_WIDTH * 2 + Theme.GAP,
                     () -> system.applyPreset(preset.name(), preset.modules(), preset.settings()));
-            rows.add(list.row(Component.literal(preset.name()), preset.description(), List.of(apply), () -> {}));
+            rows.add(list.row(
+                    Component.literal(Lang.tr(preset.name())),
+                    Lang.tr(preset.description()),
+                    List.of(apply),
+                    () -> {}));
         }
         return rows;
     }
@@ -84,15 +90,17 @@ final class ProfilesScreen extends ListScreen {
                     }
                     minecraft.gui.setScreen(this);
                 },
-                Component.literal("Delete profile " + profile + "?"),
-                Component.literal("Its module settings will be lost.")));
+                Component.literal(Lang.format("Delete profile %s?", Presets.shownName(profile))),
+                Component.literal(Lang.tr("Its module settings will be lost."))));
     }
 
     @Override
     protected void footer(LinearLayout footer) {
-        EditBox field = Ui.textField(this.font, Component.literal("New profile name"), Theme.CONTROL_WIDTH - 30, 24);
-        field.setHint(Component.literal("New profile").withColor(Theme.MUTED));
-        Button button = Ui.button(Component.literal("Copy"), Theme.SMALL_BUTTON_WIDTH + 10, this::createProfile);
+        EditBox field =
+                Ui.textField(this.font, Component.literal(Lang.tr("New profile name")), Theme.CONTROL_WIDTH - 30, 24);
+        field.setHint(Component.literal(Lang.tr("New profile")).withColor(Theme.MUTED));
+        Button button =
+                Ui.button(Component.literal(Lang.tr("Copy")), Theme.SMALL_BUTTON_WIDTH + 10, this::createProfile);
         field.setResponder(text -> button.active = Profiles.validName(text.strip()));
         button.active = false;
         name = field;

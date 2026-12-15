@@ -7,6 +7,21 @@
       "oversample": 2.0,
       "shift": [0, 0],
       "filter": { "uniform": false }
-    }
+    },
+    {
+      "type": "ttf",
+      "file": "incari:fallback.ttf",
+      "size": 8.75,
+      "oversample": 2.0,
+      "shift": [0, 0],
+      "filter": { "uniform": false }
+    },
+    { "type": "reference", "id": "minecraft:include/space" },
+    {
+      "type": "reference",
+      "id": "minecraft:include/default",
+      "filter": { "uniform": false }
+    },
+    { "type": "reference", "id": "minecraft:include/unifont" }
   ]
 }

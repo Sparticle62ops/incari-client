@@ -2,6 +2,7 @@ package incari.client.profile;
 
 import com.mojang.blaze3d.Blaze3D;
 import incari.client.skins.OwnSkin;
+import incari.framework.lang.Lang;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,7 +27,7 @@ final class CapeScreen extends Screen {
     private Component message = CommonComponents.EMPTY;
 
     CapeScreen(Screen parent, OwnSkin skin) {
-        super(Component.literal("Capes"));
+        super(Component.literal(Lang.tr("Capes")));
         this.parent = parent;
         this.skin = skin;
     }
@@ -35,12 +36,12 @@ final class CapeScreen extends Screen {
     protected void init() {
         int x = this.width / 2 - 100;
         int y = this.height / 2 - 30;
-        this.addRenderableWidget(Button.builder(Component.literal("Choose Cape File..."), button -> pick())
+        this.addRenderableWidget(Button.builder(Component.literal(Lang.tr("Choose Cape File...")), button -> pick())
                 .bounds(x, y, 98, 20)
                 .build());
-        this.addRenderableWidget(Button.builder(Component.literal("No Cape"), button -> {
+        this.addRenderableWidget(Button.builder(Component.literal(Lang.tr("No Cape")), button -> {
                     skin.removeCape();
-                    message = Component.literal("No cape.");
+                    message = Component.literal(Lang.tr("No cape."));
                 })
                 .bounds(x + 102, y, 98, 20)
                 .build());
@@ -55,10 +56,11 @@ final class CapeScreen extends Screen {
         try {
             Files.createDirectories(folder);
         } catch (IOException e) {
-            message = Component.literal("Couldn't create " + folder).withStyle(ChatFormatting.RED);
+            message =
+                    Component.literal(Lang.format("Couldn't create %s", folder)).withStyle(ChatFormatting.RED);
             return;
         }
-        message = Component.literal("Drop a 64x32 cape PNG on the window.");
+        message = Component.literal(Lang.tr("Drop a 64x32 cape PNG on the window."));
         Blaze3D.openFolderToAddFiles(folder);
     }
 
@@ -70,9 +72,10 @@ final class CapeScreen extends Screen {
         Path file = files.get(0);
         try {
             skin.chooseCapeFile(file);
-            message = Component.literal("Cape set from " + file.getFileName() + ".");
+            message = Component.literal(Lang.format("Cape set from %s.", file.getFileName()));
         } catch (IOException e) {
-            message = Component.literal("Can't use " + file.getFileName() + ": " + e.getMessage())
+            message = Component.literal(
+                            Lang.format("Can't use %s: %s", file.getFileName(), String.valueOf(e.getMessage())))
                     .withStyle(ChatFormatting.RED);
         }
     }
@@ -81,7 +84,7 @@ final class CapeScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
         super.extractRenderState(graphics, mouseX, mouseY, a);
         graphics.centeredText(this.font, this.title, this.width / 2, 15, 0xFFFFFFFF);
-        Component current = Component.literal(skin.hasCape() ? "You wear your own cape." : "You wear no cape.");
+        String current = skin.hasCape() ? Lang.tr("You wear your own cape.") : Lang.tr("You wear no cape.");
         graphics.centeredText(this.font, current, this.width / 2, this.height / 2 - 50, 0xFFA0A0A0);
         graphics.centeredText(this.font, message, this.width / 2, this.height / 2 - 2, 0xFFFFFFFF);
     }
