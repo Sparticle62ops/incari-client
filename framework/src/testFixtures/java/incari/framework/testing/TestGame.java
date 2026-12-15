@@ -125,6 +125,9 @@ public final class TestGame implements KeyInput, Game {
     /** Frames a second ({@link Game#fps}). */
     public int fps = 60;
 
+    /** Milliseconds since the last keepalive answered ({@link Game#ping}); -1 unknown. */
+    public int ping = -1;
+
     /** The clock {@link Game#millis} reads; the test moves it. */
     public long millis = 1_000_000L;
 
@@ -594,6 +597,11 @@ public final class TestGame implements KeyInput, Game {
     @Override
     public int fps() {
         return fps;
+    }
+
+    @Override
+    public int ping() {
+        return ping;
     }
 
     @Override

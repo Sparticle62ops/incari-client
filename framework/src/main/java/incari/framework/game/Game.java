@@ -259,6 +259,15 @@ public interface Game {
     int fps();
 
     /**
+     * Milliseconds since the last keepalive round trip to the player's server answered, as the game
+     * counts it on the tab list; -1 while there's nothing to measure (singleplayer, or before the
+     * first answer). Checked, not counted here: the module keeps its own average.
+     */
+    default int ping() {
+        return -1;
+    }
+
+    /**
      * Milliseconds on a clock that only goes forward, for timing what happens between ticks (clicks
      * a second). Not the time of day.
      */

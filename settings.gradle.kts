@@ -88,6 +88,9 @@ include(":features:hitboxes")
 include(":features:schematics")
 include(":features:norender")
 include(":features:fastcrystal")
+include(":features:pingdisplay")
+include(":features:damageindicator")
+include(":features:profileswitcher")
 
 // Graphics backends under the game's GpuDevice API (the desktop keeps Mojang's own).
 include(":render-webgl2")

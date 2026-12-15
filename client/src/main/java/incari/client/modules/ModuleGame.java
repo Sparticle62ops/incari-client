@@ -37,6 +37,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.components.toasts.SystemToast;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
@@ -533,6 +535,18 @@ final class ModuleGame implements Game {
     }
 
     @Override
+    public int ping() {
+        Minecraft minecraft = Minecraft.getInstance();
+        ClientPacketListener connection = minecraft.getConnection();
+        LocalPlayer player = minecraft.player;
+        if (connection == null || player == null) {
+            return -1;
+        }
+        PlayerInfo info = connection.getPlayerInfo(player.getUUID());
+        return info == null ? -1 : info.getLatency();
+    }
+
+    @Override
     public ItemView item(String itemId) {
         Item icon = icons.get(itemId);
         if (icon == null) {
@@ -598,6 +612,8 @@ final class ModuleGame implements Game {
         private String dimension = PlayerView.OVERWORLD;
         private boolean dead;
         private @Nullable LocalPlayer source;
+        private int hurt;
+        private @Nullable PlayerView.HurtSource hurtBy;
 
         /** The tick and partial tick of the last refresh. */
         private int refreshedTick = -1;
@@ -653,6 +669,15 @@ final class ModuleGame implements Game {
             }
             dead = player.isDeadOrDying();
             source = player;
+            dead = player.isDeadOrDying();
+            source = player;
+            hurt = Math.max(0, player.hurtTime);
+            LivingEntity by = player.getLastHurtByMob();
+            if (hurt > 0 && this.hurt == 0) {
+                hurtBy = by == null ? null : new PlayerView.HurtSource(by.getX(), by.getY(), by.getZ());
+            } else if (hurt == 0) {
+                hurtBy = null;
+            }
             for (EquipmentSlot slot : SLOTS) {
                 slot(slot).stack = player.getItemBySlot(gameSlot(slot));
             }
@@ -750,6 +775,16 @@ final class ModuleGame implements Game {
         @Override
         public boolean isDead() {
             return dead;
+        }
+
+        @Override
+        public int hurtTicks() {
+            return hurt;
+        }
+
+        @Override
+        public PlayerView.@Nullable HurtSource lastHurtBy() {
+            return hurtBy;
         }
 
         @Override

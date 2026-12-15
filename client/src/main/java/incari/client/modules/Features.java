@@ -5,6 +5,7 @@ import incari.features.blockoutline.BlockOutline;
 import incari.features.clearchat.ClearChat;
 import incari.features.cooldownindicator.CooldownIndicator;
 import incari.features.coordinates.Coordinates;
+import incari.features.damageindicator.DamageIndicator;
 import incari.features.cps.Cps;
 import incari.features.crosshair.CrosshairEditor;
 import incari.features.customscoreboard.CustomScoreboard;
@@ -26,6 +27,8 @@ import incari.features.nofog.NoFog;
 import incari.features.nohurtcam.NoHurtCam;
 import incari.features.norender.NoRenderModule;
 import incari.features.oldanimations.OldAnimations;
+import incari.features.pingdisplay.PingDisplay;
+import incari.features.profileswitcher.ProfileQuickSwitch;
 import incari.features.oldtextures.OldTextures;
 import incari.features.reachdisplay.ReachDisplay;
 import incari.features.replay.ReplayModule;
@@ -69,6 +72,8 @@ final class Features {
                 new HitEffects(),
                 new HitboxesModule(),
                 new FastCrystal(),
+                new PingDisplay(),
+                new DamageIndicator(),
                 new OldAnimations(),
                 new Freelook(),
                 new Zoom(),
@@ -92,6 +97,7 @@ final class Features {
                 new WaypointsModule(),
                 new SchematicsModule(),
                 new ReplayModule(),
-                new ShulkerTooltips());
+                new ShulkerTooltips(),
+                new ProfileQuickSwitch());
     }
 }

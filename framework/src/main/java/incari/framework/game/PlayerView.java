@@ -132,4 +132,20 @@ public interface PlayerView {
     default int count(String itemId) {
         return 0;
     }
-}
+
+    /** Ticks left of the red hurt flash; 0 while they aren't flashing. */
+    default int hurtTicks() {
+        return 0;
+    }
+
+    /**
+     * Where their last attacker stood when it hit them, or null while the game doesn't say (no
+     * attacker known, or the flash is off). Only while {@link #hurtTicks()} is on is it of this
+     * flash: read it as the flash starts.
+     */
+    default @Nullable HurtSource lastHurtBy() {
+        return null;
+    }
+
+    /** Where an attacker stood when it hit: the position it had then. */
+    record HurtSource(double x, double y, double z) {}

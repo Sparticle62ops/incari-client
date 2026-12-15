@@ -26,6 +26,9 @@ public final class FakePlayer implements PlayerView {
     private String dimension = OVERWORLD;
     private boolean dead;
     private String biome = "Plains";
+    private String biome = "Plains";
+    private int hurtTicks;
+    private @Nullable PlayerView.HurtSource hurtBy;
     private final Map<String, Integer> carried = new HashMap<>();
 
     /** Moves them to {@code x, y, z}. */
@@ -57,6 +60,18 @@ public final class FakePlayer implements PlayerView {
     /** Puts them in the biome called {@code name}. */
     public FakePlayer biome(String name) {
         this.biome = name;
+        return this;
+    }
+
+    /** Starts their hurt flash with {@code ticks} left of it, or clears it at 0. */
+    public FakePlayer hurt(int ticks) {
+        this.hurtTicks = Math.max(0, ticks);
+        return this;
+    }
+
+    /** Says an attacker stood at {@code x, y, z} when it hit them; null clears it. */
+    public FakePlayer hurtBy(@Nullable PlayerView.HurtSource hurtBy) {
+        this.hurtBy = hurtBy;
         return this;
     }
 
@@ -194,4 +209,14 @@ public final class FakePlayer implements PlayerView {
             return duration < 0;
         }
     }
+    @Override
+    public int hurtTicks() {
+        return hurtTicks;
+    }
+
+    @Override
+    public PlayerView.@Nullable HurtSource lastHurtBy() {
+        return hurtBy;
+    }
+
 }
