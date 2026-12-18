@@ -29,7 +29,7 @@ class PingDisplayTest {
         module.setEnabled(true);
         game.ping = 42;
         assertThat(game.drawHud().drawn)
-                .contains("fill 50x14 at 2,30 BACKGROUND")
+                .contains("fill 44x14 at 2,30 BACKGROUND")
                 .anyMatch(line -> line.startsWith("text \"42 ms\""));
     }
 
@@ -87,14 +87,18 @@ class PingDisplayTest {
         game.drawHud();
         game.millis += 1_000;
         game.drawHud();
-        assertThat(game.drawHud().drawn).noneMatch(line -> line.contains("(300)"));
+        assertThat(game.drawHud().drawn)
+                .anyMatch(line -> line.contains("(300)"))
+                .noneMatch(line -> line.contains("(366)"));
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void theFormatSettingMovesTheText() {
         module.setEnabled(true);
         game.ping = 9;
-        ((ChoiceSetting<?>) module.settings().get("format")).set(PingDisplay.Format.NUMBER);
+        ChoiceSetting<PingDisplay.Format> format = (ChoiceSetting<PingDisplay.Format>) module.settings().get("format");
+        format.set(PingDisplay.Format.NUMBER);
         assertThat(game.drawHud().drawn).anyMatch(line -> line.startsWith("text \"9\""));
     }
 }

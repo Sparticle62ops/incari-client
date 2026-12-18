@@ -26,8 +26,9 @@ class ProfileQuickSwitchTest {
     @Test
     void movesToTheNextProfile() {
         game.module().setEnabled(true);
-        game.system().createProfile("PvP");
         ((incari.framework.setting.KeySetting) module.settings().get("next-profile")).set(KEY);
+        game.system().createProfile("PvP");
+        game.system().switchProfile("Default");
         game.press(KEY);
         game.tick();
         assertThat(game.system().activeProfile()).isEqualTo("PvP");
@@ -37,8 +38,9 @@ class ProfileQuickSwitchTest {
     @Test
     void wrapsToTheFirstProfile() {
         game.module().setEnabled(true);
-        game.system().createProfile("PvP");
         ((incari.framework.setting.KeySetting) module.settings().get("next-profile")).set(KEY);
+        game.system().createProfile("PvP");
+        game.system().switchProfile("Default");
         game.press(KEY);
         game.tick();
         game.press(KEY);
@@ -49,8 +51,9 @@ class ProfileQuickSwitchTest {
     @Test
     void movesBack() {
         game.module().setEnabled(true);
-        game.system().createProfile("PvP");
         ((incari.framework.setting.KeySetting) module.settings().get("previous-profile")).set(KEY);
+        game.system().createProfile("PvP");
+        game.system().switchProfile("Default");
         game.press(KEY);
         game.tick();
         assertThat(game.system().activeProfile()).isEqualTo("PvP");
@@ -58,8 +61,9 @@ class ProfileQuickSwitchTest {
 
     @Test
     void doesNothingWhileOff() {
-        game.system().createProfile("PvP");
         ((incari.framework.setting.KeySetting) module.settings().get("next-profile")).set(KEY);
+        game.system().createProfile("PvP");
+        game.system().switchProfile("Default");
         game.press(KEY);
         game.tick();
         assertThat(game.system().activeProfile()).isEqualTo("Default");

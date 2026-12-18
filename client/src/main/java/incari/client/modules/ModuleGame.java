@@ -671,9 +671,10 @@ final class ModuleGame implements Game {
             source = player;
             dead = player.isDeadOrDying();
             source = player;
+            int was = hurt;
             hurt = Math.max(0, player.hurtTime);
-            LivingEntity by = player.getLastHurtByMob();
-            if (hurt > 0 && this.hurt == 0) {
+            if (hurt > 0 && was == 0) {
+                LivingEntity by = player.getLastHurtByMob();
                 hurtBy = by == null ? null : new PlayerView.HurtSource(by.getX(), by.getY(), by.getZ());
             } else if (hurt == 0) {
                 hurtBy = null;

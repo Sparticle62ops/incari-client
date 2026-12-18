@@ -10,6 +10,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A player for tests: the test puts items in slots and effects on them, and moves them about. They
@@ -26,9 +27,8 @@ public final class FakePlayer implements PlayerView {
     private String dimension = OVERWORLD;
     private boolean dead;
     private String biome = "Plains";
-    private String biome = "Plains";
     private int hurtTicks;
-    private @Nullable PlayerView.HurtSource hurtBy;
+    private PlayerView.@Nullable HurtSource hurtBy;
     private final Map<String, Integer> carried = new HashMap<>();
 
     /** Moves them to {@code x, y, z}. */
@@ -70,7 +70,7 @@ public final class FakePlayer implements PlayerView {
     }
 
     /** Says an attacker stood at {@code x, y, z} when it hit them; null clears it. */
-    public FakePlayer hurtBy(@Nullable PlayerView.HurtSource hurtBy) {
+    public FakePlayer hurtBy(PlayerView.@Nullable HurtSource hurtBy) {
         this.hurtBy = hurtBy;
         return this;
     }

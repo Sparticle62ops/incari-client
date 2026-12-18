@@ -54,7 +54,7 @@ public final class DamageIndicator extends Module {
                 "Points where the last hit on you came from.",
                 Category.COMBAT);
         hud(new Arrow());
-        on(Events.TICK, event -> tick());
+        on(Events.TICK, this::tick);
     }
 
     /** The bearing to the attacker, degrees clockwise from north. */
@@ -91,7 +91,13 @@ public final class DamageIndicator extends Module {
             return;
         }
         int hurt = player.hurtTicks();
-        PlayerView.@Nullable HurtSource attacker = hurt > 0 ? player.lastHurtBy() : null;
+        if (hurt == 0) {
+            // The hurt flash is over; the arrow goes with it, and the next hit starts fresh.
+            hit = null;
+            prevHurt = 0;
+            return;
+        }
+        PlayerView.@Nullable HurtSource attacker = player.lastHurtBy();
         if (attacker != null) {
             boolean fresh = hit == null || prevHurt == 0 || moved(hit, attacker);
             if (fresh) {
@@ -108,16 +114,11 @@ public final class DamageIndicator extends Module {
         return dx * dx + dz * dz > 4.0;
     }
 
-    /** The arrow, live so it keeps pointing as the player turns. */
+    /** The arrow at the screen's center; it re-reads the player's heading as it draws. */
     private final class Arrow extends HudElement {
 
         Arrow() {
             super("arrow", "Arrow", Anchor.CENTER, 0, 0);
-        }
-
-        @Override
-        public boolean isLive() {
-            return true;
         }
 
         @Override

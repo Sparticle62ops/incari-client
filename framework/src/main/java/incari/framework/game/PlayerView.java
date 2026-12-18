@@ -1,5 +1,7 @@
 package incari.framework.game;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * The local player as modules see it: where they are and which way they face, what they wear and
  * hold, and their effects. Reused by the client and refreshed each time {@link Game#player()} hands
@@ -149,3 +151,4 @@ public interface PlayerView {
 
     /** Where an attacker stood when it hit: the position it had then. */
     record HurtSource(double x, double y, double z) {}
+}
