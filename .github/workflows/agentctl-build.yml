@@ -405,13 +405,24 @@ jobs:
                   got = count_item(st_now, "dirt")
                   surv["items"] = (st_now.get("items") or "")[:80]
                   if got > 0:
-                      for k in range(1, 10):
-                          cmd({"cmd": "key", "key": str(k)})
+                      hb = (st_now.get("hotbar") or "")
+                      slot_hit = -1
+                      for part in hb.split(","):
+                          if "dirt" in part.lower() and ":" in part:
+                              try:
+                                  slot_hit = int(part.split(":")[0])
+                              except ValueError:
+                                  pass
+                              break
+                      surv["hotbar"] = hb[:60]
+                      if slot_hit >= 0:
+                          cmd({"cmd": "key", "key": str(slot_hit + 1)})
                           time.sleep(0.4)
                           sname = (pstate().get("sel") or "").lower()
                           if "dirt" in sname:
                               surv["sel"] = sname[:40]
-                              break
+                      else:
+                          surv["sel"] = "dirt not in hotbar"
                   # climb out of the hole: jump while backing up
                   cmd({"cmd": "key", "key": "space", "action": "down"})
                   cmd({"cmd": "key", "key": "s", "action": "down"})
@@ -752,12 +763,26 @@ jobs:
               events.append({"connect": {"error": str(e)[:200]}})
           time.sleep(2.5)
           snap("after_connect")
-
+          st_after = {}
           try:
-              j = cmd({"cmd": "clicktext", "text": "Join Server"})
-              events.append({"click_join": j})
+              st_after = cmd({"cmd": "state"})
           except Exception as e:
-              events.append({"click_join": {"error": str(e)[:200]}})
+              events.append({"after_state": {"error": str(e)[:200]}})
+          after_screen = st_after.get("screen") or ""
+          events.append({"after_connect": {"state": st_after.get("state"), "screen": after_screen}})
+          if after_screen == "DisconnectedScreen":
+              events.append({"disc": st_after.get("disc")})
+              try:
+                  open("/tmp/join_disc.txt", "w").write(json.dumps(st_after.get("disc"), ensure_ascii=False))
+              except Exception:
+                  pass
+          # only click Join Server while the join screen is still up; never after it left
+          if "ConnectScreen" in after_screen or "DirectJoin" in after_screen:
+              try:
+                  j = cmd({"cmd": "clicktext", "text": "Join Server"})
+                  events.append({"click_join": j})
+              except Exception as e:
+                  events.append({"click_join": {"error": str(e)[:200]}})
 
           seen = set()
           joined = False
@@ -771,6 +796,12 @@ jobs:
                       events.append({"t": round(240 - (time.time() - dl), 1), "state": st.get("state"), "screen": st.get("screen")})
                       if st.get("screen") and st.get("screen") != "DirectJoinServerScreen":
                           open("/tmp/join_moved", "w").write(str(st.get("screen")))
+                      if st.get("screen") == "DisconnectedScreen" and st.get("disc"):
+                          events.append({"disc": st.get("disc")})
+                          try:
+                              open("/tmp/join_disc.txt", "w").write(json.dumps(st.get("disc"), ensure_ascii=False))
+                          except Exception:
+                              pass
                   if st.get("state") == "world":
                       joined = True
                       break
@@ -819,6 +850,13 @@ jobs:
               echo '--- join game log tail ---'
               tail -40 /tmp/join-game.log || true
             fi
+          fi
+          echo '=== join game log: full-log connection grep ==='
+          grep -inE 'eagler|\bws\b|wss|socket|disconnect|exception|error' /tmp/join-game.log | grep -ivE 'textures/atlas|Sound engine|Opened audio|Sound output' | head -80 || echo '(no connection-related lines in the full log)'
+          echo '=== disconnect reason (from state disc dump) ==='
+          cat /tmp/join_disc.txt 2>/dev/null || echo '(no disc dump captured)'
+          if grep -qiE 'vpn|proxy|datacenter|hosting|anti-bot|cloudflare|rate.?limit|banned|firewall|blocked' /tmp/join_disc.txt /tmp/join-game.log 2>/dev/null; then
+            echo 'CARROTCRAFT_JOIN_BLOCKED_SUSPECTED: matching lines above'
           fi
           if [ ! -f /tmp/join_moved ]; then
             echo '=== vanilla DirectJoinServerScreen join path (decompiled) ==='

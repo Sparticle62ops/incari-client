@@ -186,26 +186,69 @@ public final class AgentCtlServer {
                     out.put("hp", r2(minecraft.player.getHealth()));
                     out.put("food", minecraft.player.getFoodData().getFoodLevel());
                     out.put("sel", minecraft.player.getInventory().getSelectedItem().toString());
+                    var inventory = minecraft.player.getInventory();
                     int slotIdx = -1;
-                    try {
-                        slotIdx = (Integer) minecraft.player
-                                .getInventory()
-                                .getClass()
-                                .getMethod("getSelectedSlot")
-                                .invoke(minecraft.player.getInventory());
-                    } catch (Exception e) {
+                    StringBuilder slotErr = new StringBuilder();
+                    for (String method : List.of("getSelectedSlot", "getSelectedSlotIndex", "getSelectedHotbarSlot")) {
                         try {
-                            slotIdx = net.minecraft.world.entity.player.Inventory.class
-                                    .getField("selected")
-                                    .getInt(minecraft.player.getInventory());
-                        } catch (ReflectiveOperationException ignored) {
-                            // slot stays -1 when neither lookup exists
+                            slotIdx = (Integer) inventory.getClass().getMethod(method).invoke(inventory);
+                            slotErr.setLength(0);
+                            break;
+                        } catch (NoSuchMethodException e) {
+                            slotErr.append("no method ").append(method).append("; ");
+                        } catch (Exception e) {
+                            slotErr.append(method).append(": ").append(e).append("; ");
+                        }
+                    }
+                    if (slotIdx < 0) {
+                        for (String field : List.of("selectedSlot", "selected", "selectedHotbarSlot")) {
+                            try {
+                                slotIdx = net.minecraft.world.entity.player.Inventory.class.getField(field).getInt(inventory);
+                                slotErr.setLength(0);
+                                break;
+                            } catch (NoSuchFieldException e) {
+                                slotErr.append("no field ").append(field).append("; ");
+                            } catch (Exception e) {
+                                slotErr.append(field).append(": ").append(e).append("; ");
+                            }
                         }
                     }
                     out.put("slot", slotIdx);
+                    if (slotIdx < 0) {
+                        StringBuilder names = new StringBuilder();
+                        for (var declared : net.minecraft.world.entity.player.Inventory.class.getDeclaredFields()) {
+                            if (names.length() > 0) {
+                                names.append(',');
+                            }
+                            names.append(declared.getName());
+                        }
+                        out.put("slot_error", slotErr.toString());
+                        out.put("slot_fields", names.toString());
+                    }
                     out.put("grab", minecraft.mouseHandler.isMouseGrabbed());
                     var screen = minecraft.gui.screen();
                     out.put("screen", screen == null ? "" : screen.getClass().getSimpleName());
+                    if (screen != null && "DisconnectedScreen".equals(screen.getClass().getSimpleName())) {
+                        Map<String, Object> disc = new LinkedHashMap<>();
+                        for (var declared : screen.getClass().getDeclaredFields()) {
+                            try {
+                                declared.setAccessible(true);
+                                Object value = declared.get(screen);
+                                String text = "";
+                                if (value instanceof net.minecraft.network.chat.Component component) {
+                                    text = component.getString();
+                                } else if (value != null) {
+                                    text = value.toString();
+                                }
+                                if (!text.isEmpty()) {
+                                    disc.put(declared.getName(), text.length() > 400 ? text.substring(0, 400) : text);
+                                }
+                            } catch (Exception ignored) {
+                                // unreadable field
+                            }
+                        }
+                        out.put("disc", disc);
+                    }
                     if (minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
                         var pos = hit.getBlockPos();
                         out.put("block",
@@ -240,6 +283,14 @@ public final class AgentCtlServer {
                         }
                     }
                     out.put("items", items.toString());
+                    StringBuilder hotbar = new StringBuilder();
+                    for (int i = 0; i < 9; i++) {
+                        if (hotbar.length() > 0) {
+                            hotbar.append(',');
+                        }
+                        hotbar.append(i).append(':').append(inv.getItem(i).isEmpty() ? "" : inv.getItem(i).getItem());
+                    }
+                    out.put("hotbar", hotbar.toString());
                     return out;
                 });
                 yield reply(live);
