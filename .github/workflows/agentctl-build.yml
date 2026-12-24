@@ -34,7 +34,8 @@ jobs:
       - name: Smoke launch under Xvfb
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb libgl1 libglx-mesa0 libgl1-mesa-dri openssl
+          sudo apt-get install -y --no-install-recommends xvfb libgl1 libglx-mesa0 libgl1-mesa-dri openssl libxkbcommon0 libxcursor1 libxrandr2 libxi6 libxrender1
+          sudo apt-get install -y --no-install-recommends libasound2 || sudo apt-get install -y --no-install-recommends libasound2t64
           Xvfb :99 -screen 0 1280x800x24 -nolisten tcp &
           sleep 2
           openssl rand -hex 16 > /tmp/agentctl.token
@@ -43,7 +44,17 @@ jobs:
           export JAVA_TOOL_OPTIONS="-Dincari.agentctl=4242 -Dincari.agentctl.token=/tmp/agentctl.token"
           (./gradlew :app-desktop:run -Pincari.username=AgentSmoke > /tmp/game.log 2>&1 || true) &
           python3 - <<'PY'
-          import json, os, socket, time, glob, signal
+          import json, os, socket, time, subprocess, sys
+
+          def log_tail(n=3500):
+              try:
+                  return open("/tmp/game.log", errors="replace").read()[-n:]
+              except OSError:
+                  return "<no game log>"
+
+          def busy():
+              out = subprocess.run(["pgrep", "-f", "GradleDaemon|gradlew|DesktopMain"], capture_output=True, text=True)
+              return bool(out.stdout.strip())
 
           def recv(sock):
               data = b""
@@ -54,15 +65,16 @@ jobs:
                   data += chunk
               return json.loads(data.decode().strip())
 
-          # The port binds before the game window exists, so a connect can succeed long
-          # before the server accepts: keep reconnecting until an auth reply lands.
           token = open("/tmp/agentctl.token").read().strip()
-          deadline = time.time() + 900
+          deadline = time.time() + 1800
           sock = None
           while time.time() < deadline:
+              if not busy():
+                  sys.stderr.write("game/gradle process gone\n" + log_tail())
+                  sys.exit(2)
               try:
-                  s = socket.create_connection(("127.0.0.1", 4242), timeout=5)
-                  s.settimeout(600)
+                  s = socket.create_connection(("127.0.0.1", 4242), timeout=3)
+                  s.settimeout(20)
                   s.sendall(f"auth {token}\n".encode())
                   try:
                       hello = recv(s)
@@ -76,7 +88,10 @@ jobs:
                   s.close()
               except OSError:
                   time.sleep(5)
-          assert sock is not None, "agent control never authed; see /tmp/game.log tail"
+          if sock is None:
+              sys.stderr.write("agent control never authed\n" + log_tail())
+              sys.exit(2)
+          s.settimeout(120)
 
           def cmd(obj):
               sock.sendall((json.dumps(obj) + "\n").encode())
@@ -86,12 +101,13 @@ jobs:
           dl = time.time() + 600
           while time.time() < dl:
               try:
-                  r = cmd({"cmd": "state"})
-                  state = r
+                  state = cmd({"cmd": "state"})
                   break
               except Exception:
                   time.sleep(10)
-          assert state is not None, "state never answered; game may not have reached a window"
+          if state is None:
+              sys.stderr.write("state never answered\n" + log_tail())
+              sys.exit(2)
           shot = cmd({"cmd": "shot", "path": "/tmp/agent-smoke.png"})
           png = open("/tmp/agent-smoke.png", "rb").read(33)
           dims = None
@@ -99,7 +115,6 @@ jobs:
               dims = int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
           os.remove("/tmp/agent-smoke.png")
           rss = 0
-          import subprocess
           pids = subprocess.run(["pgrep", "-f", "DesktopMain"], capture_output=True, text=True).stdout.split()
           for pid in pids:
               try:
@@ -108,12 +123,21 @@ jobs:
                           rss = max(rss, int(line.split()[1]) // 1024)
               except OSError:
                   pass
-          cmd({"cmd": "panic"})
+          try:
+              cmd({"cmd": "panic"})
+          except Exception:
+              pass
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
               f.write("## agentctl smoke\n\n")
               f.write(f"- authed: yes\n- state: `{state}`\n- shot: `{shot}` png dims {dims}\n")
               f.write(f"- game RSS: {rss} MB\n")
           print("SMOKE OK", state, shot, dims, rss)
           PY
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "--- game log tail ---"
+            tail -60 /tmp/game.log || true
+            exit "$status"
+          fi
           pkill -f DesktopMain || true
           tail -30 /tmp/game.log || true
