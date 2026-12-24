@@ -147,13 +147,19 @@ public final class AgentCtlServer {
         return switch (name) {
             case "ping" -> reply(Map.of());
             case "state" -> {
-                String state = onGameThread(() -> {
-                    if (minecraft.level == null || minecraft.player == null) {
-                        return "menu";
-                    }
-                    return minecraft.gui.screen() == null ? "world" : "screen";
+                Map<String, Object> live = onGameThread(() -> {
+                    var current = minecraft.gui.screen();
+                    boolean inWorld = minecraft.level != null && minecraft.player != null;
+                    String kind = current == null ? (inWorld ? "world" : "menu") : "screen";
+                    return Map.<String, Object>of(
+                            "state",
+                            kind,
+                            "screen",
+                            current == null ? "" : current.getClass().getSimpleName(),
+                            "fps",
+                            framesPerSecond());
                 });
-                yield reply(Map.of("state", state, "fps", framesPerSecond()));
+                yield reply(live);
             }
             case "key" -> {
                 pressKeys(command, injector);
@@ -413,6 +419,11 @@ public final class AgentCtlServer {
             int windowId = onGameThread(() -> SDLVideo.SDL_GetWindowID(minecraft.getWindow().handle()));
             current = new SdlInjector(windowId);
             current.focus();
+            onGameThread(() -> {
+                SDLVideo.SDL_SetWindowKeyboardFocus(windowId);
+                SDLVideo.SDL_SetWindowMouseFocus(windowId);
+                return true;
+            });
             input = current;
         }
         return current;

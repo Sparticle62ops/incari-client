@@ -183,26 +183,47 @@ jobs:
           if png[:8] == b"\x89PNG\r\n\x1a\n":
               dims = int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
           inter = {}
+          states = []
+          def istate(tag):
+              st = cmd({"cmd": "state"})
+              inter[tag] = st
+              states.append(st)
+              return st
           try:
+              istate("before")
               cmd({"cmd": "key", "key": "tab"})
               time.sleep(1.0)
+              istate("after_tab")
               cmd({"cmd": "key", "key": "enter"})
               time.sleep(2.5)
-              inter["after_enter"] = cmd({"cmd": "state"})
-              cap3 = subprocess.run(["import", "-window", "root", "/tmp/agent-smoke3.png"], capture_output=True, timeout=30)
-              inter["screen2_rc"] = cap3.returncode
-              if cap3.returncode == 0 and os.path.exists("/tmp/agent-smoke3.png"):
-                  c = subprocess.run(["compare", "-metric", "RMSE", "/tmp/agent-smoke.png", "/tmp/agent-smoke3.png", "null:"], capture_output=True, text=True, timeout=60)
-                  inter["screen_delta"] = (c.stderr or "").strip()[-40:]
-                  os.remove("/tmp/agent-smoke3.png")
+              istate("after_enter")
+              if not any(s.get("screen") for s in states):
+                  cap3 = subprocess.run(["import", "-window", "root", "/tmp/agent-smoke3.png"], capture_output=True, timeout=30)
+                  inter["screen2_rc"] = cap3.returncode
+                  if cap3.returncode == 0 and os.path.exists("/tmp/agent-smoke3.png"):
+                      c = subprocess.run(["compare", "-metric", "RMSE", "/tmp/agent-smoke.png", "/tmp/agent-smoke3.png", "null:"], capture_output=True, text=True, timeout=60)
+                      inter["screen_delta"] = (c.stderr or "").strip()[-40:]
+                      os.remove("/tmp/agent-smoke3.png")
+                  cmd({"cmd": "mousemove", "x": 0.5, "y": 0.5417})
+                  time.sleep(0.6)
+                  cmd({"cmd": "mouse", "button": 1, "action": "click"})
+                  time.sleep(2.0)
+                  istate("after_click1")
+              if not any(s.get("screen") for s in states):
+                  cmd({"cmd": "mousemove", "x": 0.5, "y": 0.3958})
+                  time.sleep(0.6)
+                  cmd({"cmd": "mouse", "button": 1, "action": "click"})
+                  time.sleep(2.0)
+                  istate("after_click2")
           except Exception as e:
               inter["error"] = str(e)[:200]
           try:
               cmd({"cmd": "key", "key": "escape"})
               time.sleep(1.5)
-              inter["after_escape"] = cmd({"cmd": "state"})
+              istate("after_escape")
           except Exception as e:
               inter["error2"] = str(e)[:200]
+          inter["input_changed"] = any(s.get("screen") for s in states)
           os.remove("/tmp/agent-smoke.png")
           rss = 0
           pids = subprocess.run(["pgrep", "-f", "DesktopMain"], capture_output=True, text=True).stdout.split()
@@ -224,6 +245,9 @@ jobs:
               f.write(f"- menu interaction: `{json.dumps(inter)}`\n")
               f.write(f"- game RSS: {rss} MB\n")
           print("SMOKE OK", state, dims, rss, mean, std, alive, inter)
+          if not inter.get("input_changed"):
+              sys.stderr.write("input gate failed: no key or click changed the screen\n" + log_tail())
+              sys.exit(3)
           PY
           export DISPLAY=:99
           printf '[general]\ndrivers = null\n' > /tmp/alsoftrc
