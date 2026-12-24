@@ -27,7 +27,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.DirectJoinServerScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
@@ -316,22 +315,17 @@ public final class AgentCtlServer {
                     throw new IllegalArgumentException("connect needs an address");
                 }
                 Map<String, Object> live = onGameThread(() -> {
-                    // The real join path: Direct Connect's Join button hands the server to its
-                    // parent JoinMultiplayerScreen (directJoinCallback). A TitleScreen parent has
-                    // no join to hand it, which is why the first diagnostic's click did nothing.
-                    var multiplayer = new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(new TitleScreen());
-                    minecraft.gui.setScreen(multiplayer);
+                    // The real join path: the Direct Connect screen's Join only fires the
+                    // callback handed to it, so drive ConnectScreen.startConnecting directly.
                     ServerData data = new ServerData("agentctl", address, ServerData.Type.OTHER);
-                    minecraft.gui.setScreen(new DirectJoinServerScreen(multiplayer, ok -> {}, data));
+                    net.minecraft.client.gui.screens.ConnectScreen.startConnecting(
+                            new TitleScreen(),
+                            minecraft,
+                            net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(address),
+                            data,
+                            false,
+                            null);
                     var now = minecraft.gui.screen();
-                    if (now != null) {
-                        for (net.minecraft.client.gui.components.events.GuiEventListener child : now.children()) {
-                            if (child instanceof EditBox box) {
-                                box.setValue(address);
-                                break;
-                            }
-                        }
-                    }
                     return Map.<String, Object>of("joining", address,
                             "screen", now == null ? "" : now.getClass().getSimpleName());
                 });
