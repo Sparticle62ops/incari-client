@@ -5,6 +5,8 @@ on:
   workflow_dispatch:
   push:
     branches: [agent-control]
+    paths-ignore:
+      - '.github/workflows/**'
 
 permissions:
   contents: read

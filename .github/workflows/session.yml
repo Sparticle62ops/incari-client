@@ -1,0 +1,87 @@
+# Live CarrotCraft session: the game on a runner, the agentctl socket exposed
+# through a Cloudflare TCP quick tunnel. Dispatched by hand, never on push.
+name: carrotcraft session
+
+on:
+  workflow_dispatch:
+    inputs:
+      token:
+        description: agentctl auth token, never printed
+        required: true
+
+concurrency:
+  group: carrotcraft-session
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  session:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Restore decompiled tree
+        uses: actions/cache/restore@v4
+        with:
+          path: work/decompiled
+          key: decompiled-26.4-${{ hashFiles('incari.properties') }}
+      - name: Cache gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-deps-
+      - name: Patched tree and assets
+        run: |
+          for attempt in 1 2 3; do
+            if ./incari setup; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            echo "setup attempt $attempt failed, sleeping 180s"
+            sleep 180
+          done
+          ./incari assets
+      - name: Game dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libgl1 libglx-mesa0 libgl1-mesa-dri libegl1 libegl-mesa0 libxkbcommon0 libxcursor1 libxrandr2 libxi6 libxrender1
+          sudo apt-get install -y --no-install-recommends libasound2 || sudo apt-get install -y --no-install-recommends libasound2t64
+      - name: Launch game and expose the socket
+        env:
+          TOKEN: ${{ inputs.token }}
+        run: |
+          echo "$TOKEN" > /tmp/agentctl.token
+          chmod 600 /tmp/agentctl.token
+          (SDL_VIDEODRIVER=offscreen JAVA_TOOL_OPTIONS="-Dincari.agentctl=4242 -Dincari.agentctl.token=/tmp/agentctl.token" ./gradlew :app-desktop:run -Pincari.username=Fobo > /tmp/game.log 2>&1 &)
+          ok=0
+          for i in $(seq 1 200); do
+            if python3 -c "import socket;socket.create_connection(('127.0.0.1',4242),timeout=2).close()" 2>/dev/null; then ok=1; break; fi
+            sleep 2
+          done
+          if [ "$ok" != 1 ]; then echo "game socket never came up"; tail -30 /tmp/game.log; exit 1; fi
+          wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -O /tmp/cloudflared
+          chmod +x /tmp/cloudflared
+          (/tmp/cloudflared tunnel --url tcp://localhost:4242 --no-autoupdate > /tmp/tunnel.log 2>&1 &)
+          sleep 10
+          url=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' /tmp/tunnel.log | head -1)
+          if [ -z "$url" ]; then echo "no tunnel url"; tail -20 /tmp/tunnel.log; exit 1; fi
+          echo "TUNNEL_URL=$url"
+      - name: Hold the session open
+        run: |
+          for i in $(seq 1 640); do
+            sleep 30
+            if ! pgrep -f DesktopMain > /dev/null; then
+              echo "game process gone at cycle $i"
+              tail -20 /tmp/game.log
+              break
+            fi
+          done
