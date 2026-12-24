@@ -1,0 +1,685 @@
+package incari.app.desktop.smoke;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.PrintWriter;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import org.jspecify.annotations.Nullable;
+import org.lwjgl.sdl.SDLVideo;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Agent-control input seam for the desktop client: the listener a trusted local agent drives the
+ * game through, with {@link SdlInjector} putting every input on SDL's queue, the same path a
+ * player's input takes.
+ *
+ * <p>Off unless the launcher passes {@code -Dincari.agentctl=<port>} (never in a build players
+ * get). Binds 127.0.0.1 only, one client at a time, and requires token auth before anything else:
+ * a 128-bit hex token, like agentctl's, read from {@code -Dincari.agentctl.token=<path>} (default
+ * {@code <gameDir>/agentctl.token}, created 0600 when missing). The line protocol is agentctl's:
+ * one {@code auth <token>} line, then one JSON command line in, one JSON reply line out.
+ *
+ * <p>Commands, all through the injector: {@code key} (named key or raw scancode/keycode, down, up
+ * or tap), {@code mouse} (down, up or click), {@code mousemove} (absolute fractions or relative
+ * counts), {@code turn} (degrees, as pixel counts times {@code scale}), {@code type} (SDL text
+ * input), {@code shot} (PNG to a path), {@code snapshot} (the frame as base64 PNG in the reply),
+ * {@code watch} (periodic snapshots to a folder), {@code state} (menu, screen or world, and the
+ * frame rate this listener counts), {@code release} (everything held up), {@code panic} (release
+ * and log), {@code ping}.
+ *
+ * <p>Every key and button this listener holds is released when the client disconnects, on any
+ * error in the session, and on {@code panic}: a dropped socket never leaves the player walking.
+ */
+public final class AgentCtlServer {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("Agent control");
+
+    private final Minecraft minecraft;
+    private volatile @Nullable SdlInjector input;
+    /** The keys and mouse buttons currently held down, released on disconnect, error or panic. */
+    private final Set<int[]> heldKeys = new HashSet<>();
+    private final Set<Integer> heldButtons = new HashSet<>();
+    private final AtomicLong frames = new AtomicLong();
+    private @Nullable Thread watcher;
+
+    private AgentCtlServer(Minecraft minecraft) {
+        this.minecraft = minecraft;
+    }
+
+    /** Listens on the port {@code incari.agentctl} names, if it's set, on a thread of its own. */
+    public static void startIfRequested(Path gameDirectory) {
+        String port = System.getProperty("incari.agentctl");
+        if (port == null || port.isBlank()) {
+            return;
+        }
+        String tokenProperty = System.getProperty("incari.agentctl.token", "");
+        Path tokenFile = tokenProperty.isBlank()
+                ? gameDirectory.resolve("agentctl.token")
+                : Path.of(tokenProperty);
+        Thread.ofPlatform().name("Incari agent control").daemon().start(() -> {
+            try (ServerSocket server = new ServerSocket(
+                    Integer.parseInt(port), 1, InetAddress.getLoopbackAddress())) {
+                LOGGER.info("Agent control on 127.0.0.1:{} (token {})", port, tokenFile);
+                Minecraft minecraft = waitForGame();
+                AgentCtlServer agent = new AgentCtlServer(minecraft);
+                agent.countFrames();
+                while (true) {
+                    try (Socket socket = server.accept()) {
+                        agent.serve(socket, tokenFile);
+                    } catch (IOException e) {
+                        LOGGER.warn("An agent-control session ended in an error", e);
+                    }
+                }
+            } catch (IOException e) {
+                LOGGER.error("The agent control server stopped", e);
+            }
+        });
+    }
+
+    private void serve(Socket socket, Path tokenFile) throws IOException {
+        String token = readToken(tokenFile);
+        socket.setSoTimeout(0);
+        BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+        PrintWriter out = new PrintWriter(socket.getOutputStream(), true, StandardCharsets.UTF_8);
+        try {
+            String auth = in.readLine();
+            String given = auth == null ? "" : auth.strip();
+            boolean authed = given.startsWith("auth ") && sameToken(given.substring(5).strip(), token);
+            if (!authed) {
+                out.println(error("bad or missing auth token"));
+                return;
+            }
+            out.println(reply(Map.of("authed", true)));
+            String line;
+            while ((line = in.readLine()) != null) {
+                String answer;
+                try {
+                    answer = run(line.strip());
+                } catch (RuntimeException | IOException e) {
+                    answer = error(e.toString().replace('\n', ' '));
+                    releaseAll();
+                    LOGGER.warn("An agent-control command failed; released everything held", e);
+                }
+                out.println(answer);
+            }
+        } finally {
+            releaseAll();
+            stopWatch();
+        }
+    }
+
+    private String run(String line) throws IOException {
+        Map<String, Object> command = Json.parse(line);
+        String name = Json.str(command, "cmd");
+        if (name == null) {
+            throw new IllegalArgumentException("Every command needs a cmd field");
+        }
+        SdlInjector injector = injector();
+        return switch (name) {
+            case "ping" -> reply(Map.of());
+            case "state" -> {
+                String state = onGameThread(() -> {
+                    if (minecraft.level == null || minecraft.player == null) {
+                        return "menu";
+                    }
+                    return minecraft.gui.screen() == null ? "world" : "screen";
+                });
+                yield reply(Map.of("state", state, "fps", framesPerSecond()));
+            }
+            case "key" -> {
+                pressKeys(command, injector);
+                yield reply(Map.of());
+            }
+            case "mouse" -> {
+                pressButton(Json.num(command, "button", 1).intValue(), Json.str(command, "action", "click"), injector);
+                yield reply(Map.of());
+            }
+            case "mousemove" -> {
+                if (command.containsKey("x")) {
+                    float[] size = windowSize();
+                    injector.moveTo(
+                            Json.num(command, "x", 0).floatValue() * size[0],
+                            Json.num(command, "y", 0).floatValue() * size[1]);
+                } else {
+                    injector.look(Json.num(command, "dx", 0).floatValue(), Json.num(command, "dy", 0).floatValue());
+                }
+                yield reply(Map.of());
+            }
+            case "turn" -> {
+                float scale = Json.num(command, "scale", 8).floatValue();
+                injector.look(
+                        Json.num(command, "dyaw", 0).floatValue() * scale,
+                        Json.num(command, "dpitch", 0).floatValue() * scale);
+                yield reply(Map.of());
+            }
+            case "type" -> {
+                injector.text(Json.str(command, "text", ""));
+                yield reply(Map.of());
+            }
+            case "shot" -> {
+                String path = Json.str(command, "path");
+                if (path == null || path.isBlank()) {
+                    throw new IllegalArgumentException("A shot needs a path");
+                }
+                String[] size = shot(Path.of(path)).split(" ", -1);
+                yield reply(Map.of("width", Integer.parseInt(size[0]), "height", Integer.parseInt(size[1])));
+            }
+            case "snapshot" -> reply(Map.of("png", snapshotBase64()));
+            case "watch" -> {
+                watch(command);
+                yield reply(Map.of());
+            }
+            case "release" -> {
+                releaseAll();
+                yield reply(Map.of());
+            }
+            case "panic" -> {
+                releaseAll();
+                LOGGER.warn("Agent-control panic: {}", Json.str(command, "reason", "unspecified"));
+                yield reply(Map.of());
+            }
+            default -> throw new IllegalArgumentException("Unknown command " + name);
+        };
+    }
+
+    private static void sleep(long millis) throws IOException {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrupted", e);
+        }
+    }
+
+    /** Every key and button this listener holds goes up; the game sees them leave, like a player's. */
+    private synchronized void releaseAll() {
+        SdlInjector injector = input;
+        if (injector == null) {
+            return;
+        }
+        for (int[] key : List.copyOf(heldKeys)) {
+            injector.key(key[0], key[1], false);
+        }
+        heldKeys.clear();
+        for (int button : List.copyOf(heldButtons)) {
+            injector.mouseButton(button, false);
+        }
+        heldButtons.clear();
+    }
+
+    private void pressKeys(Map<String, Object> command, SdlInjector injector) throws IOException {
+        String action = Json.str(command, "action", "tap");
+        int times = Json.num(command, "times", 1).intValue();
+        long interval = (long) (Json.num(command, "interval_s", 0.1).doubleValue() * 1000);
+        for (int at = 0; at < Math.max(1, times); at++) {
+            if (at > 0) {
+                sleep(interval);
+            }
+            if (command.containsKey("scancode")) {
+                pressRaw(
+                        Json.num(command, "scancode", 0).intValue(),
+                        Json.num(command, "keycode", 0).intValue(),
+                        action,
+                        injector);
+            } else {
+                int[] code = Keys.code(Json.str(command, "key", ""));
+                if (code == null) {
+                    throw new IllegalArgumentException("Unknown key name");
+                }
+                pressRaw(code[0], code[1], action, injector);
+            }
+        }
+    }
+
+    private void pressRaw(int scancode, int keycode, String action, SdlInjector injector) throws IOException {
+        if (action.equals("down") || action.equals("tap")) {
+            synchronized (this) {
+                injector.key(scancode, keycode, true);
+                heldKeys.add(new int[] {scancode, keycode});
+            }
+        }
+        if (action.equals("up") || action.equals("tap")) {
+            if (action.equals("tap")) {
+                sleep(50);
+            }
+            synchronized (this) {
+                injector.key(scancode, keycode, false);
+                heldKeys.removeIf(key -> key[0] == scancode && key[1] == keycode);
+            }
+        }
+    }
+
+    private void pressButton(int button, String action, SdlInjector injector) {
+        if (action.equals("down") || action.equals("click")) {
+            synchronized (this) {
+                injector.mouseButton(button, true);
+                heldButtons.add(button);
+            }
+        }
+        if (action.equals("up") || action.equals("click")) {
+            synchronized (this) {
+                injector.mouseButton(button, false);
+                heldButtons.remove(button);
+            }
+        }
+    }
+
+    private synchronized void watch(Map<String, Object> command) {
+        stopWatch();
+        if (!(command.get("on") instanceof Boolean on) || !on) {
+            return;
+        }
+        String dir = Json.str(command, "dir");
+        if (dir == null || dir.isBlank()) {
+            throw new IllegalArgumentException("A watch needs a dir");
+        }
+        long interval = (long) (Json.num(command, "interval_s", 2).doubleValue() * 1000);
+        watcher = Thread.ofPlatform()
+                .name("Incari agent control snapshots")
+                .daemon()
+                .start(() -> {
+                    long at = 0;
+                    while (!Thread.currentThread().isInterrupted()) {
+                        long start = System.currentTimeMillis();
+                        try {
+                            shot(Path.of(dir).resolve("shot-" + String.format("%04d", at++) + ".png"));
+                        } catch (IOException | RuntimeException e) {
+                            LOGGER.warn("A watched snapshot failed", e);
+                        }
+                        long spent = System.currentTimeMillis() - start;
+                        if (spent < interval) {
+                            try {
+                                Thread.sleep(interval - spent);
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                                return;
+                            }
+                        }
+                    }
+                });
+    }
+
+    private synchronized void stopWatch() {
+        Thread running = watcher;
+        if (running != null) {
+            running.interrupt();
+            watcher = null;
+        }
+    }
+
+    private String shot(Path file) throws IOException {
+        Path parent = file.toAbsolutePath().getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        CompletableFuture<String> written = new CompletableFuture<>();
+        onGameThread(() -> {
+            Screenshot.takeScreenshot(minecraft.gameRenderer.mainRenderTarget(), image -> {
+                try (NativeImage owned = image) {
+                    owned.writeToFile(file);
+                    written.complete(owned.getWidth() + " " + owned.getHeight());
+                } catch (IOException | RuntimeException e) {
+                    written.completeExceptionally(e);
+                }
+            });
+            return "";
+        });
+        try {
+            return written.get(1, TimeUnit.MINUTES);
+        } catch (Exception e) {
+            throw new IOException("The screenshot wasn't written", e);
+        }
+    }
+
+    /** The current frame as base64 PNG, written through a scratch file and read straight back. */
+    private String snapshotBase64() throws IOException {
+        Path scratch = Files.createTempFile("agentctl-shot", ".png");
+        try {
+            shot(scratch);
+            return Base64.getEncoder().encodeToString(Files.readAllBytes(scratch));
+        } finally {
+            Files.deleteIfExists(scratch);
+        }
+    }
+
+    private float[] windowSize() {
+        return onGameThread(() -> new float[] {
+            minecraft.getWindow().getScreenWidth(), minecraft.getWindow().getScreenHeight()
+        });
+    }
+
+    /**
+     * The frame rate, counted by a task that re-submits itself onto the game thread, so it runs
+     * once per frame and the difference over a second is frames per second.
+     */
+    private void countFrames() {
+        onGameThread(() -> {
+            frames.incrementAndGet();
+            resubmitFrameCounter();
+            return "";
+        });
+    }
+
+    private void resubmitFrameCounter() {
+        minecraft.submit(() -> {
+            frames.incrementAndGet();
+            resubmitFrameCounter();
+        });
+    }
+
+    private int framesPerSecond() {
+        long before = frames.get();
+        try {
+            Thread.sleep(1000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return 0;
+        }
+        return (int) (frames.get() - before);
+    }
+
+    private @Nullable SdlInjector injector() {
+        SdlInjector current = input;
+        if (current == null) {
+            int windowId = onGameThread(() -> SDLVideo.SDL_GetWindowID(minecraft.getWindow().handle()));
+            current = new SdlInjector(windowId);
+            current.focus();
+            input = current;
+        }
+        return current;
+    }
+
+    private <T> T onGameThread(java.util.function.Supplier<T> task) {
+        try {
+            return minecraft.submit(task).get(1, TimeUnit.MINUTES);
+        } catch (Exception e) {
+            throw new IllegalStateException("An agent-control command failed on the game thread", e);
+        }
+    }
+
+    private static String reply(Map<String, Object> fields) {
+        Map<String, Object> all = new LinkedHashMap<>();
+        all.put("ok", true);
+        all.putAll(fields);
+        return Json.write(all);
+    }
+
+    private static String error(String why) {
+        return Json.write(Map.of("ok", false, "error", why));
+    }
+
+    /** The token: 32 hex digits read from the file, generated 0600 there when it's missing. */
+    private static String readToken(Path file) throws IOException {
+        if (Files.isRegularFile(file)) {
+            String read = Files.readString(file).strip();
+            if (!read.isEmpty()) {
+                return read;
+            }
+        }
+        byte[] bytes = new byte[16];
+        new SecureRandom().nextBytes(bytes);
+        StringBuilder hex = new StringBuilder(32);
+        for (byte b : bytes) {
+            hex.append(String.format("%02x", b));
+        }
+        Path parent = file.toAbsolutePath().getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        Files.writeString(file, hex.toString(), StandardCharsets.UTF_8);
+        try {
+            Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"));
+        } catch (UnsupportedOperationException e) {
+            // Permissions aren't supported here; the file stays in the game directory, 127.0.0.1 only.
+        }
+        return hex.toString();
+    }
+
+    /** The agentctl token check: constant time, hex decoded, so timing leaks nothing. */
+    private static boolean sameToken(String given, String token) {
+        try {
+            return given.length() == token.length()
+                    && MessageDigest.isEqual(hex(given), hex(token));
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static byte[] hex(String digits) {
+        int n = digits.length() / 2;
+        byte[] out = new byte[n];
+        for (int at = 0; at < n; at++) {
+            out[at] = (byte) Integer.parseInt(digits.substring(at * 2, at * 2 + 2), 16);
+        }
+        return out;
+    }
+
+    private static Minecraft waitForGame() {
+        while (true) {
+            Minecraft instance = Minecraft.getInstance();
+            if (instance != null) {
+                return instance;
+            }
+            try {
+                Thread.sleep(200);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Interrupted", e);
+            }
+        }
+    }
+
+    /** SDL key names, as scancode (the physical key) and keycode (what it types on a US layout). */
+    private static final class Keys {
+        private static final Map<String, int[]> NAMES = new LinkedHashMap<>();
+
+        static {
+            for (int at = 0; at < 26; at++) {
+                NAMES.put(String.valueOf((char) ('a' + at)), new int[] {4 + at, 'a' + at});
+            }
+            for (int at = 0; at < 10; at++) {
+                NAMES.put(String.valueOf((char) ('0' + at)), new int[] {30 + at, '0' + at});
+            }
+            NAMES.put("space", new int[] {44, 32});
+            NAMES.put("enter", new int[] {40, 13});
+            NAMES.put("return", new int[] {40, 13});
+            NAMES.put("escape", new int[] {41, 27});
+            NAMES.put("tab", new int[] {43, 9});
+            NAMES.put("backspace", new int[] {42, 8});
+            NAMES.put("lshift", new int[] {225, 0x400000E1});
+            NAMES.put("rshift", new int[] {229, 0x400000E5});
+            NAMES.put("lctrl", new int[] {224, 0x400000E0});
+            NAMES.put("lalt", new int[] {226, 0x400000E2});
+            NAMES.put("up", new int[] {82, 0x40000052});
+            NAMES.put("down", new int[] {81, 0x40000051});
+            NAMES.put("left", new int[] {80, 0x40000050});
+            NAMES.put("right", new int[] {79, 0x4000004F});
+            for (int at = 0; at < 12; at++) {
+                NAMES.put("f" + (at + 1), new int[] {58 + at, 0x4000003A + at});
+            }
+            NAMES.put("minus", new int[] {45, '-'});
+            NAMES.put("equals", new int[] {46, '='});
+            NAMES.put("comma", new int[] {54, ','});
+            NAMES.put("period", new int[] {55, '.'});
+            NAMES.put("slash", new int[] {56, '/'});
+            NAMES.put("semicolon", new int[] {51, ';'});
+            NAMES.put("apostrophe", new int[] {52, '\''});
+            NAMES.put("bracketleft", new int[] {47, '['});
+            NAMES.put("bracketright", new int[] {48, ']'});
+            NAMES.put("grave", new int[] {53, '`'});
+            NAMES.put("backslash", new int[] {49, '\\'});
+        }
+
+        private Keys() {}
+
+        private static @Nullable int[] code(String name) {
+            return NAMES.get(name.strip().toLowerCase(java.util.Locale.ROOT));
+        }
+    }
+
+    /** The one line of JSON the protocol needs: flat objects with strings, numbers and booleans. */
+    private static final class Json {
+        private Json() {}
+
+        private static Map<String, Object> parse(String line) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            String text = line.strip();
+            if (!text.startsWith("{") || !text.endsWith("}")) {
+                throw new IllegalArgumentException("A command is one JSON object");
+            }
+            String body = text.substring(1, text.length() - 1);
+            int at = 0;
+            while (at < body.length()) {
+                at = skipSpace(body, at);
+                if (at >= body.length()) {
+                    break;
+                }
+                if (body.charAt(at) != '"') {
+                    throw new IllegalArgumentException("A command's fields are quoted names");
+                }
+                int[] nameEnd = string(body, at);
+                String name = string(body, nameEnd[0], nameEnd[1]);
+                at = skipSpace(body, nameEnd[1]);
+                if (at >= body.length() || body.charAt(at) != ':') {
+                    throw new IllegalArgumentException("A field needs its value");
+                }
+                at = skipSpace(body, at + 1);
+                if (at < body.length() && body.charAt(at) == '"') {
+                    int[] valueEnd = string(body, at);
+                    out.put(name, string(body, valueEnd[0], valueEnd[1]));
+                    at = skipSpace(body, valueEnd[1]);
+                } else if (at < body.length() && (body.charAt(at) == 't' || body.charAt(at) == 'f')) {
+                    String word = body.startsWith("true", at) ? "true" : "false";
+                    out.put(name, word.equals("true"));
+                    at += word.length();
+                    at = skipSpace(body, at);
+                } else {
+                    int end = at;
+                    while (end < body.length() && "+-0123456789.eE".indexOf(body.charAt(end)) >= 0) {
+                        end++;
+                    }
+                    if (end == at) {
+                        throw new IllegalArgumentException("A field needs its value");
+                    }
+                    out.put(name, Double.parseDouble(body.substring(at, end)));
+                    at = skipSpace(body, end);
+                }
+                if (at < body.length() && body.charAt(at) == ',') {
+                    at = skipSpace(body, at + 1);
+                } else if (at < body.length()) {
+                    throw new IllegalArgumentException("Fields are separated by commas");
+                }
+            }
+            return out;
+        }
+
+        /** Reads a JSON string, escapes included, as the slice between the two indexes. */
+        private static int[] string(String body, int start) {
+            boolean escaped = false;
+            for (int at = start + 1; at < body.length(); at++) {
+                char c = body.charAt(at);
+                if (escaped) {
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '"') {
+                    return new int[] {at + 1, at};
+                }
+            }
+            throw new IllegalArgumentException("An unterminated string");
+        }
+
+        private static String string(String body, int from, int endAt) {
+            StringBuilder out = new StringBuilder();
+            boolean escaped = false;
+            for (int at = from; at < endAt; at++) {
+                char c = body.charAt(at);
+                if (escaped) {
+                    out.append(switch (c) {
+                        case 'n' -> '\n';
+                        case 't' -> '\t';
+                        case 'r' -> '\r';
+                        case 'b' -> '\b';
+                        case 'f' -> '\f';
+                        case 'u' -> (char) Integer.parseInt(body.substring(at + 1, at + 5), 16);
+                        default -> c;
+                    });
+                    if (c == 'u') {
+                        at += 4;
+                    }
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else {
+                    out.append(c);
+                }
+            }
+            return out.toString();
+        }
+
+        private static int skipSpace(String body, int at) {
+            while (at < body.length() && Character.isWhitespace(body.charAt(at))) {
+                at++;
+            }
+            return at;
+        }
+
+        private static @Nullable String str(Map<String, Object> fields, String name) {
+            Object value = fields.get(name);
+            return value instanceof String text ? text : null;
+        }
+
+        private static String str(Map<String, Object> fields, String name, String fallback) {
+            Object value = fields.get(name);
+            return value instanceof String text ? text : fallback;
+        }
+
+        private static double num(Map<String, Object> fields, String name, double fallback) {
+            Object value = fields.get(name);
+            return value instanceof Number number ? number.doubleValue() : fallback;
+        }
+
+        private static String write(Map<String, Object> fields) {
+            StringBuilder out = new StringBuilder("{");
+            boolean first = true;
+            for (Map.Entry<String, Object> field : fields.entrySet()) {
+                if (!first) {
+                    out.append(',');
+                }
+                first = false;
+                out.append('"').append(field.getKey()).append("\":");
+                Object value = field.getValue();
+                if (value instanceof String text) {
+                    out.append('"').append(text.replace("\\", "\\\\").replace("\"", "\\\"")).append('"');
+                } else if (value instanceof Boolean flag) {
+                    out.append(flag);
+                } else {
+                    out.append(value);
+                }
+            }
+            return out.append('}').toString();
+        }
+    }
+}

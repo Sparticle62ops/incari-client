@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.NativeLibrariesBootstrap;
 import com.mojang.renderpearl.api.device.GpuBackend;
 import com.mojang.renderpearl.backend.opengl.GlBackend;
 import com.mojang.renderpearl.backend.vulkan.VulkanBackend;
+import incari.app.desktop.smoke.AgentCtlServer;
 import incari.app.desktop.smoke.SceneAgent;
 import incari.app.desktop.smoke.SmokeTest;
 import incari.client.datafix.DataFixing;
@@ -56,6 +57,8 @@ public final class DesktopMain {
         }
         SmokeTest.startIfRequested(storage.gameDirectory());
         SceneAgent.startIfRequested();
+        // The agent-control input seam: only when the launcher asks for it, never by default.
+        AgentCtlServer.startIfRequested(storage.gameDirectory());
         net.minecraft.client.main.Main.main(args);
     }
 
