@@ -339,6 +339,16 @@ public final class AgentCtlServer {
         }
     }
 
+    /** Best-effort render-thread flag for shot diagnostics; reflection keeps it compile-safe. */
+    private String renderThreadFlag() {
+        try {
+            Class<?> rs = Class.forName("net.minecraft.client.renderer.RenderSystem");
+            return String.valueOf(rs.getMethod("isOnRenderThread").invoke(null));
+        } catch (Throwable t) {
+            return "unknown";
+        }
+    }
+
     private String shot(Path file) throws IOException {
         Path parent = file.toAbsolutePath().getParent();
         if (parent != null) {
@@ -359,7 +369,7 @@ public final class AgentCtlServer {
         try {
             return written.get(1, TimeUnit.MINUTES);
         } catch (Exception e) {
-            throw new IOException("The screenshot wasn't written", e);
+            throw new IOException("The screenshot wasn't written after 60s (game render thread: " + renderThreadFlag() + ")", e);
         }
     }
 
