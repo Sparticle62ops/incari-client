@@ -199,7 +199,8 @@ public final class AgentCtlServer {
                             slotIdx = net.minecraft.world.entity.player.Inventory.class
                                     .getField("selected")
                                     .getInt(minecraft.player.getInventory());
-                        } catch (ReflectiveOperationException ignore) {
+                        } catch (ReflectiveOperationException ignored) {
+                            // slot stays -1 when neither lookup exists
                         }
                     }
                     out.put("slot", slotIdx);
