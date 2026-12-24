@@ -209,38 +209,86 @@ Per-mob doctrines, the actual vanilla tactics:
 
 - Zombie, husk, drowned on land: strafe in melee range, shield their swing, two or three
   hits, reset. Drowned get the shield, their trident is a shield-eater.
-- Skeleton and stray: shield up, zigzag rush to inside four blocks where their arrows stop
-  mattering, swing; or pillar two and bow.
-- Creeper: hit once, sprint back six or seven blocks, repeat. Never corner-fight, never in a
-  tunnel. Fuse hiss means immediate retreat. Two or more: leave.
+- Skeleton and stray: skeletons fire FASTER up close in vanilla Java, so the shield stays
+  raised through the whole zigzag rush and drops only for the instant of a full-cooldown
+  swing; at point blank their fire rate punishes a dropped guard. Pillar two and bow is the
+  low-hp alternative.
+- Creeper: hit once, sprint back 7 to 8 blocks (the fuse cancels past 7, not 6), repeat.
+  Before backing up, the runner checks what is behind: no backing into lava, a cliff or a
+  second mob. Never corner-fight, never in a tunnel. Fuse hiss means immediate retreat. Two
+  or more: leave.
 - Spider: hold a two-block gap and swing on approach; it cannot reach at the right distance.
-- Baby zombie: first target always, smallest hitbox, fastest.
+- Baby zombie: first target always, fastest, and the aim point sits LOWER: its hitbox is
+  about 0.975 blocks tall, so swings and arrows aim below the standing-eye line.
+- Spider: a two-block gap does not stop a spider, it climbs. Hold it at knockback timing
+  (swing just as it lands from the last knock) or funnel it through a one-wide choke and
+  fight there.
 - Enderman: never look at one. Not a fight, a routing hazard.
-- Witch: rush or bow; splash potions ignore the shield.
+- Witch: splash potions ignore the shield, and the poison is the real threat: disengage the
+  moment a potion lands, drink milk or wait it out behind cover, never tank poison to trade
+  hits.
+- Drowned with a trident: the shield is mandatory, their throw hits through a dropped guard.
+- Axe wielders (vindicators, piglin brutes, players with axes): the axe DISABLES the shield
+  for a few seconds, so against them the shield comes down permanently and the fight is pure
+  strafe-and-swing.
 - Pillager: shield until the crossbow reloads, then rush.
 - Phantom: bow on the dive, or sleep to skip them entirely.
 - Anything in a group of three or more at night: terrain chokepoint or avoid. Hordes are not
   a fight, they are a routing problem.
 
-Doctrine defaults: below 8 hp or 6 food, no fights, retreat. Night plus multiple hostiles:
-bunker. Hostile in the path: kill at range or route around, whichever is cheaper. Combat
-never targets players or animals; panic_disconnect already covers player-proximity danger.
+Horde mode: KillAura and TriggerBot, aggressive mobs ONLY. KillAura sweeps
+the nearest valid hostile in reach each cooldown; TriggerBot fires only when
+the crosshair is already on a valid target, never snapping aim. The allowlist
+is aggressive mobs alone (zombies, husks, drowned, skeletons, strays, bogged,
+creepers, spiders, silverfish, witches, pillagers, vindicators, evokers,
+ravagers, vexes, slimes, magma cubes, phantoms, blazes, hoglins). The hard
+exclusions are the accidental-hit disasters Danil flagged: villagers and
+wandering traders, iron and snow golems, players, endermen (one hit provokes
+a teleport fight), and zombified piglins (one hit angers the whole group).
+A provoked enderman stays excluded: doctrine is retreat, never swing at a
+teleporter. The hp and food floors govern the aura too: below them it goes
+silent and the doctrine loop retreats.
+
+Doctrine defaults: below 8 hp means no fights, retreat; the food floor is 8, not 6, because
+at 6 food sprinting is gone and there is no escaping a creeper or a chase. auto_eat stays
+proactive at a 14 to 16 threshold so the floor is never tested. Unarmored, the retreat floor
+is higher (12 hp): no armor means every hit lands full. Night plus multiple hostiles: bunker.
+Hostile in the path: kill at range or route around, whichever is cheaper. Combat never
+targets players or animals; panic_disconnect already covers player-proximity danger.
 
 ## QoL backlog beyond combat
 
 - Background task queue: `queue` a furnace feed or a craft batch and keep exploring while the
-  runtime services it. Smelting 64 iron should not cost exploring time.
+  runtime services it, WITH one hard caveat: furnaces freeze when their chunk unloads, so
+  smelting while 1,000+ blocks away does not progress in real time, it resumes on return.
+  The queue books it as a return-trip task, not a parallel one.
 - Inventory roles: named hotbar loadouts (`loadout expedition`), inventory sort, and filtered
   deposit/withdraw between chest and inventory on top of the chest index.
-- Mining recipes: `branch_mine`, `staircase_down` (never straight down), and a water-bucket
-  fall-clutch reflex for drops over six blocks.
+- Mining recipes: `branch_mine`, `staircase_down` (never straight down), and a fall-clutch
+  reflex for drops over three blocks: the water-bucket clutch runs in the 20 Hz reflex loop in
+  the Overworld (place water before impact, scoop it back up after landing) and automatically
+  switches to hay bale, powder snow bucket, slime block, cobweb or a boat in the Nether,
+  where water can never be placed.
 - Building: `place` with sneak-edge protection, `pillar up`, wall and bridge composites;
   bridging lava is a mission-grade skill.
-- Villager ops: boat pickup and drop-off, leash and pen, bed placement, name tags. This is
-  what makes the extraction plan executable end to end.
+- `tend_farm`: serpentine sweep of mature crops, harvest and replant in the same pass.
+- `breed_pen`: feed the adults, close the gate behind itself.
+- Villager ops: boat pickup and drop-off, leash and pen with the 5 to 9 block leash sweet
+  spot (the Java snap-back limit sits under 12 blocks), bed placement, name tags, and a
+  1.5-second snag check: if the villager's XYZ stops changing while leashed or boated, abort
+  and reposition instead of dragging. This is what makes the extraction plan executable end
+  to end.
 - Death recovery: on respawn, a tombstone waypoint is written automatically from the ledger's
   danger spot, with a gear-recovery plan as the next pending goal.
 - Fishing as a food-and-book trickle while the agent does nothing else risky.
+- `autolectern`: once the villagers are home, the trading-hall skill. Sweep lectern stands,
+  read the enchant, swap the book when it is a dud (break and replace, or use a hopper-based
+  roller), and keep a per-librarian ledger of offers seen so a good book is never missed.
+- `seedcracker`: a terrain-data collector that samples chunk biomes and structure placements
+  into the ledger and runs the seed-cracking math (biome constraints and structure spacing
+  narrow the 2^48 structure seed, then the terrain seed) so the client knows the world seed
+  for things like slime chunks and exact biome maps. Runs offline over data already in the
+  breadcrumb ledger; no extra server round trips.
 
 Priority: threats and attack timing land with v0.2's snapshot; the combat composite and
 per-mob doctrines with v0.3 alongside the goto pathfinder; bow, building and villager ops

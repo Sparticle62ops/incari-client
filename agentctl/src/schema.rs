@@ -262,6 +262,112 @@ pub struct ModuleToggle {
     pub threshold: f32,
 }
 
+/// The combat doctrine the LLM picks for a target; the runtime runs it at
+/// 20 Hz.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Doctrine {
+    /// Hit and keep distance: swing, strafe, back off (creepers, spiders).
+    Kite,
+    /// Shield-forward zigzag (skeletons, pillagers, blockable melee).
+    Block,
+    /// Close and swing (baby zombies, axe wielders with no shield game).
+    Rush,
+    /// Two-block pillar and fight from height.
+    Pillar,
+    /// Get out: hp or food below the floor.
+    Retreat,
+}
+
+impl Doctrine {
+    pub fn name(self) -> &'static str {
+        match self {
+            Doctrine::Kite => "kite",
+            Doctrine::Block => "block",
+            Doctrine::Rush => "rush",
+            Doctrine::Pillar => "pillar",
+            Doctrine::Retreat => "retreat",
+        }
+    }
+
+    pub fn from(s: &str) -> Option<Doctrine> {
+        match s {
+            "kite" => Some(Doctrine::Kite),
+            "block" => Some(Doctrine::Block),
+            "rush" => Some(Doctrine::Rush),
+            "pillar" => Some(Doctrine::Pillar),
+            "retreat" => Some(Doctrine::Retreat),
+            _ => None,
+        }
+    }
+}
+
+/// Where a `retreat` goes.
+#[derive(Debug, Clone, PartialEq)]
+pub enum RetreatMode {
+    /// Sprint N blocks on the reverse heading, after the behind-check.
+    Away {
+        blocks: f64,
+    },
+    Pos {
+        x: f64,
+        y: f64,
+        z: f64,
+    },
+    Waypoint {
+        name: String,
+    },
+}
+
+impl RetreatMode {
+    pub fn to_j(&self) -> J {
+        match self {
+            RetreatMode::Away { blocks } => {
+                J::obj(vec![("kind", J::s("away")), ("blocks", J::n(*blocks))])
+            }
+            RetreatMode::Pos { x, y, z } => J::obj(vec![
+                ("kind", J::s("pos")),
+                ("x", J::n(*x)),
+                ("y", J::n(*y)),
+                ("z", J::n(*z)),
+            ]),
+            RetreatMode::Waypoint { name } => J::obj(vec![
+                ("kind", J::s("waypoint")),
+                ("name", J::s(name.clone())),
+            ]),
+        }
+    }
+
+    pub fn from_j(v: &J) -> Result<RetreatMode, String> {
+        match v.get("kind").and_then(J::as_str) {
+            Some("away") => Ok(RetreatMode::Away {
+                blocks: v
+                    .get("blocks")
+                    .and_then(J::as_num)
+                    .ok_or_else(|| "missing blocks".to_string())?,
+            }),
+            Some("pos") => Ok(RetreatMode::Pos {
+                x: v.get("x")
+                    .and_then(J::as_num)
+                    .ok_or_else(|| "missing x".to_string())?,
+                y: v.get("y")
+                    .and_then(J::as_num)
+                    .ok_or_else(|| "missing y".to_string())?,
+                z: v.get("z")
+                    .and_then(J::as_num)
+                    .ok_or_else(|| "missing z".to_string())?,
+            }),
+            Some("waypoint") => Ok(RetreatMode::Waypoint {
+                name: v
+                    .get("name")
+                    .and_then(J::as_str)
+                    .ok_or_else(|| "missing name".to_string())?
+                    .to_string(),
+            }),
+            _ => Err("bad retreat mode".to_string()),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
     // Session and reads.
@@ -324,6 +430,9 @@ pub enum Command {
     Type {
         text: String,
         target: TypeTarget,
+        /// Chat coord guard override: coordinate-like text is rejected in
+        /// chat unless this is set.
+        force: bool,
     },
     UiClick {
         id: String,
@@ -397,9 +506,81 @@ pub enum Command {
     Panic {
         reason: String,
     },
+    // Combat and movement: doctrine loops the runtime drives at 20 Hz.
+    Attack {
+        entity_id: u64,
+        crit: bool,
+    },
+    Combat {
+        entity_id: u64,
+        doctrine: Option<Doctrine>,
+        disengage_hp: Option<f32>,
+    },
+    Shoot {
+        target: LookTarget,
+        ammo_slot: Option<u8>,
+    },
+    Shield {
+        on: bool,
+    },
+    Retreat {
+        mode: RetreatMode,
+    },
+    /// Sleep in the base bed. Never a travel bed.
+    Sleep,
+    /// Runtime pathfinds to the column (x, z) over loaded chunks.
+    Goto {
+        x: f64,
+        z: f64,
+        y: Option<f64>,
+        run: bool,
+    },
+    // World queries: ask instead of dumping every block.
+    FindBlocks {
+        ids: Vec<String>,
+        max: u32,
+    },
+    InspectBox {
+        center: BlockPos,
+        radius: u8,
+    },
+    SurfaceMap {
+        radius_chunks: u8,
+    },
+    // Human actions: built-ins plus ones the session defines itself.
+    DefineAction {
+        name: String,
+        description: String,
+        params: Vec<String>,
+        steps: Vec<J>,
+    },
+    RunAction {
+        name: String,
+        args: J,
+    },
+    // Session safety: watchdog keepalive and the human takeover.
+    Heartbeat,
+    Pause,
+    Resume,
+    // Extra aim helpers for skills and hand-written moves.
+    LookDir {
+        yaw: f32,
+        pitch: f32,
+    },
+    SelectItem {
+        id: String,
+    },
+    /// Horde mode: sweep or trigger-fire on aggressive mobs only. Never
+    /// targets villagers, golems, players, or neutral mobs that aggro on hit.
+    Aura {
+        on: bool,
+        /// TriggerBot mode: only fire when the crosshair is already on a
+        /// valid target, never snap-aim.
+        trigger_only: bool,
+    },
 }
 
-fn tag(c: &Command) -> &'static str {
+pub fn tag(c: &Command) -> &'static str {
     match c {
         Command::Hello => "hello",
         Command::Status => "status",
@@ -440,6 +621,24 @@ fn tag(c: &Command) -> &'static str {
         Command::SetConfig { .. } => "set_config",
         Command::Waypoints { .. } => "waypoints",
         Command::Panic { .. } => "panic",
+        Command::Attack { .. } => "attack",
+        Command::Combat { .. } => "combat",
+        Command::Shoot { .. } => "shoot",
+        Command::Shield { .. } => "shield",
+        Command::Retreat { .. } => "retreat",
+        Command::Sleep => "sleep",
+        Command::Goto { .. } => "goto",
+        Command::FindBlocks { .. } => "find_blocks",
+        Command::InspectBox { .. } => "inspect_box",
+        Command::SurfaceMap { .. } => "surface_map",
+        Command::DefineAction { .. } => "define_action",
+        Command::RunAction { .. } => "run_action",
+        Command::Heartbeat => "heartbeat",
+        Command::Pause => "pause",
+        Command::Resume => "resume",
+        Command::LookDir { .. } => "look_dir",
+        Command::SelectItem { .. } => "select_item",
+        Command::Aura { .. } => "aura",
     }
 }
 
@@ -514,9 +713,14 @@ impl Command {
                     pairs.push(("over_s", J::n(*s as f64)));
                 }
             }
-            Command::Type { text, target } => {
+            Command::Type {
+                text,
+                target,
+                force,
+            } => {
                 pairs.push(("text", J::s(text.clone())));
                 pairs.push(("target", J::s(target.name())));
+                pairs.push(("force", J::b(*force)));
             }
             Command::UiClick { id, button, shift } => {
                 pairs.push(("id", J::s(id.clone())));
@@ -622,6 +826,78 @@ impl Command {
             )),
             Command::Waypoints { op } => pairs.push(("op", waypoint_op_to_j(op))),
             Command::Panic { reason } => pairs.push(("reason", J::s(reason.clone()))),
+            Command::Attack { entity_id, crit } => {
+                pairs.push(("entity_id", J::n(*entity_id as f64)));
+                pairs.push(("crit", J::b(*crit)));
+            }
+            Command::Combat {
+                entity_id,
+                doctrine,
+                disengage_hp,
+            } => {
+                pairs.push(("entity_id", J::n(*entity_id as f64)));
+                if let Some(d) = doctrine {
+                    pairs.push(("doctrine", J::s(d.name())));
+                }
+                if let Some(hp) = disengage_hp {
+                    pairs.push(("disengage_hp", J::n(*hp as f64)));
+                }
+            }
+            Command::Shoot { target, ammo_slot } => {
+                pairs.push(("target", look_target_to_j(target)));
+                if let Some(s) = ammo_slot {
+                    pairs.push(("ammo_slot", J::n(*s as f64)));
+                }
+            }
+            Command::Shield { on } => pairs.push(("on", J::b(*on))),
+            Command::Retreat { mode } => pairs.push(("mode", mode.to_j())),
+            Command::Sleep | Command::Heartbeat | Command::Pause | Command::Resume => {}
+            Command::Goto { x, z, y, run } => {
+                pairs.push(("x", J::n(*x)));
+                pairs.push(("z", J::n(*z)));
+                if let Some(yy) = y {
+                    pairs.push(("y", J::n(*yy)));
+                }
+                pairs.push(("run", J::b(*run)));
+            }
+            Command::FindBlocks { ids, max } => {
+                pairs.push(("ids", J::Arr(ids.iter().map(|i| J::s(i.clone())).collect())));
+                pairs.push(("max", J::n(*max as f64)));
+            }
+            Command::InspectBox { center, radius } => {
+                pairs.push(("center", center.to_j()));
+                pairs.push(("radius", J::n(*radius as f64)));
+            }
+            Command::SurfaceMap { radius_chunks } => {
+                pairs.push(("radius_chunks", J::n(*radius_chunks as f64)));
+            }
+            Command::DefineAction {
+                name,
+                description,
+                params,
+                steps,
+            } => {
+                pairs.push(("name", J::s(name.clone())));
+                pairs.push(("description", J::s(description.clone())));
+                pairs.push((
+                    "params",
+                    J::Arr(params.iter().map(|p| J::s(p.clone())).collect()),
+                ));
+                pairs.push(("steps", J::Arr(steps.clone())));
+            }
+            Command::RunAction { name, args } => {
+                pairs.push(("name", J::s(name.clone())));
+                pairs.push(("args", args.clone()));
+            }
+            Command::LookDir { yaw, pitch } => {
+                pairs.push(("yaw", J::n(*yaw as f64)));
+                pairs.push(("pitch", J::n(*pitch as f64)));
+            }
+            Command::SelectItem { id } => pairs.push(("id", J::s(id.clone()))),
+            Command::Aura { on, trigger_only } => {
+                pairs.push(("on", J::b(*on)));
+                pairs.push(("trigger_only", J::b(*trigger_only)));
+            }
         }
         J::obj(pairs)
     }
@@ -697,6 +973,7 @@ impl Command {
                 text: req_str(v, "text")?,
                 target: TypeTarget::from(&req_str(v, "target")?)
                     .ok_or_else(|| "bad type target".to_string())?,
+                force: opt_bool(v, "force")?,
             }),
             "ui_click" => Ok(Command::UiClick {
                 id: req_str(v, "id")?,
@@ -786,6 +1063,101 @@ impl Command {
             }),
             "panic" => Ok(Command::Panic {
                 reason: req_str(v, "reason")?,
+            }),
+            "attack" => Ok(Command::Attack {
+                entity_id: req_u64(v, "entity_id")?,
+                crit: req_bool(v, "crit")?,
+            }),
+            "combat" => Ok(Command::Combat {
+                entity_id: req_u64(v, "entity_id")?,
+                doctrine: match v.get("doctrine") {
+                    None => None,
+                    Some(d) => Some(
+                        Doctrine::from(d.as_str().ok_or_else(|| "bad doctrine".to_string())?)
+                            .ok_or_else(|| "bad doctrine".to_string())?,
+                    ),
+                },
+                disengage_hp: opt_f32(v, "disengage_hp")?,
+            }),
+            "shoot" => Ok(Command::Shoot {
+                target: look_target_from_j(req(v, "target")?)?,
+                ammo_slot: opt_u8(v, "ammo_slot")?,
+            }),
+            "shield" => Ok(Command::Shield {
+                on: req_bool(v, "on")?,
+            }),
+            "retreat" => Ok(Command::Retreat {
+                mode: RetreatMode::from_j(req(v, "mode")?)?,
+            }),
+            "sleep" => Ok(Command::Sleep),
+            "goto" => Ok(Command::Goto {
+                x: req_f64(v, "x")?,
+                z: req_f64(v, "z")?,
+                y: v.get("y").and_then(J::as_num),
+                run: req_bool(v, "run")?,
+            }),
+            "find_blocks" => Ok(Command::FindBlocks {
+                ids: v
+                    .get("ids")
+                    .and_then(J::as_arr)
+                    .ok_or_else(|| "missing ids".to_string())?
+                    .iter()
+                    .map(|i| {
+                        i.as_str()
+                            .ok_or_else(|| "bad block id".to_string())
+                            .map(|s| s.to_string())
+                    })
+                    .collect::<Result<Vec<String>, String>>()?,
+                max: opt_u32(v, "max")?.unwrap_or(64),
+            }),
+            "inspect_box" => Ok(Command::InspectBox {
+                center: BlockPos::from_j(req(v, "center")?)?,
+                radius: opt_u8(v, "radius")?.unwrap_or(8),
+            }),
+            "surface_map" => Ok(Command::SurfaceMap {
+                radius_chunks: opt_u8(v, "radius_chunks")?.unwrap_or(12),
+            }),
+            "define_action" => Ok(Command::DefineAction {
+                name: req_str(v, "name")?,
+                description: v
+                    .get("description")
+                    .and_then(J::as_str)
+                    .unwrap_or("")
+                    .to_string(),
+                params: v
+                    .get("params")
+                    .and_then(J::as_arr)
+                    .unwrap_or(&[])
+                    .iter()
+                    .map(|p| {
+                        p.as_str()
+                            .ok_or_else(|| "bad param".to_string())
+                            .map(|s| s.to_string())
+                    })
+                    .collect::<Result<Vec<String>, String>>()?,
+                steps: v
+                    .get("steps")
+                    .and_then(J::as_arr)
+                    .ok_or_else(|| "missing steps".to_string())?
+                    .to_vec(),
+            }),
+            "run_action" => Ok(Command::RunAction {
+                name: req_str(v, "name")?,
+                args: v.get("args").cloned().unwrap_or(J::Obj(vec![])),
+            }),
+            "heartbeat" => Ok(Command::Heartbeat),
+            "pause" => Ok(Command::Pause),
+            "resume" => Ok(Command::Resume),
+            "look_dir" => Ok(Command::LookDir {
+                yaw: v.get("yaw").and_then(J::as_num).unwrap_or(0.0) as f32,
+                pitch: req_f32(v, "pitch")?,
+            }),
+            "select_item" => Ok(Command::SelectItem {
+                id: req_str(v, "id")?,
+            }),
+            "aura" => Ok(Command::Aura {
+                on: req_bool(v, "on")?,
+                trigger_only: req_bool(v, "trigger_only")?,
             }),
             other => Err(format!("unknown command '{other}'")),
         }
@@ -993,6 +1365,86 @@ fn strings(v: &J) -> Result<Vec<String>, String> {
         .collect()
 }
 
+fn opt_bool(v: &J, key: &str) -> Result<bool, String> {
+    Ok(v.get(key).and_then(J::as_bool).unwrap_or(false))
+}
+
+fn opt_u8(v: &J, key: &str) -> Result<Option<u8>, String> {
+    Ok(v.get(key).and_then(J::as_num).map(|n| n as u8))
+}
+
+impl Command {
+    /// The verb name for this command, as used on the wire.
+    pub fn tag(&self) -> &'static str {
+        tag(self)
+    }
+}
+
+/// Whether a verb name is a real command. The action registry uses it to
+/// validate action steps without needing their parameters filled in yet.
+pub fn known_verb(s: &str) -> bool {
+    matches!(
+        s,
+        "attack"
+            | "aura"
+            | "batch"
+            | "blocks"
+            | "book_edit"
+            | "click_slot"
+            | "combat"
+            | "define_action"
+            | "drop"
+            | "entities"
+            | "events"
+            | "find_blocks"
+            | "goto"
+            | "heartbeat"
+            | "hello"
+            | "hold"
+            | "inspect_box"
+            | "interact"
+            | "interact_entity"
+            | "inventory"
+            | "jump"
+            | "key"
+            | "look_at"
+            | "look_dir"
+            | "messages"
+            | "mouse"
+            | "mouse_move"
+            | "move"
+            | "panic"
+            | "pause"
+            | "quit"
+            | "respawn"
+            | "resume"
+            | "retreat"
+            | "run_action"
+            | "save"
+            | "screen"
+            | "screenshot"
+            | "select_item"
+            | "select_slot"
+            | "set_config"
+            | "shield"
+            | "shoot"
+            | "sign_edit"
+            | "sleep"
+            | "state"
+            | "status"
+            | "surface_map"
+            | "turn"
+            | "type"
+            | "ui_click"
+            | "ui_set"
+            | "use_item"
+            | "wait_for"
+            | "wait_ready"
+            | "wait_until"
+            | "waypoints"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1067,14 +1519,17 @@ mod tests {
             Command::Type {
                 text: "hello there".into(),
                 target: TypeTarget::Chat,
+                force: false,
             },
             Command::Type {
                 text: "Fo's base".into(),
                 target: TypeTarget::AnvilRename,
+                force: false,
             },
             Command::Type {
                 text: "new world".into(),
                 target: TypeTarget::WorldName,
+                force: false,
             },
             Command::UiClick {
                 id: "done".into(),
@@ -1186,6 +1641,68 @@ mod tests {
             },
             Command::Panic {
                 reason: "lava".into(),
+            },
+            Command::Attack {
+                entity_id: 42,
+                crit: false,
+            },
+            Command::Combat {
+                entity_id: 42,
+                doctrine: Some(Doctrine::Kite),
+                disengage_hp: Some(8.0),
+            },
+            Command::Shoot {
+                target: LookTarget::Entity { id: 42 },
+                ammo_slot: Some(2),
+            },
+            Command::Shield { on: true },
+            Command::Retreat {
+                mode: RetreatMode::Away { blocks: 8.0 },
+            },
+            Command::Retreat {
+                mode: RetreatMode::Waypoint {
+                    name: "base".into(),
+                },
+            },
+            Command::Sleep,
+            Command::Goto {
+                x: 12.5,
+                z: -30.0,
+                y: None,
+                run: true,
+            },
+            Command::FindBlocks {
+                ids: vec!["chest".into(), "spruce_log".into()],
+                max: 20,
+            },
+            Command::InspectBox {
+                center: BlockPos::new(10, 64, 10),
+                radius: 8,
+            },
+            Command::SurfaceMap { radius_chunks: 12 },
+            Command::DefineAction {
+                name: "wall_patch".into(),
+                description: "fill one breach block".into(),
+                params: vec!["x".into(), "y".into(), "z".into()],
+                steps: vec![J::obj(vec![("cmd", J::s("state"))])],
+            },
+            Command::RunAction {
+                name: "wall_patch".into(),
+                args: J::obj(vec![("x", J::n(1.0))]),
+            },
+            Command::Heartbeat,
+            Command::Pause,
+            Command::Resume,
+            Command::LookDir {
+                yaw: 180.0,
+                pitch: 90.0,
+            },
+            Command::SelectItem {
+                id: "water_bucket".into(),
+            },
+            Command::Aura {
+                on: true,
+                trigger_only: false,
             },
         ]
     }

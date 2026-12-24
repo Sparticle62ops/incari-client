@@ -395,6 +395,9 @@ mod tests {
 
     fn vitals(hp: f32) -> Vitals {
         Vitals {
+            attack_cooldown: 0.0,
+            dimension: "overworld".to_string(),
+            fall_dist: 0.0,
             hp,
             max_hp: 20.0,
             food: 20,

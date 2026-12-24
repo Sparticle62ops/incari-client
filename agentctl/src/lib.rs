@@ -8,6 +8,7 @@
 //! call in. See `DESIGN.md` for the architecture map.
 
 pub mod batch;
+pub mod combat;
 pub mod craft;
 pub mod json;
 pub mod mission;
@@ -16,3 +17,6 @@ pub mod ops;
 pub mod perception;
 pub mod schema;
 pub mod server;
+pub mod skills;
+pub mod watchdog;
+pub mod world;

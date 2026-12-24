@@ -20,6 +20,9 @@ pub struct MissionLedger {
     /// Where the agent died or panicked, and why, so the route changes.
     pub danger_spots: Vec<DangerSpot>,
     pub pending_goals: Vec<String>,
+    /// The last 20 events, persisted with the ledger for clean session and
+    /// context recovery after a reconnect or crash.
+    pub event_log: Vec<EventEntry>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -130,6 +133,21 @@ impl MissionLedger {
                 "pending_goals",
                 J::Arr(self.pending_goals.iter().map(|g| J::s(g.clone())).collect()),
             ),
+            (
+                "event_log",
+                J::Arr(
+                    self.event_log
+                        .iter()
+                        .map(|e| {
+                            J::obj(vec![
+                                ("tick", J::n(e.tick as f64)),
+                                ("kind", J::s(e.kind.clone())),
+                                ("text", J::s(e.text.clone())),
+                            ])
+                        })
+                        .collect(),
+                ),
+            ),
         ])
     }
 
@@ -198,6 +216,7 @@ impl MissionLedger {
                 .iter()
                 .map(|g| g.as_str().unwrap_or("").to_string())
                 .collect(),
+            event_log: parse_event_log(v),
         })
     }
 }
@@ -446,6 +465,57 @@ impl StuckDetector {
 fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
     let (dx, dy, dz) = (a[0] - b[0], a[1] - b[1], a[2] - b[2]);
     (dx * dx + dy * dy + dz * dz).sqrt()
+}
+
+/// One entry of the mission event log.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EventEntry {
+    pub tick: u64,
+    pub kind: String,
+    pub text: String,
+}
+
+/// How many events the ledger keeps: the last 20, nothing more.
+pub const EVENT_LOG_CAP: usize = 20;
+
+impl MissionLedger {
+    /// Append one event; the log stays capped so the ledger cannot grow
+    /// without bound across a long expedition.
+    pub fn push_event(&mut self, tick: u64, kind: &str, text: &str) {
+        if self.event_log.len() >= EVENT_LOG_CAP {
+            self.event_log.remove(0);
+        }
+        self.event_log.push(EventEntry {
+            tick,
+            kind: kind.to_string(),
+            text: text.to_string(),
+        });
+    }
+}
+
+fn parse_event_log(v: &J) -> Vec<EventEntry> {
+    v.get("event_log")
+        .and_then(J::as_arr)
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(|e| {
+            Some(EventEntry {
+                tick: e.get("tick").and_then(J::as_num)? as u64,
+                kind: e.get("kind").and_then(J::as_str)?.to_string(),
+                text: e.get("text").and_then(J::as_str)?.to_string(),
+            })
+        })
+        .collect()
+}
+
+/// The Nether's 1:8 coordinate ratio. Walking 8 blocks in the Overworld is
+/// 1 block in the Nether, so a waypoint set at home converts exactly.
+pub fn overworld_to_nether(x: f64, z: f64) -> (i32, i32) {
+    ((x / 8.0).floor() as i32, (z / 8.0).floor() as i32)
+}
+
+pub fn nether_to_overworld(x: f64, z: f64) -> (f64, f64) {
+    (x * 8.0, z * 8.0)
 }
 
 #[cfg(test)]

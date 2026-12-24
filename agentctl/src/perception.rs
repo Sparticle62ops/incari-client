@@ -7,6 +7,10 @@ use crate::schema::{BlockPos, Face};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ItemStack {
+    /// (enchant id, level), when the item carries any.
+    pub enchants: Vec<(String, u8)>,
+    /// Potion type for tipped arrows and potions, when any.
+    pub potion: Option<String>,
     pub id: String,
     pub count: u32,
     /// (left, max); `None` for items that don't wear.
@@ -19,6 +23,8 @@ impl ItemStack {
             id: id.into(),
             count,
             durability: None,
+            enchants: Vec::new(),
+            potion: None,
         }
     }
 
@@ -36,6 +42,22 @@ impl ItemStack {
             pairs.push(("dur", J::n(left as f64)));
             pairs.push(("dur_max", J::n(max as f64)));
         }
+        if !self.enchants.is_empty() {
+            pairs.push((
+                "enchants",
+                J::Arr(
+                    self.enchants
+                        .iter()
+                        .map(|(e, lvl)| {
+                            J::obj(vec![("id", J::s(e.clone())), ("lvl", J::n(*lvl as f64))])
+                        })
+                        .collect(),
+                ),
+            ));
+        }
+        if let Some(p) = &self.potion {
+            pairs.push(("potion", J::s(p.clone())));
+        }
         J::obj(pairs)
     }
 
@@ -46,6 +68,8 @@ impl ItemStack {
                 .and_then(J::as_str)
                 .ok_or_else(|| "item id".to_string())?
                 .to_string(),
+            enchants: Vec::new(),
+            potion: None,
             count: v.get("count").and_then(J::as_num).unwrap_or(1.0) as u32,
             durability: match (
                 v.get("dur").and_then(J::as_num),
@@ -61,6 +85,12 @@ impl ItemStack {
 /// The player's own body: health, hunger, air and what is hurting it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Vitals {
+    /// Melee charge meter, 0..1: 1.0 means a full-cooldown swing is ready.
+    pub attack_cooldown: f32,
+    /// "overworld", "nether" or "end": decides which fall clutch runs.
+    pub dimension: String,
+    /// How far this fall has already dropped, in blocks.
+    pub fall_dist: f32,
     pub hp: f32,
     pub max_hp: f32,
     pub food: u8,
@@ -88,11 +118,173 @@ impl Vitals {
             ("drowning", J::b(self.drowning)),
             ("powder_snow", J::b(self.in_powder_snow)),
             ("frozen_ticks", J::n(self.frozen_ticks as f64)),
+            (
+                "attack_cooldown",
+                J::n(round(self.attack_cooldown as f64, 0.1)),
+            ),
+            ("dimension", J::s(self.dimension.clone())),
+            ("fall_dist", J::n(round(self.fall_dist as f64, 0.5))),
         ])
     }
 }
 
 /// Where the body is and what it is doing.
+/// A sound the client heard recently, with a rough bearing (degrees, where 0
+/// is the agent's own facing) and distance. Hearing what is behind you is
+/// half of vanilla survival.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SoundEvent {
+    pub name: String,
+    pub bearing_deg: f32,
+    pub dist: f32,
+}
+
+impl SoundEvent {
+    fn to_j(&self) -> J {
+        J::obj(vec![
+            ("name", J::s(self.name.clone())),
+            ("bearing", J::n(round(self.bearing_deg as f64, 1.0))),
+            ("dist", J::n(round(self.dist as f64, 0.5))),
+        ])
+    }
+}
+
+/// The per-mob state flag that changes the fight: a creeper's fuse countdown,
+/// a skeleton drawing its bow, an enderman being stared at.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ThreatState {
+    None,
+    /// Fuse countdown in seconds.
+    CreeperFuse(f32),
+    SkeletonDraw,
+    EndermanStare,
+    SpiderClimbing,
+    DrownedTrident,
+    AxeWielder,
+}
+
+impl ThreatState {
+    fn to_j(&self) -> J {
+        match self {
+            ThreatState::None => J::s("none"),
+            ThreatState::CreeperFuse(s) => J::obj(vec![("creeper_fuse", J::n(*s as f64))]),
+            ThreatState::SkeletonDraw => J::s("skeleton_draw"),
+            ThreatState::EndermanStare => J::s("enderman_stare"),
+            ThreatState::SpiderClimbing => J::s("spider_climbing"),
+            ThreatState::DrownedTrident => J::s("drowned_trident"),
+            ThreatState::AxeWielder => J::s("axe_wielder"),
+        }
+    }
+}
+
+/// One nearby hostile, already sorted by danger.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Threat {
+    pub id: u64,
+    pub kind: String,
+    pub dist: f32,
+    pub can_see: bool,
+    pub state: ThreatState,
+}
+
+impl Threat {
+    fn to_j(&self) -> J {
+        J::obj(vec![
+            ("id", J::n(self.id as f64)),
+            ("kind", J::s(self.kind.clone())),
+            ("dist", J::n(round(self.dist as f64, 0.5))),
+            ("can_see", J::b(self.can_see)),
+            ("state", self.state.to_j()),
+        ])
+    }
+}
+
+/// An arrow or trident in the air, for the dodge reflex.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Projectile {
+    pub kind: String,
+    pub pos: [f32; 3],
+    pub vel: [f32; 3],
+}
+
+impl Projectile {
+    fn to_j(&self) -> J {
+        J::obj(vec![
+            ("kind", J::s(self.kind.clone())),
+            (
+                "pos",
+                J::Arr(self.pos.iter().map(|v| J::n(*v as f64)).collect()),
+            ),
+            (
+                "vel",
+                J::Arr(self.vel.iter().map(|v| J::n(*v as f64)).collect()),
+            ),
+        ])
+    }
+}
+
+/// What a villager trading screen is showing: inputs, output, and how many
+/// uses are left on the offer.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TradeUi {
+    pub inputs: Vec<ItemStack>,
+    pub output: Option<ItemStack>,
+    pub uses: u32,
+    pub max_uses: u32,
+}
+
+impl TradeUi {
+    fn to_j(&self) -> J {
+        J::obj(vec![
+            (
+                "inputs",
+                J::Arr(self.inputs.iter().map(|i| i.to_j()).collect()),
+            ),
+            ("output", item_j(&self.output)),
+            ("uses", J::n(self.uses as f64)),
+            ("max_uses", J::n(self.max_uses as f64)),
+        ])
+    }
+}
+
+/// One block looked at closely, with its block-state properties (facing,
+/// half, age, open, waterlogged, and so on).
+#[derive(Debug, Clone, PartialEq)]
+pub struct InspectedBlock {
+    pub pos: BlockPos,
+    pub id: String,
+    pub props: Vec<(String, String)>,
+}
+
+impl InspectedBlock {
+    fn to_j(&self) -> J {
+        J::obj(vec![
+            ("x", J::n(self.pos.x as f64)),
+            ("y", J::n(self.pos.y as f64)),
+            ("z", J::n(self.pos.z as f64)),
+            ("id", J::s(self.id.clone())),
+            (
+                "props",
+                J::obj(
+                    self.props
+                        .iter()
+                        .map(|(k, v)| (k.as_str(), J::s(v.clone())))
+                        .collect(),
+                ),
+            ),
+        ])
+    }
+}
+
+/// The modal screens that change what input means at all: on any of these,
+/// movement keys do nothing and the runner stops before it acts.
+pub fn is_modal(kind: &str) -> bool {
+    matches!(
+        kind,
+        "death" | "disconnect" | "pause" | "anvil" | "sign" | "book"
+    )
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Pose {
     pub x: f64,
@@ -199,6 +391,8 @@ pub struct OpenScreen {
     pub name: String,
     pub slots: Vec<ContainerSlot>,
     pub carried: Option<ItemStack>,
+    /// The villager trade offer on screen, when this is a trading screen.
+    pub trade: Option<TradeUi>,
 }
 
 impl OpenScreen {
@@ -217,6 +411,10 @@ impl OpenScreen {
                 ),
             ),
             ("carried", item_j(&self.carried)),
+            (
+                "trade",
+                self.trade.as_ref().map(|t| t.to_j()).unwrap_or(J::Null),
+            ),
         ])
     }
 }
@@ -417,6 +615,14 @@ fn round(v: f64, step: f64) -> f64 {
 /// sections that changed since `prev`; `seq` and `tick` always ride along.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Snapshot {
+    /// Nearby hostiles sorted by danger, with their state flags.
+    pub threats: Vec<Threat>,
+    /// Recent sounds with a rough bearing.
+    pub sounds: Vec<SoundEvent>,
+    /// Incoming arrows and tridents.
+    pub projectiles: Vec<Projectile>,
+    /// The block the crosshair is on, with its block-state properties.
+    pub target_block: Option<InspectedBlock>,
     pub seq: u64,
     pub tick: u64,
     pub vitals: Vitals,
@@ -490,6 +696,25 @@ impl Snapshot {
             ("light", J::n(self.light_level as f64)),
             ("chat", J::Arr(self.chat.iter().map(|c| c.to_j()).collect())),
             ("render", self.render.to_j()),
+            (
+                "threats",
+                J::Arr(self.threats.iter().map(|t| t.to_j()).collect()),
+            ),
+            (
+                "sounds",
+                J::Arr(self.sounds.iter().map(|s| s.to_j()).collect()),
+            ),
+            (
+                "projectiles",
+                J::Arr(self.projectiles.iter().map(|p| p.to_j()).collect()),
+            ),
+            (
+                "target_block",
+                self.target_block
+                    .as_ref()
+                    .map(|b| b.to_j())
+                    .unwrap_or(J::Null),
+            ),
         ]
     }
 }
@@ -519,9 +744,16 @@ mod tests {
 
     fn snapshot(seq: u64) -> Snapshot {
         Snapshot {
+            threats: vec![],
+            sounds: vec![],
+            projectiles: vec![],
+            target_block: None,
             seq,
             tick: seq * 20,
             vitals: Vitals {
+                attack_cooldown: 0.0,
+                dimension: "overworld".to_string(),
+                fall_dist: 0.0,
                 hp: 20.0,
                 max_hp: 20.0,
                 food: 20,

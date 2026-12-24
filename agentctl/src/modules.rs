@@ -3,7 +3,8 @@
 //! the returned actions only while its module is on, and every action stays
 //! a normal command from the verb table, so the agent can inspect it.
 
-use crate::perception::{CrosshairTarget, Snapshot, TerrainSlice};
+use crate::json::J;
+use crate::perception::{CrosshairTarget, Snapshot, TerrainSlice, Vitals};
 use crate::schema::{Command, Face, KeyAction, MouseButton};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -565,6 +566,35 @@ fn sep_len(chars: &[char], i: usize) -> Option<usize> {
     }
 }
 
+/// True when the text contains a coordinate-like `x y z` triple. The server
+/// rejects such chat text unless the sender explicitly overrides it, so the
+/// agent never leaks its own position into public chat by accident.
+pub fn looks_like_coords(text: &str) -> bool {
+    let chars: Vec<char> = text.chars().collect();
+    (0..chars.len()).any(|i| coord_len_at(&chars, i).is_some())
+}
+
+/// The 20 Hz fall-clutch reflex, called by the runtime loop before the module
+/// actions: once the agent has fallen past 3 blocks, clutch. The Overworld
+/// clutches with water; the Nether switches to the dry fallbacks (hay bale,
+/// powder snow, slime, cobweb, boat) and never tries water there. The runtime
+/// substitutes whichever clutch item the hotbar actually holds.
+pub fn clutch_decision(v: &Vitals, clutch_enabled: bool) -> Option<Command> {
+    if !clutch_enabled || v.fall_dist <= 3.0 {
+        return None;
+    }
+    if v.dimension == "nether" {
+        return Some(Command::RunAction {
+            name: "nether_fall_clutch".to_string(),
+            args: J::obj(vec![("fallback_item", J::s("hay_block"))]),
+        });
+    }
+    Some(Command::RunAction {
+        name: "water_bucket_clutch".to_string(),
+        args: J::Obj(vec![]),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -575,6 +605,9 @@ mod tests {
 
     fn vitals(hp: f32, food: u8) -> Vitals {
         Vitals {
+            attack_cooldown: 0.0,
+            dimension: "overworld".to_string(),
+            fall_dist: 0.0,
             hp,
             max_hp: 20.0,
             food,
@@ -605,6 +638,10 @@ mod tests {
 
     fn snapshot() -> Snapshot {
         Snapshot {
+            threats: vec![],
+            sounds: vec![],
+            projectiles: vec![],
+            target_block: None,
             seq: 1,
             tick: 20,
             vitals: vitals(20.0, 20),

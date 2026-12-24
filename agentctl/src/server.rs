@@ -4,7 +4,10 @@
 //! compare, and refusal while the agent-control switch is off.
 
 use crate::json::J;
+use crate::modules::looks_like_coords;
 use crate::schema::Command;
+use crate::schema::TypeTarget;
+use crate::world::{WorldState, find_blocks_reply, inspect_box_reply, surface_map_reply};
 use std::io::Read;
 
 pub const AGENT_CONTROL_OFF: &str = "agent control is off";
@@ -13,6 +16,13 @@ pub struct Session {
     token: String,
     authed: bool,
     seq: u64,
+    /// Human takeover: while set, everything but resume and heartbeat is
+    /// refused so Danil can play manually and resume cleanly.
+    paused: bool,
+    /// The indexed world the query commands read from, when one is attached.
+    world: Option<WorldState>,
+    /// The chunk the surface map centers on, when the client reports it.
+    world_center: (i32, i32),
 }
 
 impl Session {
@@ -21,7 +31,19 @@ impl Session {
             token: token.into(),
             authed: false,
             seq: 0,
+            paused: false,
+            world: None,
+            world_center: (0, 0),
         }
+    }
+
+    /// Like new, but auth is already satisfied: for the local desktop
+    /// socket, which runs token auth OFF unless the host explicitly
+    /// passes a token to require.
+    pub fn open(token: impl Into<String>) -> Session {
+        let mut s = Session::new(token);
+        s.authed = true;
+        s
     }
 
     /// 128 random bits as 32 hex digits, Horizon's pattern. Reads
@@ -37,6 +59,13 @@ impl Session {
 
     /// Handles one incoming line and answers one outgoing line. Everything
     /// is refused while `agent_control_on` is false, auth included.
+    /// Attach the indexed world for the query commands (tests, and the Java
+    /// side once it fills the index each tick).
+    pub fn set_world(&mut self, world: WorldState, center: (i32, i32)) {
+        self.world = Some(world);
+        self.world_center = center;
+    }
+
     pub fn line(&mut self, line: &str, agent_control_on: bool) -> String {
         if !agent_control_on {
             return refusal();
@@ -51,9 +80,60 @@ impl Session {
             };
         }
         match Command::from_json(line) {
-            Ok(_) => {
+            Ok(cmd) => {
                 self.seq += 1;
-                J::obj(vec![("ok", J::b(true)), ("seq", J::n(self.seq as f64))]).to_json()
+                // Outbound chat coord guard: coordinate-like text is rejected
+                // unless the sender explicitly overrides it.
+                if let Command::Type {
+                    text,
+                    target: TypeTarget::Chat,
+                    force,
+                } = &cmd
+                    && !*force
+                    && looks_like_coords(text)
+                {
+                    return err(
+                        "coordinates are blocked in chat; resend with force: true to override",
+                    );
+                }
+                if self.paused {
+                    match &cmd {
+                        Command::Resume | Command::Heartbeat => {}
+                        _ => return err("paused for human takeover"),
+                    }
+                }
+                let mut result: Option<J> = None;
+                match &cmd {
+                    Command::Pause => self.paused = true,
+                    Command::Resume => self.paused = false,
+                    Command::FindBlocks { ids, max } => {
+                        if let Some(w) = &self.world {
+                            let hits = w.find_blocks(ids, *max);
+                            let total = hits.len();
+                            result = Some(find_blocks_reply(&hits, total));
+                        }
+                    }
+                    Command::InspectBox { center, .. } => {
+                        if let Some(w) = &self.world
+                            && let Some(b) = w.inspect(*center)
+                        {
+                            result = Some(inspect_box_reply(b));
+                        }
+                    }
+                    Command::SurfaceMap { radius_chunks } => {
+                        if let Some(w) = &self.world {
+                            let hits =
+                                w.surface(self.world_center.0, self.world_center.1, *radius_chunks);
+                            result = Some(surface_map_reply(&hits));
+                        }
+                    }
+                    _ => {}
+                }
+                let mut pairs = vec![("ok", J::b(true)), ("seq", J::n(self.seq as f64))];
+                if let Some(r) = result {
+                    pairs.push(("result", r));
+                }
+                J::obj(pairs).to_json()
             }
             Err(e) => err(&e),
         }
