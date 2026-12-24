@@ -59,10 +59,13 @@ public final class AgentCtlServer {
     private final Minecraft minecraft;
     private volatile @Nullable SdlInjector input;
     /** The keys and mouse buttons currently held down, released on disconnect, error or panic. */
-    private final Set<int[]> heldKeys = new HashSet<>();
+    private final Set<HeldKey> heldKeys = new HashSet<>();
     private final Set<Integer> heldButtons = new HashSet<>();
     private final AtomicLong frames = new AtomicLong();
     private @Nullable Thread watcher;
+
+    /** One key the listener holds: its SDL scancode and, when it has one, its keycode. */
+    private record HeldKey(int scancode, int keycode) {}
 
     private AgentCtlServer(Minecraft minecraft) {
         this.minecraft = minecraft;
@@ -222,8 +225,8 @@ public final class AgentCtlServer {
         if (injector == null) {
             return;
         }
-        for (int[] key : List.copyOf(heldKeys)) {
-            injector.key(key[0], key[1], false);
+        for (HeldKey key : List.copyOf(heldKeys)) {
+            injector.key(key.scancode(), key.keycode(), false);
         }
         heldKeys.clear();
         for (int button : List.copyOf(heldButtons)) {
@@ -260,7 +263,7 @@ public final class AgentCtlServer {
         if (action.equals("down") || action.equals("tap")) {
             synchronized (this) {
                 injector.key(scancode, keycode, true);
-                heldKeys.add(new int[] {scancode, keycode});
+                heldKeys.add(new HeldKey(scancode, keycode));
             }
         }
         if (action.equals("up") || action.equals("tap")) {
@@ -269,7 +272,7 @@ public final class AgentCtlServer {
             }
             synchronized (this) {
                 injector.key(scancode, keycode, false);
-                heldKeys.removeIf(key -> key[0] == scancode && key[1] == keycode);
+                heldKeys.removeIf(key -> key.scancode() == scancode && key.keycode() == keycode);
             }
         }
     }
@@ -380,7 +383,7 @@ public final class AgentCtlServer {
     private void countFrames() {
         onGameThread(() -> {
             frames.incrementAndGet();
-            resubmitFrameCounter();
+            var _ = resubmitFrameCounter();
             return "";
         });
     }
@@ -388,7 +391,7 @@ public final class AgentCtlServer {
     private CompletableFuture<Void> resubmitFrameCounter() {
         return minecraft.submit(() -> {
             frames.incrementAndGet();
-            resubmitFrameCounter();
+            var _ = resubmitFrameCounter();
         });
     }
 
