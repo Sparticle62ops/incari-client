@@ -1,5 +1,7 @@
 package incari.app.desktop;
 
+import java.nio.file.Path;
+
 import com.mojang.blaze3d.platform.NativeLibrariesBootstrap;
 import com.mojang.renderpearl.api.device.GpuBackend;
 import com.mojang.renderpearl.backend.opengl.GlBackend;
@@ -58,7 +60,7 @@ public final class DesktopMain {
         SmokeTest.startIfRequested(storage.gameDirectory());
         SceneAgent.startIfRequested();
         // The agent-control input seam: only when the launcher asks for it, never by default.
-        AgentCtlServer.startIfRequested(storage.gameDirectory());
+        AgentCtlServer.startIfRequested(Path.of(storage.gameDirectory()));
         net.minecraft.client.main.Main.main(args);
     }
 

@@ -153,25 +153,25 @@ public final class AgentCtlServer {
                 yield reply(Map.of());
             }
             case "mouse" -> {
-                pressButton(Json.num(command, "button", 1).intValue(), Json.str(command, "action", "click"), injector);
+                pressButton((int) Json.num(command, "button", 1), Json.str(command, "action", "click"), injector);
                 yield reply(Map.of());
             }
             case "mousemove" -> {
                 if (command.containsKey("x")) {
                     float[] size = windowSize();
                     injector.moveTo(
-                            Json.num(command, "x", 0).floatValue() * size[0],
-                            Json.num(command, "y", 0).floatValue() * size[1]);
+                            (float) Json.num(command, "x", 0) * size[0],
+                            (float) Json.num(command, "y", 0) * size[1]);
                 } else {
-                    injector.look(Json.num(command, "dx", 0).floatValue(), Json.num(command, "dy", 0).floatValue());
+                    injector.look((float) Json.num(command, "dx", 0), (float) Json.num(command, "dy", 0));
                 }
                 yield reply(Map.of());
             }
             case "turn" -> {
-                float scale = Json.num(command, "scale", 8).floatValue();
+                float scale = (float) Json.num(command, "scale", 8);
                 injector.look(
-                        Json.num(command, "dyaw", 0).floatValue() * scale,
-                        Json.num(command, "dpitch", 0).floatValue() * scale);
+                        (float) Json.num(command, "dyaw", 0) * scale,
+                        (float) Json.num(command, "dpitch", 0) * scale);
                 yield reply(Map.of());
             }
             case "type" -> {
@@ -231,16 +231,16 @@ public final class AgentCtlServer {
 
     private void pressKeys(Map<String, Object> command, SdlInjector injector) throws IOException {
         String action = Json.str(command, "action", "tap");
-        int times = Json.num(command, "times", 1).intValue();
-        long interval = (long) (Json.num(command, "interval_s", 0.1).doubleValue() * 1000);
+        int times = (int) Json.num(command, "times", 1);
+        long interval = (long) (Json.num(command, "interval_s", 0.1) * 1000);
         for (int at = 0; at < Math.max(1, times); at++) {
             if (at > 0) {
                 sleep(interval);
             }
             if (command.containsKey("scancode")) {
                 pressRaw(
-                        Json.num(command, "scancode", 0).intValue(),
-                        Json.num(command, "keycode", 0).intValue(),
+                        (int) Json.num(command, "scancode", 0),
+                        (int) Json.num(command, "keycode", 0),
                         action,
                         injector);
             } else {
@@ -295,7 +295,7 @@ public final class AgentCtlServer {
         if (dir == null || dir.isBlank()) {
             throw new IllegalArgumentException("A watch needs a dir");
         }
-        long interval = (long) (Json.num(command, "interval_s", 2).doubleValue() * 1000);
+        long interval = (long) (Json.num(command, "interval_s", 2) * 1000);
         watcher = Thread.ofPlatform()
                 .name("Incari agent control snapshots")
                 .daemon()
