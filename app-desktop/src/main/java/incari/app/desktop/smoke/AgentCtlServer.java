@@ -27,6 +27,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.DirectJoinServerScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -235,6 +240,44 @@ public final class AgentCtlServer {
                 sleep(120);
                 injector.mouseButton(1, false);
                 yield reply(Map.of("clicked", want, "x", Math.round(click[0]), "y", Math.round(click[1])));
+            }
+            case "open" -> {
+                String which = Json.str(command, "screen");
+                Map<String, Object> live = onGameThread(() -> {
+                    switch (which == null ? "" : which) {
+                        case "title" -> minecraft.gui.setScreen(new TitleScreen());
+                        case "multiplayer" -> minecraft.gui.setScreen(new JoinMultiplayerScreen(new TitleScreen()));
+                        case "direct-connect" -> minecraft.gui
+                                .setScreen(new DirectJoinServerScreen(new TitleScreen(), ok -> {}, new ServerData("", "", ServerData.Type.OTHER)));
+                        default -> throw new IllegalArgumentException("Unknown screen " + which);
+                    }
+                    var now = minecraft.gui.screen();
+                    return Map.<String, Object>of("opened", which == null ? "" : which,
+                            "screen", now == null ? "" : now.getClass().getSimpleName());
+                });
+                yield reply(live);
+            }
+            case "connect" -> {
+                String address = Json.str(command, "address");
+                if (address == null || address.isBlank()) {
+                    throw new IllegalArgumentException("connect needs an address");
+                }
+                Map<String, Object> live = onGameThread(() -> {
+                    ServerData data = new ServerData("agentctl", address, ServerData.Type.OTHER);
+                    minecraft.gui.setScreen(new DirectJoinServerScreen(new TitleScreen(), ok -> {}, data));
+                    var now = minecraft.gui.screen();
+                    if (now != null) {
+                        for (net.minecraft.client.gui.components.events.GuiEventListener child : now.children()) {
+                            if (child instanceof EditBox box) {
+                                box.setValue(address);
+                                break;
+                            }
+                        }
+                    }
+                    return Map.<String, Object>of("joining", address,
+                            "screen", now == null ? "" : now.getClass().getSimpleName());
+                });
+                yield reply(live);
             }
             case "key" -> {
                 pressKeys(command, injector);
