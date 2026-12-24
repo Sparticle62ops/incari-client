@@ -56,151 +56,151 @@ jobs:
       # Smoke launch: the game under Xvfb with software GL, agent control enabled, driven over
       # loopback. Only figures (state, fps, memory) reach the summary; the screenshot and the
       # game itself stay on the runner and are never uploaded.
-                - name: Smoke launch under Xvfb
-                  run: |
-                    sudo apt-get update -qq
-                    sudo apt-get install -y --no-install-recommends xvfb libgl1 libglx-mesa0 libgl1-mesa-dri libegl1 libegl-mesa0 openssl libxkbcommon0 libxcursor1 libxrandr2 libxi6 libxrender1 mesa-utils
-                    sudo apt-get install -y --no-install-recommends libasound2 || sudo apt-get install -y --no-install-recommends libasound2t64
-                    Xvfb :99 -screen 0 1280x800x24+32 +extension GLX +render -noreset -nolisten tcp &
-                    sleep 2
-                    export DISPLAY=:99
-                    glxinfo -B 2>&1 | head -14 || true
-                    unset DISPLAY
-                    openssl rand -hex 16 > /tmp/agentctl.token
-                    cat > /tmp/probe.py <<'PY'
-                    import json, os, socket, time, subprocess, sys
-          
-                    def log_tail(n=3500):
-                        try:
-                            return open("/tmp/game.log", errors="replace").read()[-n:]
-                        except OSError:
-                            return "<no game log>"
-          
-                    def busy():
-                        out = subprocess.run(["pgrep", "-f", "app-desktop:run|DesktopMain"], capture_output=True, text=True)
-                        return bool(out.stdout.strip())
-          
-                    def recv(sock):
-                        data = b""
-                        while b"\n" not in data:
-                            chunk = sock.recv(4096)
-                            if not chunk:
-                                raise ConnectionError("closed")
-                            data += chunk
-                        return json.loads(data.decode().strip())
-          
-                    token = open("/tmp/agentctl.token").read().strip()
-                    deadline = time.time() + 1800
-                    sock = None
-                    while time.time() < deadline:
-                        if not busy():
-                            sys.stderr.write("game/gradle process gone\n" + log_tail())
-                            sys.exit(2)
-                        try:
-                            s = socket.create_connection(("127.0.0.1", 4242), timeout=3)
-                            s.settimeout(20)
-                            s.sendall(f"auth {token}\n".encode())
-                            try:
-                                hello = recv(s)
-                            except Exception:
-                                s.close()
-                                time.sleep(5)
-                                continue
-                            if hello.get("authed") is True:
-                                sock = s
-                                break
-                            s.close()
-                        except OSError:
-                            time.sleep(5)
-                    if sock is None:
-                        sys.stderr.write("agent control never authed\n" + log_tail())
-                        sys.exit(2)
-                    s.settimeout(120)
-          
-                    def cmd(obj):
-                        sock.sendall((json.dumps(obj) + "\n").encode())
-                        return recv(sock)
-          
-                    state = None
-                    tries = 0
-                    dl = time.time() + 420
-                    while time.time() < dl and tries < 4:
-                        try:
-                            state = cmd({"cmd": "state"})
-                            if state.get("ok") is True:
-                                break
-                            tries += 1
-                            time.sleep(15)
-                        except Exception:
-                            tries += 1
-                            time.sleep(10)
-                    if state is None or state.get("ok") is not True:
-                        sys.stderr.write("state never answered ok\n" + log_tail())
-                        sys.exit(2)
-                    print("STATE", json.dumps(state), flush=True)
-                    try:
-                        shot = cmd({"cmd": "shot", "path": "/tmp/agent-smoke.png"})
-                    except Exception as e:
-                        sys.stderr.write(f"shot never answered: {e}\n" + log_tail())
-                        sys.exit(2)
-                    if not shot.get("ok") or not os.path.exists("/tmp/agent-smoke.png"):
-                        sys.stderr.write(f"shot failed: {shot}\n" + log_tail())
-                        sys.exit(2)
-                    png = open("/tmp/agent-smoke.png", "rb").read(33)
-                    dims = None
-                    if png[:8] == b"\x89PNG\r\n\x1a\n":
-                        dims = int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
-                    os.remove("/tmp/agent-smoke.png")
-                    rss = 0
-                    pids = subprocess.run(["pgrep", "-f", "DesktopMain"], capture_output=True, text=True).stdout.split()
-                    for pid in pids:
-                        try:
-                            for line in open(f"/proc/{pid}/status"):
-                                if line.startswith("VmRSS:"):
-                                    rss = max(rss, int(line.split()[1]) // 1024)
-                        except OSError:
-                            pass
-                    try:
-                        cmd({"cmd": "panic"})
-                    except Exception:
-                        pass
-                    with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
-                        f.write("## agentctl smoke\n\n")
-                        f.write(f"- authed: yes\n- state: `{state}`\n- shot: `{shot}` png dims {dims}\n")
-                        f.write(f"- game RSS: {rss} MB\n")
-                    print("SMOKE OK", state, shot, dims, rss)
-                    PY
-                    export DISPLAY=:99
-                    export LIBGL_ALWAYS_SOFTWARE=1
-                    export JAVA_TOOL_OPTIONS="-Dincari.agentctl=4242 -Dincari.agentctl.token=/tmp/agentctl.token"
-                    launch_and_probe() {
-                      (env "$1" ./gradlew :app-desktop:run -Pincari.username=AgentSmoke > /tmp/game.log 2>&1 || true) &
-                      python3 /tmp/probe.py
-                    }
-                    kill_game() {
-                      pkill -f DesktopMain || true
-                      pkill -f 'app-desktop:run' || true
-                      pkill -f GradleWrapperMain || true
-                      (./gradlew --stop > /dev/null 2>&1 || true)
-                      sleep 3
-                      rm -f /tmp/agent-smoke.png
-                    }
-                    if launch_and_probe "SDL_VIDEO_X11_FORCE_EGL=1"; then
-                      echo '--- game log tail ---'
-                      tail -30 /tmp/game.log || true
-                    else
-                      kill_game
-                      echo '=== retry: SDL offscreen driver ==='
-                      if launch_and_probe "SDL_VIDEODRIVER=offscreen"; then
-                        echo '--- game log tail ---'
-                        tail -30 /tmp/game.log || true
-                      else
-                        echo '--- game log tail ---'
-                        tail -60 /tmp/game.log || true
-                        exit 1
-                      fi
-                    fi
-                    pkill -f DesktopMain || true
+      - name: Smoke launch under Xvfb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb libgl1 libglx-mesa0 libgl1-mesa-dri libegl1 libegl-mesa0 openssl libxkbcommon0 libxcursor1 libxrandr2 libxi6 libxrender1 mesa-utils
+          sudo apt-get install -y --no-install-recommends libasound2 || sudo apt-get install -y --no-install-recommends libasound2t64
+          Xvfb :99 -screen 0 1280x800x24+32 +extension GLX +render -noreset -nolisten tcp &
+          sleep 2
+          export DISPLAY=:99
+          glxinfo -B 2>&1 | head -14 || true
+          unset DISPLAY
+          openssl rand -hex 16 > /tmp/agentctl.token
+          cat > /tmp/probe.py <<'PY'
+          import json, os, socket, time, subprocess, sys
+
+          def log_tail(n=3500):
+              try:
+                  return open("/tmp/game.log", errors="replace").read()[-n:]
+              except OSError:
+                  return "<no game log>"
+
+          def busy():
+              out = subprocess.run(["pgrep", "-f", "app-desktop:run|DesktopMain"], capture_output=True, text=True)
+              return bool(out.stdout.strip())
+
+          def recv(sock):
+              data = b""
+              while b"\n" not in data:
+                  chunk = sock.recv(4096)
+                  if not chunk:
+                      raise ConnectionError("closed")
+                  data += chunk
+              return json.loads(data.decode().strip())
+
+          token = open("/tmp/agentctl.token").read().strip()
+          deadline = time.time() + 1800
+          sock = None
+          while time.time() < deadline:
+              if not busy():
+                  sys.stderr.write("game/gradle process gone\n" + log_tail())
+                  sys.exit(2)
+              try:
+                  s = socket.create_connection(("127.0.0.1", 4242), timeout=3)
+                  s.settimeout(20)
+                  s.sendall(f"auth {token}\n".encode())
+                  try:
+                      hello = recv(s)
+                  except Exception:
+                      s.close()
+                      time.sleep(5)
+                      continue
+                  if hello.get("authed") is True:
+                      sock = s
+                      break
+                  s.close()
+              except OSError:
+                  time.sleep(5)
+          if sock is None:
+              sys.stderr.write("agent control never authed\n" + log_tail())
+              sys.exit(2)
+          s.settimeout(120)
+
+          def cmd(obj):
+              sock.sendall((json.dumps(obj) + "\n").encode())
+              return recv(sock)
+
+          state = None
+          tries = 0
+          dl = time.time() + 420
+          while time.time() < dl and tries < 4:
+              try:
+                  state = cmd({"cmd": "state"})
+                  if state.get("ok") is True:
+                      break
+                  tries += 1
+                  time.sleep(15)
+              except Exception:
+                  tries += 1
+                  time.sleep(10)
+          if state is None or state.get("ok") is not True:
+              sys.stderr.write("state never answered ok\n" + log_tail())
+              sys.exit(2)
+          print("STATE", json.dumps(state), flush=True)
+          try:
+              shot = cmd({"cmd": "shot", "path": "/tmp/agent-smoke.png"})
+          except Exception as e:
+              sys.stderr.write(f"shot never answered: {e}\n" + log_tail())
+              sys.exit(2)
+          if not shot.get("ok") or not os.path.exists("/tmp/agent-smoke.png"):
+              sys.stderr.write(f"shot failed: {shot}\n" + log_tail())
+              sys.exit(2)
+          png = open("/tmp/agent-smoke.png", "rb").read(33)
+          dims = None
+          if png[:8] == b"\x89PNG\r\n\x1a\n":
+              dims = int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
+          os.remove("/tmp/agent-smoke.png")
+          rss = 0
+          pids = subprocess.run(["pgrep", "-f", "DesktopMain"], capture_output=True, text=True).stdout.split()
+          for pid in pids:
+              try:
+                  for line in open(f"/proc/{pid}/status"):
+                      if line.startswith("VmRSS:"):
+                          rss = max(rss, int(line.split()[1]) // 1024)
+              except OSError:
+                  pass
+          try:
+              cmd({"cmd": "panic"})
+          except Exception:
+              pass
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("## agentctl smoke\n\n")
+              f.write(f"- authed: yes\n- state: `{state}`\n- shot: `{shot}` png dims {dims}\n")
+              f.write(f"- game RSS: {rss} MB\n")
+          print("SMOKE OK", state, shot, dims, rss)
+          PY
+          export DISPLAY=:99
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export JAVA_TOOL_OPTIONS="-Dincari.agentctl=4242 -Dincari.agentctl.token=/tmp/agentctl.token"
+          launch_and_probe() {
+            (env "$1" ./gradlew :app-desktop:run -Pincari.username=AgentSmoke > /tmp/game.log 2>&1 || true) &
+            python3 /tmp/probe.py
+          }
+          kill_game() {
+            pkill -f DesktopMain || true
+            pkill -f 'app-desktop:run' || true
+            pkill -f GradleWrapperMain || true
+            (./gradlew --stop > /dev/null 2>&1 || true)
+            sleep 3
+            rm -f /tmp/agent-smoke.png
+          }
+          if launch_and_probe "SDL_VIDEO_X11_FORCE_EGL=1"; then
+            echo '--- game log tail ---'
+            tail -30 /tmp/game.log || true
+          else
+            kill_game
+            echo '=== retry: SDL offscreen driver ==='
+            if launch_and_probe "SDL_VIDEODRIVER=offscreen"; then
+              echo '--- game log tail ---'
+              tail -30 /tmp/game.log || true
+            else
+              echo '--- game log tail ---'
+              tail -60 /tmp/game.log || true
+              exit 1
+            fi
+          fi
+          pkill -f DesktopMain || true
       - name: Save decompiled tree
         if: always()
         uses: actions/cache/save@v4
