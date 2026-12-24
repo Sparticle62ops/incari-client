@@ -183,7 +183,7 @@ public final class AgentCtlServer {
                     out.put("y", r2(minecraft.player.getY()));
                     out.put("z", r2(minecraft.player.getZ()));
                     out.put("yaw", Math.round(minecraft.player.getYRot()));
-                    out.put("pitch", Math.round(minecraft.player.getXRot()));
+                    out.put("pitch", r2(minecraft.player.getXRot()));
                     out.put("hp", r2(minecraft.player.getHealth()));
                     out.put("food", minecraft.player.getFoodData().getFoodLevel());
                     out.put("sel", minecraft.player.getInventory().getSelectedItem().toString());
@@ -215,20 +215,51 @@ public final class AgentCtlServer {
                         out.put("block", "");
                     }
                     out.put("fps", framesPerSecond());
+                    out.put("ticks", minecraft.level.getGameTime());
+                    double guiScale = -1;
+                    try {
+                        guiScale = (Double) minecraft.getWindow()
+                                .getClass()
+                                .getMethod("getGuiScale")
+                                .invoke(minecraft.getWindow());
+                    } catch (Exception ignore) {
+                    }
+                    out.put("gui", guiScale);
+                    out.put("winw", minecraft.getWindow().getWidth());
+                    out.put("winh", minecraft.getWindow().getHeight());
+                    StringBuilder items = new StringBuilder();
+                    var inv = minecraft.player.getInventory();
+                    for (int i = 0; i < inv.getContainerSize(); i++) {
+                        var stack = inv.getItem(i);
+                        if (!stack.isEmpty()) {
+                            if (items.length() > 0) {
+                                items.append(',');
+                            }
+                            items.append(stack.getItem()).append(':').append(stack.getCount());
+                        }
+                    }
+                    out.put("items", items.toString());
                     return out;
                 });
                 yield reply(live);
             }
             case "ui" -> {
-                List<Map<String, Object>> widgets = onGameThread(() -> {
+                Map<String, Object> live = onGameThread(() -> {
                     List<Map<String, Object>> out = new ArrayList<>();
+                    String problem = "";
                     var screen = minecraft.gui.screen();
                     if (screen != null) {
-                        collectWidgets(screen, out);
+                        problem = collectWidgetsSafe(screen, out, 0);
                     }
-                    return out;
+                    Map<String, Object> replyMap = new LinkedHashMap<>();
+                    replyMap.put("screen", screen == null ? "" : screen.getClass().getSimpleName());
+                    replyMap.put("widgets", out);
+                    if (!problem.isEmpty()) {
+                        replyMap.put("error", problem);
+                    }
+                    return replyMap;
                 });
-                yield reply(Map.of("widgets", widgets));
+                yield reply(live);
             }
             case "clicktext" -> {
                 String want = Json.str(command, "text", "");
@@ -311,6 +342,24 @@ public final class AgentCtlServer {
             case "mouse" -> {
                 pressButton((int) Json.num(command, "button", 1), Json.str(command, "action", "click"), injector);
                 yield reply(Map.of());
+            }
+            case "invclick" -> {
+                Map<String, Object> live = onGameThread(() -> {
+                    if (minecraft.player == null || minecraft.level == null) {
+                        return Map.of("ok", false, "error", "not in world");
+                    }
+                    int slot = (int) Json.num(command, "slot", -1);
+                    int button = (int) Json.num(command, "button", 0);
+                    String clickType = "PICKUP";
+                    if (command.containsKey("type")) {
+                        clickType = String.valueOf(command.get("type"));
+                    }
+                    var menu = minecraft.player.inventoryMenu;
+                    minecraft.gameMode.handleInventoryMouseClick(menu.containerId, slot, button,
+                            net.minecraft.world.inventory.ClickType.valueOf(clickType), minecraft.player);
+                    return Map.of("ok", true, "slot", slot, "containerId", menu.containerId);
+                });
+                yield reply(live);
             }
             case "mousemove" -> {
                 if (command.containsKey("x")) {
@@ -556,25 +605,41 @@ public final class AgentCtlServer {
         return minecraft.getFps();
     }
 
-    private static void collectWidgets(ContainerEventHandler parent, List<Map<String, Object>> out) {
+    /** One bad widget no longer blanks the whole dump: each is isolated, named, and counted. */
+    private static String collectWidgetsSafe(ContainerEventHandler parent, List<Map<String, Object>> out, int depth) {
+        String problem = "";
+        if (depth > 8) {
+            return "walk stopped at depth 8";
+        }
         for (var child : parent.children()) {
             if (child instanceof AbstractWidget widget) {
-                out.add(Map.of(
-                        "text",
-                        widget.getMessage().getString(),
-                        "x",
-                        widget.getX(),
-                        "y",
-                        widget.getY(),
-                        "w",
-                        widget.getWidth(),
-                        "h",
-                        widget.getHeight()));
+                try {
+                    out.add(Map.of(
+                            "text",
+                            widget.getMessage().getString(),
+                            "cls",
+                            widget.getClass().getSimpleName(),
+                            "x",
+                            widget.getX(),
+                            "y",
+                            widget.getY(),
+                            "w",
+                            widget.getWidth(),
+                            "h",
+                            widget.getHeight()));
+                } catch (RuntimeException e) {
+                    out.add(Map.of("cls", widget.getClass().getSimpleName(), "error", String.valueOf(e)));
+                    problem = problem.isEmpty() ? "widget threw: " + e : problem;
+                }
             }
             if (child instanceof ContainerEventHandler container) {
-                collectWidgets(container, out);
+                String sub = collectWidgetsSafe(container, out, depth + 1);
+                if (!sub.isEmpty() && problem.isEmpty()) {
+                    problem = sub;
+                }
             }
         }
+        return problem;
     }
 
     private static int @Nullable [] findWidgetCenter(ContainerEventHandler parent, String want) {

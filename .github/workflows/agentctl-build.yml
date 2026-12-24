@@ -119,9 +119,13 @@ jobs:
               sys.exit(2)
           s.settimeout(120)
 
+          rtt = {}
           def cmd(obj):
+              t0 = time.time()
               sock.sendall((json.dumps(obj) + "\n").encode())
-              return recv(sock)
+              r = recv(sock)
+              rtt.setdefault(obj.get("cmd", "?"), []).append(round((time.time() - t0) * 1000, 1))
+              return r
 
           state = None
           tries = 0
@@ -294,16 +298,28 @@ jobs:
           if game.get("world_loaded"):
               try:
                   base = pstate()
-                  game["base"] = {k: base.get(k) for k in ("x", "y", "z", "yaw", "pitch", "hp", "food", "grab", "block")}
+                  game["base"] = {k: base.get(k) for k in ("x", "y", "z", "yaw", "pitch", "hp", "food", "grab", "block", "ticks")}
+                  rtt0 = sum(sum(v) for v in rtt.values())
+                  t0w = time.time()
                   cmd({"cmd": "key", "key": "space", "action": "down"})
                   cmd({"cmd": "key", "key": "w", "action": "down"})
                   time.sleep(2.5)
                   cmd({"cmd": "key", "key": "w", "action": "up"})
                   cmd({"cmd": "key", "key": "space", "action": "up"})
-                  time.sleep(1.0)
-                  after = pstate()
-                  moved = round(dist(base, after), 2)
-                  game["walk"] = {"pass": moved > 1.0, "moved": moved, "fps": after.get("fps")}
+                  walkend = pstate()
+                  t1w = time.time()
+                  wall = round(t1w - t0w, 3)
+                  overhead = round((sum(sum(v) for v in rtt.values()) - rtt0) / 1000.0, 3)
+                  wallnet = max(wall - overhead, 0.001)
+                  moved = round(dist(base, walkend), 2)
+                  ticks = walkend.get("ticks", 0) - base.get("ticks", 0)
+                  game["walk"] = {"pass": moved > 1.0, "moved": moved,
+                                  "wall_s": wall, "rtt_overhead_s": overhead, "wall_net_s": round(wallnet, 3),
+                                  "tick_delta": ticks,
+                                  "ms_per_tick": round(wallnet * 1000 / max(ticks, 1), 1),
+                                  "implied_tps": round(ticks / wallnet, 1),
+                                  "blocks_per_s": round(moved / wallnet, 2),
+                                  "fps": walkend.get("fps")}
                   for i in range(10):
                       cmd({"cmd": "mousemove", "dx": 40})
                       time.sleep(0.05)
@@ -317,18 +333,78 @@ jobs:
                   time.sleep(0.5)
                   aim = pstate()
                   before_block = aim.get("block", "")
-                  game["aim"] = {"grab": aim.get("grab"), "pitch": aim.get("pitch"), "block": before_block}
+                  game["aim"] = {"grab": aim.get("grab"), "pitch": aim.get("pitch"),
+                                 "dpitch": round(aim.get("pitch", 0) - turned.get("pitch", 0), 2),
+                                 "block": before_block}
                   broke = False
+                  break_ms = 0
                   if aim.get("block"):
+                      target_coords = aim["block"].split(" ")[0]
                       cmd({"cmd": "mouse", "button": 1, "action": "down"})
                       t0 = time.time()
-                      while time.time() - t0 < 15:
-                          time.sleep(1.0)
-                          if not pstate().get("block"):
+                      while time.time() - t0 < 4.0:
+                          time.sleep(0.1)
+                          curblk = pstate().get("block", "")
+                          if not curblk or curblk.split(" ")[0] != target_coords:
                               broke = True
+                              break_ms = round((time.time() - t0) * 1000)
                               break
                       cmd({"cmd": "mouse", "button": 1, "action": "up"})
-                  game["break"] = {"pass": broke, "before": before_block}
+                  game["break"] = {"pass": broke, "before": before_block, "break_ms": break_ms}
+                  # survival chain: no /give anywhere. mine the aimed block, take the drop,
+                  # hotbar-select it, climb out of the hole, right-click it back into place.
+                  def count_item(st, name):
+                      return sum(int(x.rsplit(":", 1)[-1]) for x in (st.get("items") or "").split(",") if x and name in x)
+                  surv = {"mined": 0, "picked": "", "sel": "", "place_after": ""}
+                  got = 0
+                  for rnd in range(3):
+                      st_now = pstate()
+                      got = count_item(st_now, "dirt")
+                      if got > 0:
+                          surv["picked"] = "round%d" % rnd
+                          break
+                      curblk = st_now.get("block", "")
+                      if curblk:
+                          tc = curblk.split(" ")[0]
+                          cmd({"cmd": "mouse", "button": 1, "action": "down"})
+                          tt = time.time()
+                          while time.time() - tt < 4.0:
+                              time.sleep(0.1)
+                              cc = pstate().get("block", "")
+                              if not cc or cc.split(" ")[0] != tc:
+                                  surv["mined"] += 1
+                                  break
+                          cmd({"cmd": "mouse", "button": 1, "action": "up"})
+                      cmd({"cmd": "key", "key": "w", "action": "down"})
+                      time.sleep(0.45)
+                      cmd({"cmd": "key", "key": "w", "action": "up"})
+                      time.sleep(1.2)
+                  st_now = pstate()
+                  got = count_item(st_now, "dirt")
+                  surv["items"] = (st_now.get("items") or "")[:80]
+                  if got > 0:
+                      for k in range(1, 10):
+                          cmd({"cmd": "key", "key": str(k)})
+                          time.sleep(0.4)
+                          sname = (pstate().get("sel") or "").lower()
+                          if "dirt" in sname:
+                              surv["sel"] = sname[:40]
+                              break
+                  # climb out of the hole: jump while backing up
+                  cmd({"cmd": "key", "key": "space", "action": "down"})
+                  cmd({"cmd": "key", "key": "s", "action": "down"})
+                  time.sleep(0.7)
+                  cmd({"cmd": "key", "key": "s", "action": "up"})
+                  cmd({"cmd": "key", "key": "space", "action": "up"})
+                  time.sleep(0.8)
+                  # the aim is still pitched down into the hole from the aim gate; place there
+                  cmd({"cmd": "mouse", "button": 3, "action": "click"})
+                  time.sleep(1.2)
+                  placed2 = pstate()
+                  pb2 = placed2.get("block", "")
+                  surv["place_after"] = pb2[:60]
+                  surv["pass"] = "dirt" in pb2.lower()
+                  game["surv_place"] = surv
                   if game.get("cheats_clicked"):
                       time.sleep(3.0)
                       cmd({"cmd": "key", "scancode": 54, "keycode": 47})
@@ -370,16 +446,113 @@ jobs:
                   time.sleep(0.6)
                   s1 = cmd({"cmd": "state"})
                   game["swap"] = {"pass": s5.get("slot") == 4 and s1.get("slot") == 0, "slot5": s5.get("slot"), "slot1": s1.get("slot")}
-                  cmd({"cmd": "key", "key": "w", "action": "down"})
+                  # craft gate, pure survival: scan for a tree trunk, punch one log loose,
+                  # pick it up, craft planks in the 2x2 grid through the game's own
+                  # container-click path, take the result, deposit, hotbar-select it.
+                  craft = {"attempted": False, "stage": "scan"}
+                  for i in range(14):
+                      stp = pstate()
+                      if stp.get("pitch", 99) < 15:
+                          break
+                      cmd({"cmd": "mousemove", "dy": -80})
+                      time.sleep(0.08)
+                  log_aimed = ""
+                  for i in range(16):
+                      stt = pstate()
+                      blk = stt.get("block", "")
+                      if "log" in blk.lower():
+                          log_aimed = blk
+                          break
+                      cmd({"cmd": "mousemove", "dx": 40})
+                      time.sleep(0.15)
+                  craft["log_aimed"] = log_aimed[:60]
+                  if log_aimed:
+                      craft["attempted"] = True
+                      craft["stage"] = "walk"
+                      for walkr in range(3):
+                          stt = pstate()
+                          blk = stt.get("block", "")
+                          if not blk or "log" not in blk.lower():
+                              break
+                          tc = blk.split(" ")[0]
+                          cmd({"cmd": "key", "key": "w", "action": "down"})
+                          time.sleep(1.0)
+                          cmd({"cmd": "key", "key": "w", "action": "up"})
+                          time.sleep(0.6)
+                          if pstate().get("block", "").split(" ")[0] != tc:
+                              break
+                      stt = pstate()
+                      craft["near"] = (stt.get("block") or "")[:60]
+                      if "log" in (stt.get("block") or "").lower():
+                          craft["stage"] = "mine"
+                          tc = stt["block"].split(" ")[0]
+                          cmd({"cmd": "mouse", "button": 1, "action": "down"})
+                          tt = time.time()
+                          while time.time() - tt < 8.0:
+                              time.sleep(0.15)
+                              cc = pstate().get("block", "")
+                              if not cc or cc.split(" ")[0] != tc:
+                                  break
+                          cmd({"cmd": "mouse", "button": 1, "action": "up"})
+                          cmd({"cmd": "key", "key": "w", "action": "down"})
+                          time.sleep(0.5)
+                          cmd({"cmd": "key", "key": "w", "action": "up"})
+                          time.sleep(1.2)
+                          stt = pstate()
+                          craft["items"] = (stt.get("items") or "")[:80]
+                          if count_item(stt, "log") > 0:
+                              craft["stage"] = "craft"
+                              cmd({"cmd": "key", "key": "e"})
+                              time.sleep(2.0)
+                              stt = pstate()
+                              craft["screen"] = (stt.get("screen") or "")
+                              if "Inventory" in craft["screen"]:
+                                  seq = [("pickup log", 36), ("grid", 1), ("result", 0), ("deposit", 37)]
+                                  okseq = []
+                                  for nm, slotidx in seq:
+                                      r = cmd({"cmd": "invclick", "slot": slotidx, "button": 0})
+                                      okseq.append("%s:%s" % (nm, r.get("ok")))
+                                      time.sleep(0.4)
+                                  craft["clicks"] = ",".join(okseq)
+                                  cmd({"cmd": "key", "key": "e"})
+                                  time.sleep(1.5)
+                                  planks_sel = ""
+                                  for k in range(1, 10):
+                                      cmd({"cmd": "key", "key": str(k)})
+                                      time.sleep(0.4)
+                                      sn = (pstate().get("sel") or "").lower()
+                                      if "planks" in sn:
+                                          planks_sel = sn[:40]
+                                          break
+                                  craft["planks_sel"] = planks_sel
+                                  craft["pass"] = bool(planks_sel)
+                                  craft["stage"] = "done"
+                              else:
+                                  craft["error"] = "inventory screen not open"
+                                  craft["pass"] = False
+                          else:
+                              craft["pass"] = False
+                      else:
+                          craft["pass"] = False
+                  else:
+                      craft["skipped"] = "no log aimed in 16-point scan"
+                  game["craft"] = craft
+                  for kk in ("w", "a", "space"):
+                      cmd({"cmd": "key", "key": kk, "action": "down"})
                   time.sleep(0.6)
+                  hb = pstate()
+                  time.sleep(1.5)
+                  ha = pstate()
+                  held_drift = round(dist(hb, ha), 2)
                   cmd({"cmd": "panic", "reason": "release-check"})
                   time.sleep(2.5)
                   p1 = cmd({"cmd": "state"})
                   time.sleep(1.5)
                   p2 = cmd({"cmd": "state"})
                   drift1 = round(((p1.get("x", 0) - p2.get("x", 0)) ** 2 + (p1.get("z", 0) - p2.get("z", 0)) ** 2) ** 0.5, 2)
-                  game["release_panic"] = {"pass": drift1 < 0.5, "drift": drift1}
-                  cmd({"cmd": "key", "key": "w", "action": "down"})
+                  game["release_panic"] = {"pass": drift1 < 0.5, "drift": drift1, "held_drift": held_drift}
+                  for kk in ("w", "a", "space"):
+                      cmd({"cmd": "key", "key": kk, "action": "down"})
                   time.sleep(0.6)
                   sock.close()
                   sock = None
@@ -431,11 +604,14 @@ jobs:
               f.write(f"- stats: mean {mean} std {std} RMSE-1s `{alive}`\n")
               f.write(f"- menu interaction: `{json.dumps(inter)}`\n")
               f.write(f"- game RSS: {rss} MB\n")
-              f.write(f"- gameplay: `{json.dumps(game)[:1500]}`\n")
+              f.write(f"- gameplay: `{json.dumps(game)[:4000]}`\n")
           print("SMOKE OK", state, dims, rss, mean, std, alive, inter, game)
-          checks = ["walk", "look", "break"] + (["give", "place"] if game.get("cheats_clicked") else ["chat"]) + ["inventory", "swap", "release_panic", "release_drop"]
+          checks = ["walk", "look", "break", "surv_place"] + (["give", "place"] if game.get("cheats_clicked") else ["chat"]) + ["inventory", "swap", "release_panic", "release_drop"]
+          if game.get("craft", {}).get("attempted"):
+              checks.append("craft")
+          game["rtt_ms"] = {op: {"min": min(v), "avg": round(sum(v) / len(v), 1), "max": max(v), "n": len(v)} for op, v in rtt.items() if v}
           if not (game.get("world_loaded") and all(game.get(k, {}).get("pass") for k in checks)):
-              sys.stderr.write("gameplay gate failed\n" + json.dumps(game)[:2000] + "\n" + log_tail())
+              sys.stderr.write("gameplay gate failed\n" + json.dumps(game)[:4000] + "\n" + log_tail())
               sys.exit(4)
           PY
           export DISPLAY=:99
