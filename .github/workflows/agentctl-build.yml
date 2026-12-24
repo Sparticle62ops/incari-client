@@ -670,7 +670,7 @@ jobs:
           fi
           pkill -f DesktopMain || true
       - name: Join CarrotCraft (diagnostic)
-        if: vars.JOIN_DIAG == 'on'
+        if: always() && vars.JOIN_DIAG == 'on'
         run: |
           export DISPLAY=:99
           openssl rand -hex 16 > /tmp/agentctl.token
