@@ -224,6 +224,125 @@ jobs:
           except Exception as e:
               inter["error2"] = str(e)[:200]
           inter["input_changed"] = any(s.get("screen") for s in states)
+          if not inter.get("input_changed"):
+              sys.stderr.write("input gate failed: no key or click changed the screen\n" + log_tail())
+              sys.exit(3)
+          game = {}
+          try:
+              def scrn(tag):
+                  st = cmd({"cmd": "state"})
+                  game[tag + "_screen"] = st.get("screen", "")
+                  return st
+              def pstate():
+                  return cmd({"cmd": "player"})
+              def dist(a, b):
+                  return ((a["x"] - b["x"]) ** 2 + (a["z"] - b["z"]) ** 2) ** 0.5
+              def click(text):
+                  r = cmd({"cmd": "clicktext", "text": text})
+                  game["click_" + text[:14].replace(" ", "_")] = r
+                  if not r.get("ok"):
+                      widgets = []
+                      try:
+                          ui = cmd({"cmd": "ui"})
+                          widgets = [x.get("text", "") for x in ui.get("widgets", [])][:25]
+                      except Exception:
+                          pass
+                      raise RuntimeError(f"clicktext {text!r}: {r.get('error')}; widgets={widgets}")
+                  return r
+              scr = scrn("nav_start").get("screen", "")
+              if scr == "":
+                  click("Singleplayer")
+                  time.sleep(2.0)
+                  scr = scrn("nav_select").get("screen", "")
+              if "Select" not in scr and "Create" not in scr:
+                  raise RuntimeError("no world-select screen, saw: " + scr)
+              click("Create New World")
+              time.sleep(2.0)
+              scr = scrn("nav_create").get("screen", "")
+              if "Create" not in scr:
+                  raise RuntimeError("no create-world screen, saw: " + scr)
+              click("Cheats")
+              time.sleep(1.0)
+              click("Create New World")
+              loaded = False
+              t0 = time.time()
+              while time.time() - t0 < 600:
+                  time.sleep(10)
+                  if cmd({"cmd": "state"}).get("state") == "world":
+                      loaded = True
+                      break
+              game["world_loaded"] = loaded
+          except Exception as e:
+              game["nav_error"] = str(e)[:400]
+          if game.get("world_loaded"):
+              try:
+                  base = pstate()
+                  game["base"] = {k: base.get(k) for k in ("x", "y", "z", "yaw", "pitch", "hp", "food", "grab", "block")}
+                  cmd({"cmd": "key", "key": "space", "action": "down"})
+                  cmd({"cmd": "key", "key": "w", "action": "down"})
+                  time.sleep(2.5)
+                  cmd({"cmd": "key", "key": "w", "action": "up"})
+                  cmd({"cmd": "key", "key": "space", "action": "up"})
+                  time.sleep(1.0)
+                  after = pstate()
+                  moved = round(dist(base, after), 2)
+                  game["walk"] = {"pass": moved > 1.0, "moved": moved, "fps": after.get("fps")}
+                  for i in range(10):
+                      cmd({"cmd": "mousemove", "dx": 40})
+                      time.sleep(0.05)
+                  time.sleep(0.3)
+                  turned = pstate()
+                  dyaw = abs((turned.get("yaw", 0) - base.get("yaw", 0) + 540) % 360 - 180)
+                  game["look"] = {"pass": dyaw > 5, "dyaw": dyaw}
+                  for i in range(8):
+                      cmd({"cmd": "mousemove", "dy": 60})
+                      time.sleep(0.1)
+                  time.sleep(0.5)
+                  aim = pstate()
+                  before_block = aim.get("block", "")
+                  game["aim"] = {"grab": aim.get("grab"), "pitch": aim.get("pitch"), "block": before_block}
+                  broke = False
+                  if aim.get("block"):
+                      cmd({"cmd": "mouse", "button": 1, "action": "down"})
+                      t0 = time.time()
+                      while time.time() - t0 < 15:
+                          time.sleep(1.0)
+                          if not pstate().get("block"):
+                              broke = True
+                              break
+                      cmd({"cmd": "mouse", "button": 1, "action": "up"})
+                  game["break"] = {"pass": broke, "before": before_block}
+                  time.sleep(3.0)
+                  cmd({"cmd": "key", "scancode": 54, "keycode": 47})
+                  time.sleep(1.2)
+                  cmd({"cmd": "type", "text": "give @s minecraft:dirt 8"})
+                  time.sleep(0.6)
+                  cmd({"cmd": "key", "key": "enter"})
+                  time.sleep(2.5)
+                  held = pstate()
+                  game["give"] = {"pass": held.get("sel", "") != "", "sel": (held.get("sel") or "")[:60]}
+                  cmd({"cmd": "mouse", "button": 3, "action": "click"})
+                  time.sleep(1.5)
+                  placed = pstate()
+                  pb = placed.get("block", "")
+                  game["place"] = {"pass": "dirt" in pb.lower(), "after": pb}
+                  cmd({"cmd": "key", "scancode": 8, "keycode": 101})
+                  time.sleep(2.0)
+                  inv = cmd({"cmd": "state"})
+                  inv_open = "Inventory" in (inv.get("screen") or "")
+                  cmd({"cmd": "key", "scancode": 8, "keycode": 101})
+                  time.sleep(2.0)
+                  inv2 = cmd({"cmd": "state"})
+                  inv_closed = (inv2.get("screen") or "") == ""
+                  game["inventory"] = {"pass": inv_open and inv_closed, "open": inv_open, "closed": inv_closed}
+                  cmd({"cmd": "release"})
+                  game["released"] = True
+              except Exception as e:
+                  game["error"] = str(e)[:300]
+                  try:
+                      cmd({"cmd": "release"})
+                  except Exception:
+                      pass
           os.remove("/tmp/agent-smoke.png")
           rss = 0
           pids = subprocess.run(["pgrep", "-f", "DesktopMain"], capture_output=True, text=True).stdout.split()
@@ -244,10 +363,12 @@ jobs:
               f.write(f"- stats: mean {mean} std {std} RMSE-1s `{alive}`\n")
               f.write(f"- menu interaction: `{json.dumps(inter)}`\n")
               f.write(f"- game RSS: {rss} MB\n")
-          print("SMOKE OK", state, dims, rss, mean, std, alive, inter)
-          if not inter.get("input_changed"):
-              sys.stderr.write("input gate failed: no key or click changed the screen\n" + log_tail())
-              sys.exit(3)
+              f.write(f"- gameplay: `{json.dumps(game)[:1500]}`\n")
+          print("SMOKE OK", state, dims, rss, mean, std, alive, inter, game)
+          checks = ["walk", "look", "break", "give", "place", "inventory"]
+          if not (game.get("world_loaded") and all(game.get(k, {}).get("pass") for k in checks)):
+              sys.stderr.write("gameplay gate failed\n" + json.dumps(game)[:2000] + "\n" + log_tail())
+              sys.exit(4)
           PY
           export DISPLAY=:99
           printf '[general]\ndrivers = null\n' > /tmp/alsoftrc

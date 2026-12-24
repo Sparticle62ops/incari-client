@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -24,6 +25,11 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.sdl.SDLVideo;
 import org.slf4j.Logger;
@@ -160,6 +166,75 @@ public final class AgentCtlServer {
                             framesPerSecond());
                 });
                 yield reply(live);
+            }
+            case "player" -> {
+                Map<String, Object> live = onGameThread(() -> {
+                    if (minecraft.level == null || minecraft.player == null) {
+                        return Map.<String, Object>of("inWorld", false);
+                    }
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    out.put("inWorld", true);
+                    out.put("x", r2(minecraft.player.getX()));
+                    out.put("y", r2(minecraft.player.getY()));
+                    out.put("z", r2(minecraft.player.getZ()));
+                    out.put("yaw", Math.round(minecraft.player.getYRot()));
+                    out.put("pitch", Math.round(minecraft.player.getXRot()));
+                    out.put("hp", r2(minecraft.player.getHealth()));
+                    out.put("food", minecraft.player.getFoodData().getFoodLevel());
+                    out.put("sel", minecraft.player.getInventory().getSelectedItem().toString());
+                    out.put("grab", minecraft.mouseHandler.isMouseGrabbed());
+                    var screen = minecraft.gui.screen();
+                    out.put("screen", screen == null ? "" : screen.getClass().getSimpleName());
+                    if (minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+                        var pos = hit.getBlockPos();
+                        out.put("block",
+                                pos.getX() + "," + pos.getY() + "," + pos.getZ() + " "
+                                        + blockName(minecraft.level.getBlockState(pos)));
+                    } else {
+                        out.put("block", "");
+                    }
+                    out.put("fps", framesPerSecond());
+                    return out;
+                });
+                yield reply(live);
+            }
+            case "ui" -> {
+                List<Map<String, Object>> widgets = onGameThread(() -> {
+                    List<Map<String, Object>> out = new ArrayList<>();
+                    var screen = minecraft.gui.screen();
+                    if (screen != null) {
+                        collectWidgets(screen, out);
+                    }
+                    return out;
+                });
+                yield reply(Map.of("widgets", widgets));
+            }
+            case "clicktext" -> {
+                String want = Json.str(command, "text", "");
+                if (want.isBlank()) {
+                    throw new IllegalArgumentException("clicktext needs a text field");
+                }
+                float[] click = onGameThread(() -> {
+                    var screen = minecraft.gui.screen();
+                    if (screen == null) {
+                        return null;
+                    }
+                    int[] center = findWidgetCenter(screen, want);
+                    if (center == null) {
+                        return null;
+                    }
+                    double scale = (double) windowSize()[0] / screen.width;
+                    return new float[] {(float) (center[0] * scale), (float) (center[1] * scale)};
+                });
+                if (click == null) {
+                    throw new IllegalArgumentException("No widget matching " + want + " on the current screen");
+                }
+                injector.moveTo(click[0], click[1]);
+                sleep(150);
+                injector.mouseButton(1, true);
+                sleep(120);
+                injector.mouseButton(1, false);
+                yield reply(Map.of("clicked", want, "x", Math.round(click[0]), "y", Math.round(click[1])));
             }
             case "key" -> {
                 pressKeys(command, injector);
@@ -411,6 +486,59 @@ public final class AgentCtlServer {
 
     private int framesPerSecond() {
         return minecraft.getFps();
+    }
+
+    private static void collectWidgets(ContainerEventHandler parent, List<Map<String, Object>> out) {
+        for (var child : parent.children()) {
+            if (child instanceof AbstractWidget widget) {
+                out.add(Map.of(
+                        "text",
+                        widget.getMessage().getString(),
+                        "x",
+                        widget.getX(),
+                        "y",
+                        widget.getY(),
+                        "w",
+                        widget.getWidth(),
+                        "h",
+                        widget.getHeight()));
+            }
+            if (child instanceof ContainerEventHandler container) {
+                collectWidgets(container, out);
+            }
+        }
+    }
+
+    private static int[] findWidgetCenter(ContainerEventHandler parent, String want) {
+        int[] exact = findWidget(parent, want, true);
+        return exact != null ? exact : findWidget(parent, want, false);
+    }
+
+    private static int[] findWidget(ContainerEventHandler parent, String want, boolean exact) {
+        for (var child : parent.children()) {
+            if (child instanceof AbstractWidget widget) {
+                String text = widget.getMessage().getString();
+                boolean hit = exact ? text.equals(want) : text.contains(want);
+                if (hit) {
+                    return new int[] {widget.getX() + widget.getWidth() / 2, widget.getY() + widget.getHeight() / 2};
+                }
+            }
+            if (child instanceof ContainerEventHandler container) {
+                int[] found = findWidget(container, want, exact);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String blockName(BlockState state) {
+        return state.getBlock().getName().getString();
+    }
+
+    private static double r2(double value) {
+        return Math.round(value * 100.0) / 100.0;
     }
 
     private @Nullable SdlInjector injector() {
