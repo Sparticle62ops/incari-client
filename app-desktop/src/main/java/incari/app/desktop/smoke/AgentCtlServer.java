@@ -356,10 +356,14 @@ public final class AgentCtlServer {
                         clickType = String.valueOf(command.get("type"));
                     }
                     var menu = minecraft.player.inventoryMenu;
+                    var gm = minecraft.gameMode;
+                    if (gm == null) {
+                        return Map.of("ok", false, "error", "not in world");
+                    }
                     try {
                         java.lang.reflect.Method click = null;
                         Class<?> enumParam = null;
-                        for (java.lang.reflect.Method m : minecraft.gameMode.getClass().getMethods()) {
+                        for (java.lang.reflect.Method m : gm.getClass().getMethods()) {
                             if (!m.getName().equals("handleInventoryMouseClick") || m.getParameterCount() != 5) {
                                 continue;
                             }
@@ -392,7 +396,7 @@ public final class AgentCtlServer {
                                 args[i] = minecraft.player;
                             }
                         }
-                        click.invoke(minecraft.gameMode, args);
+                        click.invoke(gm, args);
                         return Map.of("ok", true, "slot", slot, "containerId", menu.containerId);
                     } catch (ReflectiveOperationException | RuntimeException e) {
                         return Map.of("ok", false, "error", String.valueOf(e));
