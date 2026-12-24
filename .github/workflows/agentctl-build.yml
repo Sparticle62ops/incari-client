@@ -250,17 +250,27 @@ jobs:
                       raise RuntimeError(f"clicktext {text!r}: {r.get('error')}; widgets={widgets}")
                   return r
               scr = scrn("nav_start").get("screen", "")
-              if scr == "":
-                  click("Singleplayer")
+              for _ in range(5):
+                  if scr == "TitleScreen":
+                      break
+                  cmd({"cmd": "key", "key": "escape"})
+                  time.sleep(1.5)
+                  scr = scrn("nav_clear").get("screen", "")
+              if scr != "TitleScreen":
+                  raise RuntimeError("never reached TitleScreen, saw: " + scr)
+              click("Singleplayer")
+              time.sleep(2.5)
+              scr = scrn("nav_select").get("screen", "")
+              if "Create" in scr:
+                  pass
+              elif "Select" in scr:
+                  click("Create New World")
                   time.sleep(2.0)
-                  scr = scrn("nav_select").get("screen", "")
-              if "Select" not in scr and "Create" not in scr:
+                  scr = scrn("nav_create").get("screen", "")
+                  if "Create" not in scr:
+                      raise RuntimeError("no create-world screen, saw: " + scr)
+              else:
                   raise RuntimeError("no world-select screen, saw: " + scr)
-              click("Create New World")
-              time.sleep(2.0)
-              scr = scrn("nav_create").get("screen", "")
-              if "Create" not in scr:
-                  raise RuntimeError("no create-world screen, saw: " + scr)
               click("Cheats")
               time.sleep(1.0)
               click("Create New World")
