@@ -1,0 +1,11 @@
+[package]
+name = "agentctl"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+# The agent-control protocol's own logic (DESIGN.md). No game types and no
+# dependencies: like the Rust build's mods, it compiles and tests alone, on any
+# machine, offline, in seconds.
+[dependencies]

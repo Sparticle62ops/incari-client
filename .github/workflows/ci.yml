@@ -66,6 +66,18 @@ jobs:
           cargo clippy --all-targets -- -D warnings
           cargo test
 
+  agentctl:
+    name: Agent control protocol crate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Format, lints and tests
+        working-directory: agentctl
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
   java:
     name: Java, patches and vendor build
     runs-on: ubuntu-latest
