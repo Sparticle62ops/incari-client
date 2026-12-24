@@ -176,7 +176,7 @@ jobs:
           export LIBGL_ALWAYS_SOFTWARE=1
           export JAVA_TOOL_OPTIONS="-Dincari.agentctl=4242 -Dincari.agentctl.token=/tmp/agentctl.token"
           launch_and_probe() {
-            (env "$1" ./gradlew :app-desktop:run -Pincari.username=AgentSmoke > /tmp/game.log 2>&1 || true) &
+            (env $1 ./gradlew :app-desktop:run -Pincari.username=AgentSmoke > /tmp/game.log 2>&1 || true) &
             python3 /tmp/probe.py
           }
           kill_game() {
@@ -187,7 +187,7 @@ jobs:
             sleep 3
             rm -f /tmp/agent-smoke.png
           }
-          if launch_and_probe "SDL_VIDEO_X11_FORCE_EGL=1"; then
+          if launch_and_probe "SDL_VIDEO_FORCE_EGL=1 SDL_VIDEO_X11_FORCE_EGL=1"; then
             echo '--- game log tail ---'
             tail -30 /tmp/game.log || true
           else

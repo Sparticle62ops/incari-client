@@ -615,7 +615,7 @@ public final class AgentCtlServer {
                 } else if (c == '\\') {
                     escaped = true;
                 } else if (c == '"') {
-                    return new int[] {at + 1, at};
+                    return new int[] {start + 1, at};
                 }
             }
             throw new IllegalArgumentException("An unterminated string");
