@@ -429,6 +429,156 @@ jobs:
             fi
           fi
           pkill -f DesktopMain || true
+      - name: Join CarrotCraft (diagnostic)
+        run: |
+          export DISPLAY=:99
+          openssl rand -hex 16 > /tmp/agentctl.token
+          cat > /tmp/join.py <<'PY'
+          import json, os, socket, time, subprocess, sys
+
+          def log_tail(n=2500):
+              try:
+                  return open("/tmp/join-game.log", errors="replace").read()[-n:]
+              except OSError:
+                  return "<no game log>"
+
+          def busy():
+              out = subprocess.run(["pgrep", "-f", "app-desktop:run|DesktopMain"], capture_output=True, text=True)
+              return bool(out.stdout.strip())
+
+          def recv(sock):
+              data = b""
+              while b"\n" not in data:
+                  chunk = sock.recv(4096)
+                  if not chunk:
+                      raise ConnectionError("closed")
+                  data += chunk
+              return json.loads(data.decode().strip())
+
+          token = open("/tmp/agentctl.token").read().strip()
+          deadline = time.time() + 1800
+          sock = None
+          while time.time() < deadline:
+              if not busy():
+                  sys.stderr.write("game/gradle process gone\n" + log_tail())
+                  sys.exit(2)
+              try:
+                  s = socket.create_connection(("127.0.0.1", 4242), timeout=3)
+                  s.settimeout(20)
+                  s.sendall(f"auth {token}\n".encode())
+                  hello = recv(s)
+                  if hello.get("authed") is True:
+                      sock = s
+                      break
+                  s.close()
+              except Exception:
+                  time.sleep(5)
+          if sock is None:
+              sys.stderr.write("agent control never authed\n" + log_tail())
+              sys.exit(2)
+          s.settimeout(90)
+
+          def cmd(obj):
+              sock.sendall((json.dumps(obj) + "\n").encode())
+              return recv(sock)
+
+          events = []
+
+          def snap(label):
+              try:
+                  st = cmd({"cmd": "state"})
+                  events.append({label: {"state": st.get("state"), "screen": st.get("screen")}})
+              except Exception as e:
+                  events.append({label: {"error": str(e)[:140]}})
+
+          title = None
+          dl = time.time() + 600
+          while time.time() < dl:
+              try:
+                  st = cmd({"cmd": "state"})
+                  if st.get("screen") == "TitleScreen":
+                      title = True
+                      break
+              except Exception:
+                  pass
+              time.sleep(5)
+          events.append({"title": bool(title)})
+
+          try:
+              c = cmd({"cmd": "connect", "address": "wss://eagler.carrot-craft.org"})
+              events.append({"connect": c})
+          except Exception as e:
+              events.append({"connect": {"error": str(e)[:200]}})
+          time.sleep(2.5)
+          snap("after_connect")
+
+          try:
+              j = cmd({"cmd": "clicktext", "text": "Join Server"})
+              events.append({"click_join": j})
+          except Exception as e:
+              events.append({"click_join": {"error": str(e)[:200]}})
+
+          seen = set()
+          joined = False
+          dl = time.time() + 240
+          while time.time() < dl:
+              try:
+                  st = cmd({"cmd": "state"})
+                  key = (str(st.get("state")), str(st.get("screen")))
+                  if key not in seen:
+                      seen.add(key)
+                      events.append({"t": round(240 - (time.time() - dl), 1), "state": st.get("state"), "screen": st.get("screen")})
+                  if st.get("state") == "world":
+                      joined = True
+                      break
+              except Exception as e:
+                  events.append({"poll": {"error": str(e)[:140]}})
+                  time.sleep(8)
+              time.sleep(4)
+
+          events.append({"joined_world": joined})
+          try:
+              cmd({"cmd": "shot", "path": "/tmp/join-final.png"})
+          except Exception:
+              pass
+          out = json.dumps(events, indent=1)
+          print(out, flush=True)
+          tail = ""
+          try:
+              g = subprocess.run(["bash", "-lc", "grep -aiE 'eagler|handshake|antibot|connect|disconnect|kick' /tmp/join-game.log | tail -30"], capture_output=True, text=True, timeout=30)
+              tail = (g.stdout or "")[-2500:]
+          except Exception:
+              pass
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("## CarrotCraft join diagnostic\n\n")
+              f.write(f"- joined world: {joined}\n\n```\n{out[:2500]}\n```\n\n")
+              f.write("Game log lines of interest:\n\n```\n" + tail[:2000] + "\n```\n")
+          # Diagnostic only: always green. The hard join gate lands once the flow is known.
+          PY
+          printf '[general]\ndrivers = null\n' > /tmp/alsoftrc
+          export ALSOFT_CONF=/tmp/alsoftrc
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export JAVA_TOOL_OPTIONS="-Dincari.agentctl=4242 -Dincari.agentctl.token=/tmp/agentctl.token"
+          launch_join() {
+            (env $1 ./gradlew :app-desktop:run -Pincari.username=Fobo > /tmp/join-game.log 2>&1 || true) &
+            python3 /tmp/join.py || echo 'join probe ended (diagnostic)'
+          }
+          if launch_join "SDL_VIDEO_FORCE_EGL=1 SDL_VIDEO_X11_FORCE_EGL=1"; then
+            echo '--- join game log tail ---'
+            tail -25 /tmp/join-game.log || true
+          else
+            pkill -f DesktopMain || true
+            echo '=== retry: SDL offscreen driver ==='
+            if launch_join "SDL_VIDEODRIVER=offscreen"; then
+              echo '--- join game log tail ---'
+              tail -25 /tmp/join-game.log || true
+            else
+              echo '--- join game log tail ---'
+              tail -40 /tmp/join-game.log || true
+            fi
+          fi
+          pkill -f DesktopMain || true
+          true
       - name: Save decompiled tree
         if: always()
         uses: actions/cache/save@v4
