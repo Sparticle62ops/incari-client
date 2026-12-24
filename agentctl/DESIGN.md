@@ -175,3 +175,73 @@ later; the architecture does not depend on their absence.
 Guardrails that hold throughout: no TeaVM compile in this sandbox, no Mojang-containing
 builds uploaded anywhere (the repo's CI guards already enforce that), and nothing outside
 this repo is touched (pssa, the CM night work, hz-work's unpushed commits, HeyBolt).
+
+## Combat: fighting mobs like a player
+
+Philosophy: the LLM picks the doctrine, the runtime runs the 20 Hz loop. The agent never
+starts fights; the default doctrine is survive-and-continue, and it fights only what blocks
+the path or cornered it.
+
+Snapshot additions that make real combat possible:
+
+- `threats`: nearby hostiles sorted by danger, each with distance, line-of-sight and a state
+  flag: creeper fuse countdown (1.5 s), skeleton draw, zombie aggro, enderman stare, spider
+  climbing, drowned trident. Sorted so the LLM reads one line, not a scan.
+- `attack_cooldown`: the melee charge meter, so clicks land at full damage instead of spam.
+- `projectiles`: incoming arrows and tridents with their vectors, for the dodge reflex.
+- `sounds`: recent sound events with a rough bearing (bow draw, hiss, groans, footsteps).
+  Hearing what is behind you is half of vanilla survival.
+- `time` and `weather` in vitals: night, moon and rain change every threat decision.
+
+New verbs:
+
+- `attack <entity_id>`: one look-at-plus-swing, cooldown-timed, optional falling crit.
+- `combat <entity_id> [--doctrine kite|block|rush|pillar|retreat]`: the composite loop. Face
+  the target, swing on cooldown reset, strafe between swings, raise the shield on incoming
+  melee or arrows, disengage at the hp threshold, report the outcome and the damage taken.
+- `shoot <entity_id|pos>`: bow or crossbow with draw time, gravity-arc lead and ammo slot
+  selection.
+- `shield on|off`: raise or lower the offhand.
+- `retreat <away|pos|waypoint>`: sprint out N blocks or back to a safe point.
+- `sleep`: base bed only, never a travel bed (mission rule).
+
+Per-mob doctrines, the actual vanilla tactics:
+
+- Zombie, husk, drowned on land: strafe in melee range, shield their swing, two or three
+  hits, reset. Drowned get the shield, their trident is a shield-eater.
+- Skeleton and stray: shield up, zigzag rush to inside four blocks where their arrows stop
+  mattering, swing; or pillar two and bow.
+- Creeper: hit once, sprint back six or seven blocks, repeat. Never corner-fight, never in a
+  tunnel. Fuse hiss means immediate retreat. Two or more: leave.
+- Spider: hold a two-block gap and swing on approach; it cannot reach at the right distance.
+- Baby zombie: first target always, smallest hitbox, fastest.
+- Enderman: never look at one. Not a fight, a routing hazard.
+- Witch: rush or bow; splash potions ignore the shield.
+- Pillager: shield until the crossbow reloads, then rush.
+- Phantom: bow on the dive, or sleep to skip them entirely.
+- Anything in a group of three or more at night: terrain chokepoint or avoid. Hordes are not
+  a fight, they are a routing problem.
+
+Doctrine defaults: below 8 hp or 6 food, no fights, retreat. Night plus multiple hostiles:
+bunker. Hostile in the path: kill at range or route around, whichever is cheaper. Combat
+never targets players or animals; panic_disconnect already covers player-proximity danger.
+
+## QoL backlog beyond combat
+
+- Background task queue: `queue` a furnace feed or a craft batch and keep exploring while the
+  runtime services it. Smelting 64 iron should not cost exploring time.
+- Inventory roles: named hotbar loadouts (`loadout expedition`), inventory sort, and filtered
+  deposit/withdraw between chest and inventory on top of the chest index.
+- Mining recipes: `branch_mine`, `staircase_down` (never straight down), and a water-bucket
+  fall-clutch reflex for drops over six blocks.
+- Building: `place` with sneak-edge protection, `pillar up`, wall and bridge composites;
+  bridging lava is a mission-grade skill.
+- Villager ops: boat pickup and drop-off, leash and pen, bed placement, name tags. This is
+  what makes the extraction plan executable end to end.
+- Death recovery: on respawn, a tombstone waypoint is written automatically from the ledger's
+  danger spot, with a gear-recovery plan as the next pending goal.
+- Fishing as a food-and-book trickle while the agent does nothing else risky.
+
+Priority: threats and attack timing land with v0.2's snapshot; the combat composite and
+per-mob doctrines with v0.3 alongside the goto pathfinder; bow, building and villager ops
+with v0.4; the task queue, loadouts and death recovery after.
