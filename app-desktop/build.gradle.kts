@@ -45,10 +45,13 @@ application {
     mainClass = "incari.app.desktop.DesktopMain"
 }
 
-/** The launcher's JVM arguments for this version, with this machine's natives. */
+/** The launcher's JVM arguments for this version, with this machine's natives.
+ *  -Pincari.gameXms / -Pincari.gameHeap override the heap for small hosts; defaults unchanged. */
+val gameXms = providers.gradleProperty("incari.gameXms").orElse("2G").get()
+val gameHeap = providers.gradleProperty("incari.gameHeap").orElse("4G").get()
 val gameJvmArgs = repoRoot.dir("work/natives").asFile.let { natives ->
     listOf(
-        "-Xms2G", "-Xmx4G", "-XX:+UseCompactObjectHeaders", "-XX:+UseZGC",
+        "-Xms$gameXms", "-Xmx$gameHeap", "-XX:+UseCompactObjectHeaders", "-XX:+UseZGC",
         "-XX:StackShadowPages=32",
         "--enable-native-access=ALL-UNNAMED",
         "--add-exports", "java.base/jdk.internal.misc=ALL-UNNAMED",
