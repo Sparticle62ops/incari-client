@@ -171,6 +171,8 @@ jobs:
           print("SMOKE OK", state, shot, dims, rss)
           PY
           export DISPLAY=:99
+          printf '[general]\ndrivers = null\n' > /tmp/alsoftrc
+          export ALSOFT_CONF=/tmp/alsoftrc
           export LIBGL_ALWAYS_SOFTWARE=1
           export JAVA_TOOL_OPTIONS="-Dincari.agentctl=4242 -Dincari.agentctl.token=/tmp/agentctl.token"
           launch_and_probe() {

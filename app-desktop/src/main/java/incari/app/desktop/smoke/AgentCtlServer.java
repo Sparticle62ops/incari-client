@@ -571,7 +571,7 @@ public final class AgentCtlServer {
                 }
                 int[] nameEnd = string(body, at);
                 String name = string(body, nameEnd[0], nameEnd[1]);
-                at = skipSpace(body, nameEnd[1]);
+                at = skipSpace(body, nameEnd[1] + 1); // past the closing quote
                 if (at >= body.length() || body.charAt(at) != ':') {
                     throw new IllegalArgumentException("A field needs its value");
                 }
@@ -579,7 +579,7 @@ public final class AgentCtlServer {
                 if (at < body.length() && body.charAt(at) == '"') {
                     int[] valueEnd = string(body, at);
                     out.put(name, string(body, valueEnd[0], valueEnd[1]));
-                    at = skipSpace(body, valueEnd[1]);
+                    at = skipSpace(body, valueEnd[1] + 1); // past the closing quote
                 } else if (at < body.length() && (body.charAt(at) == 't' || body.charAt(at) == 'f')) {
                     String word = body.startsWith("true", at) ? "true" : "false";
                     out.put(name, word.equals("true"));
