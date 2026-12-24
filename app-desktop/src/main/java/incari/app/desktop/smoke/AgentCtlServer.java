@@ -137,6 +137,9 @@ public final class AgentCtlServer {
             throw new IllegalArgumentException("Every command needs a cmd field");
         }
         SdlInjector injector = injector();
+        if (injector == null) {
+            throw new IllegalStateException("The client window is not ready yet");
+        }
         return switch (name) {
             case "ping" -> reply(Map.of());
             case "state" -> {
@@ -244,7 +247,7 @@ public final class AgentCtlServer {
                         action,
                         injector);
             } else {
-                int[] code = Keys.code(Json.str(command, "key", ""));
+                int @Nullable [] code = Keys.code(Json.str(command, "key", ""));
                 if (code == null) {
                     throw new IllegalArgumentException("Unknown key name");
                 }
@@ -382,8 +385,8 @@ public final class AgentCtlServer {
         });
     }
 
-    private void resubmitFrameCounter() {
-        minecraft.submit(() -> {
+    private CompletableFuture<Void> resubmitFrameCounter() {
+        return minecraft.submit(() -> {
             frames.incrementAndGet();
             resubmitFrameCounter();
         });
@@ -534,7 +537,7 @@ public final class AgentCtlServer {
 
         private Keys() {}
 
-        private static @Nullable int[] code(String name) {
+        private static int @Nullable [] code(String name) {
             return NAMES.get(name.strip().toLowerCase(java.util.Locale.ROOT));
         }
     }
