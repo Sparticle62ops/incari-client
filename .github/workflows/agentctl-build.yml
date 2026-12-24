@@ -22,11 +22,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       # The decompiled 26.4 tree (work/decompiled) is private Actions cache, not an
       # artifact: a matching stamp makes setup skip Vineflower entirely.
-      - name: Cache decompiled tree
-        uses: actions/cache@v4
+      - name: Restore decompiled tree
+        uses: actions/cache/restore@v4
         with:
           path: work/decompiled
-          save-always: true
           key: decompiled-26.4-${{ hashFiles('incari.properties') }}
       # Maven Central 429s runner IPs some days; a warm module cache keeps the
       # buildscript (spotless) resolution off the network entirely.
@@ -137,7 +136,15 @@ jobs:
           if state is None:
               sys.stderr.write("state never answered\n" + log_tail())
               sys.exit(2)
-          shot = cmd({"cmd": "shot", "path": "/tmp/agent-smoke.png"})
+          print("STATE", json.dumps(state), flush=True)
+          try:
+              shot = cmd({"cmd": "shot", "path": "/tmp/agent-smoke.png"})
+          except Exception as e:
+              sys.stderr.write(f"shot never answered: {e}\n" + log_tail())
+              sys.exit(2)
+          if not shot.get("ok") or not os.path.exists("/tmp/agent-smoke.png"):
+              sys.stderr.write(f"shot failed: {shot}\n" + log_tail())
+              sys.exit(2)
           png = open("/tmp/agent-smoke.png", "rb").read(33)
           dims = None
           if png[:8] == b"\x89PNG\r\n\x1a\n":
@@ -170,3 +177,9 @@ jobs:
           fi
           pkill -f DesktopMain || true
           tail -30 /tmp/game.log || true
+      - name: Save decompiled tree
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: work/decompiled
+          key: decompiled-26.4-${{ hashFiles('incari.properties') }}
