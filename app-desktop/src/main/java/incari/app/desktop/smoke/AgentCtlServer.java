@@ -22,7 +22,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import org.jspecify.annotations.Nullable;
@@ -61,7 +60,6 @@ public final class AgentCtlServer {
     /** The keys and mouse buttons currently held down, released on disconnect, error or panic. */
     private final Set<HeldKey> heldKeys = new HashSet<>();
     private final Set<Integer> heldButtons = new HashSet<>();
-    private final AtomicLong frames = new AtomicLong();
     private @Nullable Thread watcher;
 
     /** One key the listener holds: its SDL scancode and, when it has one, its keycode. */
@@ -88,7 +86,6 @@ public final class AgentCtlServer {
                 Minecraft minecraft = waitForGame();
                 AgentCtlServer agent = new AgentCtlServer(minecraft);
                 try {
-                    agent.countFrames();
                 } catch (RuntimeException e) {
                     LOGGER.warn("The frame counter couldn't prime; commands still serve", e);
                 }
@@ -341,12 +338,28 @@ public final class AgentCtlServer {
 
     /** Best-effort render-thread flag for shot diagnostics; reflection keeps it compile-safe. */
     private String renderThreadFlag() {
-        try {
-            Class<?> rs = Class.forName("net.minecraft.client.renderer.RenderSystem");
-            return String.valueOf(rs.getMethod("isOnRenderThread").invoke(null));
-        } catch (Throwable t) {
-            return "unknown";
+        for (String name : new String[] {
+                "net.minecraft.client.renderer.RenderSystem",
+                "com.mojang.blaze3d.systems.RenderSystem",
+                "com.mojang.renderpearl.RenderSystem"}) {
+            try {
+                Class<?> rs = Class.forName(name);
+                return name + " isOnRenderThread=" + rs.getMethod("isOnRenderThread").invoke(null);
+            } catch (Throwable ignored) {
+                // try the next home
+            }
         }
+        StringBuilder names = new StringBuilder("RenderSystem not found; game thread ")
+                .append(Thread.currentThread().getName())
+                .append("; threads:");
+        int added = 0;
+        for (Thread t : Thread.getAllStackTraces().keySet()) {
+            if (added++ >= 14) {
+                break;
+            }
+            names.append(' ').append(t.getName());
+        }
+        return names.toString();
     }
 
     private String shot(Path file) throws IOException {
@@ -367,9 +380,9 @@ public final class AgentCtlServer {
             return "";
         });
         try {
-            return written.get(1, TimeUnit.MINUTES);
+            return written.get(20, TimeUnit.SECONDS);
         } catch (Exception e) {
-            throw new IOException("The screenshot wasn't written after 60s (game render thread: " + renderThreadFlag() + ")", e);
+            throw new IOException("The screenshot wasn't written after 20s (game render thread: " + renderThreadFlag() + ")", e);
         }
     }
 
@@ -390,34 +403,8 @@ public final class AgentCtlServer {
         });
     }
 
-    /**
-     * The frame rate, counted by a task that re-submits itself onto the game thread, so it runs
-     * once per frame and the difference over a second is frames per second.
-     */
-    private void countFrames() {
-        onGameThread(() -> {
-            frames.incrementAndGet();
-            var _ = resubmitFrameCounter();
-            return "";
-        });
-    }
-
-    private CompletableFuture<Void> resubmitFrameCounter() {
-        return minecraft.submit(() -> {
-            frames.incrementAndGet();
-            var _ = resubmitFrameCounter();
-        });
-    }
-
     private int framesPerSecond() {
-        long before = frames.get();
-        try {
-            Thread.sleep(1000);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return 0;
-        }
-        return (int) (frames.get() - before);
+        return minecraft.getFps();
     }
 
     private @Nullable SdlInjector injector() {

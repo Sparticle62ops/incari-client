@@ -148,13 +148,61 @@ jobs:
               cap = subprocess.run(["import", "-window", "root", "/tmp/agent-smoke.png"], capture_output=True, timeout=30)
               shot = {**shot, "external": cap.returncode, "stderr": cap.stderr.decode()[:200]}
               source = "external import"
-          if not os.path.exists("/tmp/agent-smoke.png") or os.path.getsize("/tmp/agent-smoke.png") < 20000:
+          if not os.path.exists("/tmp/agent-smoke.png"):
               sys.stderr.write(f"shot failed ({source}): {shot}\n" + log_tail())
+              sys.exit(2)
+
+          def im_stats(path):
+              r = subprocess.run(["identify", "-verbose", path], capture_output=True, text=True, timeout=60)
+              mean = std = None
+              for line in (r.stdout or "").splitlines():
+                  txt = line.strip()
+                  if txt.startswith("mean:") and mean is None:
+                      mean = float(txt.split("(")[1].rstrip(")")) if "(" in txt else float(txt.split(":")[1])
+                  if txt.startswith("standard deviation:") and std is None:
+                      std = float(txt.split("(")[1].rstrip(")")) if "(" in txt else float(txt.split(":")[1])
+              return mean, std
+
+          mean, std = im_stats("/tmp/agent-smoke.png")
+          alive = ""
+          try:
+              time.sleep(1.5)
+              cap2 = subprocess.run(["import", "-window", "root", "/tmp/agent-smoke2.png"], capture_output=True, timeout=30)
+              if cap2.returncode == 0 and os.path.exists("/tmp/agent-smoke2.png"):
+                  c = subprocess.run(["compare", "-metric", "RMSE", "/tmp/agent-smoke.png", "/tmp/agent-smoke2.png", "null:"], capture_output=True, text=True, timeout=60)
+                  alive = (c.stderr or "").strip()[-60:]
+          except Exception as e:
+              alive = f"err {e}"[:60]
+          if os.path.exists("/tmp/agent-smoke2.png"):
+              os.remove("/tmp/agent-smoke2.png")
+          if mean is None or not (0.05 <= mean <= 0.95) or std is None or std < 0.02:
+              sys.stderr.write(f"shot failed ({source}): mean={mean} std={std} alive={alive} shot={shot}\n" + log_tail())
               sys.exit(2)
           png = open("/tmp/agent-smoke.png", "rb").read(33)
           dims = None
           if png[:8] == b"\x89PNG\r\n\x1a\n":
               dims = int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
+          inter = {}
+          try:
+              cmd({"cmd": "key", "key": "tab"})
+              time.sleep(1.0)
+              cmd({"cmd": "key", "key": "enter"})
+              time.sleep(2.5)
+              inter["after_enter"] = cmd({"cmd": "state"})
+              cap3 = subprocess.run(["import", "-window", "root", "/tmp/agent-smoke3.png"], capture_output=True, timeout=30)
+              inter["screen2_rc"] = cap3.returncode
+              if cap3.returncode == 0 and os.path.exists("/tmp/agent-smoke3.png"):
+                  c = subprocess.run(["compare", "-metric", "RMSE", "/tmp/agent-smoke.png", "/tmp/agent-smoke3.png", "null:"], capture_output=True, text=True, timeout=60)
+                  inter["screen_delta"] = (c.stderr or "").strip()[-40:]
+                  os.remove("/tmp/agent-smoke3.png")
+          except Exception as e:
+              inter["error"] = str(e)[:200]
+          try:
+              cmd({"cmd": "key", "key": "escape"})
+              time.sleep(1.5)
+              inter["after_escape"] = cmd({"cmd": "state"})
+          except Exception as e:
+              inter["error2"] = str(e)[:200]
           os.remove("/tmp/agent-smoke.png")
           rss = 0
           pids = subprocess.run(["pgrep", "-f", "DesktopMain"], capture_output=True, text=True).stdout.split()
@@ -172,8 +220,10 @@ jobs:
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
               f.write("## agentctl smoke\n\n")
               f.write(f"- shot ({source}): `{shot}` png dims {dims}\n")
+              f.write(f"- stats: mean {mean} std {std} RMSE-1s `{alive}`\n")
+              f.write(f"- menu interaction: `{json.dumps(inter)}`\n")
               f.write(f"- game RSS: {rss} MB\n")
-          print("SMOKE OK", state, shot, dims, rss)
+          print("SMOKE OK", state, dims, rss, mean, std, alive, inter)
           PY
           export DISPLAY=:99
           printf '[general]\ndrivers = null\n' > /tmp/alsoftrc
