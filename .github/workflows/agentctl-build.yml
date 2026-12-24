@@ -823,6 +823,10 @@ jobs:
           if [ ! -f /tmp/join_moved ]; then
             echo '=== vanilla DirectJoinServerScreen join path (decompiled) ==='
             find work/decompiled -name 'DirectJoinServerScreen.java' | head -1 | xargs grep -A 40 'void join(' 2>/dev/null | head -55 || true
+            echo '=== vanilla ConnectScreen.startConnecting (decompiled) ==='
+            find work/decompiled -name 'ConnectScreen.java' | head -1 | xargs grep -B 2 -A 30 'startConnecting' 2>/dev/null | head -70 || true
+            echo '=== vanilla ServerData / ServerAddress parse (decompiled) ==='
+            find work/decompiled -name 'ServerAddress.java' | head -1 | xargs grep -B 2 -A 20 'parseString' 2>/dev/null | head -45 || true
           fi
           pkill -f DesktopMain || true
           true
