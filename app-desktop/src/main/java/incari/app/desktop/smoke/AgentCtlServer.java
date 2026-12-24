@@ -356,9 +356,47 @@ public final class AgentCtlServer {
                         clickType = String.valueOf(command.get("type"));
                     }
                     var menu = minecraft.player.inventoryMenu;
-                    minecraft.gameMode.handleInventoryMouseClick(menu.containerId, slot, button,
-                            net.minecraft.world.inventory.ClickType.valueOf(clickType), minecraft.player);
-                    return Map.of("ok", true, "slot", slot, "containerId", menu.containerId);
+                    try {
+                        java.lang.reflect.Method click = null;
+                        Class<?> enumParam = null;
+                        for (java.lang.reflect.Method m : minecraft.gameMode.getClass().getMethods()) {
+                            if (!m.getName().equals("handleInventoryMouseClick") || m.getParameterCount() != 5) {
+                                continue;
+                            }
+                            for (Class<?> t : m.getParameterTypes()) {
+                                if (t.isEnum()) {
+                                    enumParam = t;
+                                    click = m;
+                                    break;
+                                }
+                            }
+                            if (click != null) {
+                                break;
+                            }
+                        }
+                        if (click == null) {
+                            return Map.of("ok", false, "error", "no inventory click method found");
+                        }
+                        @SuppressWarnings({"unchecked", "rawtypes"})
+                        Object clickEnum = Enum.valueOf((Class<? extends Enum>) enumParam, clickType);
+                        Object[] args = new Object[click.getParameterCount()];
+                        Class<?>[] types = click.getParameterTypes();
+                        int[] ints = {menu.containerId, slot, button};
+                        int seen = 0;
+                        for (int i = 0; i < types.length; i++) {
+                            if (types[i].isEnum()) {
+                                args[i] = clickEnum;
+                            } else if (types[i] == int.class) {
+                                args[i] = ints[seen++];
+                            } else {
+                                args[i] = minecraft.player;
+                            }
+                        }
+                        click.invoke(minecraft.gameMode, args);
+                        return Map.of("ok", true, "slot", slot, "containerId", menu.containerId);
+                    } catch (ReflectiveOperationException | RuntimeException e) {
+                        return Map.of("ok", false, "error", String.valueOf(e));
+                    }
                 });
                 yield reply(live);
             }
