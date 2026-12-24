@@ -509,12 +509,12 @@ public final class AgentCtlServer {
         }
     }
 
-    private static int[] findWidgetCenter(ContainerEventHandler parent, String want) {
+    private static @Nullable int[] findWidgetCenter(ContainerEventHandler parent, String want) {
         int[] exact = findWidget(parent, want, true);
         return exact != null ? exact : findWidget(parent, want, false);
     }
 
-    private static int[] findWidget(ContainerEventHandler parent, String want, boolean exact) {
+    private static @Nullable int[] findWidget(ContainerEventHandler parent, String want, boolean exact) {
         for (var child : parent.children()) {
             if (child instanceof AbstractWidget widget) {
                 String text = widget.getMessage().getString();
