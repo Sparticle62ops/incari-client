@@ -881,10 +881,11 @@ jobs:
           url=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' /tmp/tunnel.log | head -1)
           if [ -z "$url" ]; then echo "no tunnel url"; tail -20 /tmp/tunnel.log; exit 1; fi
           echo "TUNNEL_URL=$url"
-          echo "$url" > .github/workflows/.tunnel-url
+          mkdir -p .agentctl
+          echo "$url" > .agentctl/tunnel-url.txt
           git config user.email ci@wajo.ai
           git config user.name ci
-          git add -f .github/workflows/.tunnel-url
+          git add -f .agentctl/tunnel-url.txt
           git commit -qm 'tunnel url relay [skip ci]' || true
           git push origin HEAD:agent-control || echo 'relay push failed'
       - name: Hold the session open
