@@ -219,6 +219,10 @@ public final class AgentCtlServer {
                 if (want.isBlank()) {
                     throw new IllegalArgumentException("clicktext needs a text field");
                 }
+                // windowSize() submits its own game-thread task, so it must run
+                // BEFORE this one: nested, the inner get() waits on a game thread
+                // that is already inside this lambda and never drains the queue.
+                float[] win = windowSize();
                 float[] click = onGameThread(() -> {
                     var screen = minecraft.gui.screen();
                     if (screen == null) {
@@ -228,7 +232,7 @@ public final class AgentCtlServer {
                     if (center == null) {
                         return null;
                     }
-                    double scale = (double) windowSize()[0] / screen.width;
+                    double scale = (double) win[0] / screen.width;
                     return new float[] {(float) (center[0] * scale), (float) (center[1] * scale)};
                 });
                 if (click == null) {
