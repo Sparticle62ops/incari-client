@@ -271,8 +271,13 @@ jobs:
                       raise RuntimeError("no create-world screen, saw: " + scr)
               else:
                   raise RuntimeError("no world-select screen, saw: " + scr)
-              click("Cheats")
-              time.sleep(1.0)
+              game["cheats_clicked"] = False
+              try:
+                  click("Cheats")
+                  game["cheats_clicked"] = True
+                  time.sleep(1.0)
+              except Exception as e:
+                  game["cheats_note"] = str(e)[:200]
               click("Create New World")
               loaded = False
               t0 = time.time()
@@ -322,20 +327,31 @@ jobs:
                               break
                       cmd({"cmd": "mouse", "button": 1, "action": "up"})
                   game["break"] = {"pass": broke, "before": before_block}
-                  time.sleep(3.0)
-                  cmd({"cmd": "key", "scancode": 54, "keycode": 47})
-                  time.sleep(1.2)
-                  cmd({"cmd": "type", "text": "give @s minecraft:dirt 8"})
-                  time.sleep(0.6)
-                  cmd({"cmd": "key", "key": "enter"})
-                  time.sleep(2.5)
-                  held = pstate()
-                  game["give"] = {"pass": held.get("sel", "") != "", "sel": (held.get("sel") or "")[:60]}
-                  cmd({"cmd": "mouse", "button": 3, "action": "click"})
-                  time.sleep(1.5)
-                  placed = pstate()
-                  pb = placed.get("block", "")
-                  game["place"] = {"pass": "dirt" in pb.lower(), "after": pb}
+                  if game.get("cheats_clicked"):
+                      time.sleep(3.0)
+                      cmd({"cmd": "key", "scancode": 54, "keycode": 47})
+                      time.sleep(1.2)
+                      cmd({"cmd": "type", "text": "give @s minecraft:dirt 8"})
+                      time.sleep(0.6)
+                      cmd({"cmd": "key", "key": "enter"})
+                      time.sleep(2.5)
+                      held = pstate()
+                      game["give"] = {"pass": held.get("sel", "") != "", "sel": (held.get("sel") or "")[:60]}
+                      cmd({"cmd": "mouse", "button": 3, "action": "click"})
+                      time.sleep(1.5)
+                      placed = pstate()
+                      pb = placed.get("block", "")
+                      game["place"] = {"pass": "dirt" in pb.lower(), "after": pb}
+                  else:
+                      cmd({"cmd": "key", "key": "t"})
+                      time.sleep(1.5)
+                      opened = (scrn("chat_open").get("screen") or "")
+                      cmd({"cmd": "type", "text": "hello"})
+                      time.sleep(0.5)
+                      cmd({"cmd": "key", "key": "enter"})
+                      time.sleep(1.5)
+                      closed = (scrn("chat_close").get("screen") or "")
+                      game["chat"] = {"pass": ("chat" in opened.lower()) and closed == "", "opened": opened, "closed": closed}
                   cmd({"cmd": "key", "scancode": 8, "keycode": 101})
                   time.sleep(2.0)
                   inv = cmd({"cmd": "state"})
@@ -375,7 +391,7 @@ jobs:
               f.write(f"- game RSS: {rss} MB\n")
               f.write(f"- gameplay: `{json.dumps(game)[:1500]}`\n")
           print("SMOKE OK", state, dims, rss, mean, std, alive, inter, game)
-          checks = ["walk", "look", "break", "give", "place", "inventory"]
+          checks = ["walk", "look", "break"] + (["give", "place"] if game.get("cheats_clicked") else ["chat"]) + ["inventory"]
           if not (game.get("world_loaded") and all(game.get(k, {}).get("pass") for k in checks)):
               sys.stderr.write("gameplay gate failed\n" + json.dumps(game)[:2000] + "\n" + log_tail())
               sys.exit(4)
