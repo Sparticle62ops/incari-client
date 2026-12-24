@@ -547,11 +547,6 @@ public final class AgentCtlServer {
             int windowId = onGameThread(() -> SDLVideo.SDL_GetWindowID(minecraft.getWindow().handle()));
             current = new SdlInjector(windowId);
             current.focus();
-            onGameThread(() -> {
-                SDLVideo.SDL_SetWindowKeyboardFocus(windowId);
-                SDLVideo.SDL_SetWindowMouseFocus(windowId);
-                return true;
-            });
             input = current;
         }
         return current;
