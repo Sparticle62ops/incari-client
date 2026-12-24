@@ -822,6 +822,8 @@ jobs:
   # through a Cloudflare TCP quick tunnel. Dispatched by hand with mode=live-session.
   session:
     if: inputs.mode == 'live-session'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
