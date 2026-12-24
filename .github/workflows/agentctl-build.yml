@@ -26,6 +26,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: work/decompiled
+          save-always: true
           key: decompiled-26.4-${{ hashFiles('incari.properties') }}
       # Maven Central 429s runner IPs some days; a warm module cache keeps the
       # buildscript (spotless) resolution off the network entirely.
@@ -61,7 +62,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends xvfb libgl1 libglx-mesa0 libgl1-mesa-dri openssl libxkbcommon0 libxcursor1 libxrandr2 libxi6 libxrender1 mesa-utils
           sudo apt-get install -y --no-install-recommends libasound2 || sudo apt-get install -y --no-install-recommends libasound2t64
-          Xvfb :99 -screen 0 1280x800x24 +extension GLX +render -noreset -nolisten tcp &
+          Xvfb :99 -screen 0 1280x800x24+32 +extension GLX +render -noreset -nolisten tcp &
           sleep 2
           export DISPLAY=:99
           glxinfo -B 2>&1 | head -14 || true

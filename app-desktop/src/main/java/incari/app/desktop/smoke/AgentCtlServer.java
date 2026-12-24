@@ -87,7 +87,11 @@ public final class AgentCtlServer {
                 LOGGER.info("Agent control on 127.0.0.1:{} (token {})", port, tokenFile);
                 Minecraft minecraft = waitForGame();
                 AgentCtlServer agent = new AgentCtlServer(minecraft);
-                agent.countFrames();
+                try {
+                    agent.countFrames();
+                } catch (RuntimeException e) {
+                    LOGGER.warn("The frame counter couldn't prime; commands still serve", e);
+                }
                 while (true) {
                     try (Socket socket = server.accept()) {
                         agent.serve(socket, tokenFile);
