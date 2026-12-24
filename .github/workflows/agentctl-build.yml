@@ -20,10 +20,24 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
-      # Downloads the pinned jar from Mojang, decompiles and patches it on the runner.
-      # The result stays in work/ and is never cached or uploaded.
+      # The decompiled 26.4 tree (work/decompiled) is private Actions cache, not an
+      # artifact: a matching stamp makes setup skip Vineflower entirely.
+      - name: Cache decompiled tree
+        uses: actions/cache@v4
+        with:
+          path: work/decompiled
+          key: decompiled-26.4-${{ hashFiles('incari.properties') }}
+      # Downloads the pinned jar from Mojang, decompiles (skipped on a stamp match),
+      # then patches it on the runner. Maven Central 429s runner IPs some days, so
+      # retry the whole setup with a cooldown instead of failing the run.
       - name: Fresh clone to patched tree
-        run: ./incari setup
+        run: |
+          for attempt in 1 2 3; do
+            if ./incari setup; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            echo "setup attempt $attempt failed (429 backoff), sleeping 180s"
+            sleep 180
+          done
       - name: Asset index
         run: ./incari assets
       - name: Compile app-desktop
