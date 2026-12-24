@@ -54,26 +54,36 @@ jobs:
                   data += chunk
               return json.loads(data.decode().strip())
 
-          deadline = time.time() + 600
+          # The port binds before the game window exists, so a connect can succeed long
+          # before the server accepts: keep reconnecting until an auth reply lands.
+          token = open("/tmp/agentctl.token").read().strip()
+          deadline = time.time() + 900
           sock = None
           while time.time() < deadline:
               try:
-                  sock = socket.create_connection(("127.0.0.1", 4242), timeout=5)
-                  break
+                  s = socket.create_connection(("127.0.0.1", 4242), timeout=5)
+                  s.settimeout(600)
+                  s.sendall(f"auth {token}\n".encode())
+                  try:
+                      hello = recv(s)
+                  except Exception:
+                      s.close()
+                      time.sleep(5)
+                      continue
+                  if hello.get("authed") is True:
+                      sock = s
+                      break
+                  s.close()
               except OSError:
                   time.sleep(5)
-          assert sock is not None, "agent control port never opened; see /tmp/game.log tail"
-          token = open("/tmp/agentctl.token").read().strip()
-          sock.sendall(f"auth {token}\n".encode())
-          hello = recv(sock)
-          assert hello.get("authed") is True, hello
+          assert sock is not None, "agent control never authed; see /tmp/game.log tail"
 
           def cmd(obj):
               sock.sendall((json.dumps(obj) + "\n").encode())
               return recv(sock)
 
           state = None
-          dl = time.time() + 420
+          dl = time.time() + 600
           while time.time() < dl:
               try:
                   r = cmd({"cmd": "state"})
