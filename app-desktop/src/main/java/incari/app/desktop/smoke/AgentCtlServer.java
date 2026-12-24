@@ -219,7 +219,7 @@ public final class AgentCtlServer {
                     if (screen == null) {
                         return null;
                     }
-                    int[] center = findWidgetCenter(screen, want);
+                    int @Nullable [] center = findWidgetCenter(screen, want);
                     if (center == null) {
                         return null;
                     }
@@ -509,12 +509,12 @@ public final class AgentCtlServer {
         }
     }
 
-    private static @Nullable int[] findWidgetCenter(ContainerEventHandler parent, String want) {
-        int[] exact = findWidget(parent, want, true);
+    private static int @Nullable [] findWidgetCenter(ContainerEventHandler parent, String want) {
+        int @Nullable [] exact = findWidget(parent, want, true);
         return exact != null ? exact : findWidget(parent, want, false);
     }
 
-    private static @Nullable int[] findWidget(ContainerEventHandler parent, String want, boolean exact) {
+    private static int @Nullable [] findWidget(ContainerEventHandler parent, String want, boolean exact) {
         for (var child : parent.children()) {
             if (child instanceof AbstractWidget widget) {
                 String text = widget.getMessage().getString();
@@ -524,7 +524,7 @@ public final class AgentCtlServer {
                 }
             }
             if (child instanceof ContainerEventHandler container) {
-                int[] found = findWidget(container, want, exact);
+                int @Nullable [] found = findWidget(container, want, exact);
                 if (found != null) {
                     return found;
                 }
