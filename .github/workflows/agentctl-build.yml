@@ -361,6 +361,46 @@ jobs:
                   inv2 = cmd({"cmd": "state"})
                   inv_closed = (inv2.get("screen") or "") == ""
                   game["inventory"] = {"pass": inv_open and inv_closed, "open": inv_open, "closed": inv_closed}
+                  cmd({"cmd": "key", "key": "5"})
+                  time.sleep(0.6)
+                  s5 = cmd({"cmd": "state"})
+                  cmd({"cmd": "key", "key": "1"})
+                  time.sleep(0.6)
+                  s1 = cmd({"cmd": "state"})
+                  game["swap"] = {"pass": s5.get("slot") == 4 and s1.get("slot") == 0, "slot5": s5.get("slot"), "slot1": s1.get("slot")}
+                  cmd({"cmd": "key", "key": "w", "action": "down"})
+                  time.sleep(0.6)
+                  cmd({"cmd": "panic", "reason": "release-check"})
+                  time.sleep(2.5)
+                  p1 = cmd({"cmd": "state"})
+                  time.sleep(1.5)
+                  p2 = cmd({"cmd": "state"})
+                  drift1 = round(((p1.get("x", 0) - p2.get("x", 0)) ** 2 + (p1.get("z", 0) - p2.get("z", 0)) ** 2) ** 0.5, 2)
+                  game["release_panic"] = {"pass": drift1 < 0.5, "drift": drift1}
+                  cmd({"cmd": "key", "key": "w", "action": "down"})
+                  time.sleep(0.6)
+                  sock.close()
+                  sock = None
+                  for _ in range(20):
+                      try:
+                          ns = socket.create_connection(("127.0.0.1", 4242), timeout=3)
+                          ns.settimeout(90)
+                          ns.sendall(f"auth {token}\n".encode())
+                          if recv(ns).get("authed") is True:
+                              sock = ns
+                              break
+                          ns.close()
+                      except Exception:
+                          time.sleep(1.5)
+                  if sock is None:
+                      game["release_drop"] = {"pass": False, "error": "reconnect failed"}
+                  else:
+                      time.sleep(2.5)
+                      d1 = cmd({"cmd": "state"})
+                      time.sleep(1.5)
+                      d2 = cmd({"cmd": "state"})
+                      drift2 = round(((d1.get("x", 0) - d2.get("x", 0)) ** 2 + (d1.get("z", 0) - d2.get("z", 0)) ** 2) ** 0.5, 2)
+                      game["release_drop"] = {"pass": drift2 < 0.5, "drift": drift2}
                   cmd({"cmd": "release"})
                   game["released"] = True
               except Exception as e:
@@ -391,7 +431,7 @@ jobs:
               f.write(f"- game RSS: {rss} MB\n")
               f.write(f"- gameplay: `{json.dumps(game)[:1500]}`\n")
           print("SMOKE OK", state, dims, rss, mean, std, alive, inter, game)
-          checks = ["walk", "look", "break"] + (["give", "place"] if game.get("cheats_clicked") else ["chat"]) + ["inventory"]
+          checks = ["walk", "look", "break"] + (["give", "place"] if game.get("cheats_clicked") else ["chat"]) + ["inventory", "swap", "release_panic", "release_drop"]
           if not (game.get("world_loaded") and all(game.get(k, {}).get("pass") for k in checks)):
               sys.stderr.write("gameplay gate failed\n" + json.dumps(game)[:2000] + "\n" + log_tail())
               sys.exit(4)

@@ -187,6 +187,22 @@ public final class AgentCtlServer {
                     out.put("hp", r2(minecraft.player.getHealth()));
                     out.put("food", minecraft.player.getFoodData().getFoodLevel());
                     out.put("sel", minecraft.player.getInventory().getSelectedItem().toString());
+                    int slotIdx = -1;
+                    try {
+                        slotIdx = (Integer) minecraft.player
+                                .getInventory()
+                                .getClass()
+                                .getMethod("getSelectedSlot")
+                                .invoke(minecraft.player.getInventory());
+                    } catch (Exception e) {
+                        try {
+                            slotIdx = net.minecraft.world.entity.player.Inventory.class
+                                    .getField("selected")
+                                    .getInt(minecraft.player.getInventory());
+                        } catch (ReflectiveOperationException ignore) {
+                        }
+                    }
+                    out.put("slot", slotIdx);
                     out.put("grab", minecraft.mouseHandler.isMouseGrabbed());
                     var screen = minecraft.gui.screen();
                     out.put("screen", screen == null ? "" : screen.getClass().getSimpleName());
