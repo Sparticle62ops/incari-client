@@ -283,8 +283,13 @@ public final class AgentCtlServer {
                     throw new IllegalArgumentException("connect needs an address");
                 }
                 Map<String, Object> live = onGameThread(() -> {
+                    // The real join path: Direct Connect's Join button hands the server to its
+                    // parent JoinMultiplayerScreen (directJoinCallback). A TitleScreen parent has
+                    // no join to hand it, which is why the first diagnostic's click did nothing.
+                    var multiplayer = new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(new TitleScreen());
+                    minecraft.gui.setScreen(multiplayer);
                     ServerData data = new ServerData("agentctl", address, ServerData.Type.OTHER);
-                    minecraft.gui.setScreen(new DirectJoinServerScreen(new TitleScreen(), ok -> {}, data));
+                    minecraft.gui.setScreen(new DirectJoinServerScreen(multiplayer, ok -> {}, data));
                     var now = minecraft.gui.screen();
                     if (now != null) {
                         for (net.minecraft.client.gui.components.events.GuiEventListener child : now.children()) {

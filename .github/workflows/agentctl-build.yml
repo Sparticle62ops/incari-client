@@ -568,6 +568,8 @@ jobs:
                   if key not in seen:
                       seen.add(key)
                       events.append({"t": round(240 - (time.time() - dl), 1), "state": st.get("state"), "screen": st.get("screen")})
+                      if st.get("screen") and st.get("screen") != "DirectJoinServerScreen":
+                          open("/tmp/join_moved", "w").write(str(st.get("screen")))
                   if st.get("state") == "world":
                       joined = True
                       break
@@ -616,6 +618,10 @@ jobs:
               echo '--- join game log tail ---'
               tail -40 /tmp/join-game.log || true
             fi
+          fi
+          if [ ! -f /tmp/join_moved ]; then
+            echo '=== vanilla DirectJoinServerScreen join path (decompiled) ==='
+            find work/decompiled -name 'DirectJoinServerScreen.java' | head -1 | xargs grep -A 40 'void join(' 2>/dev/null | head -55 || true
           fi
           pkill -f DesktopMain || true
           true
