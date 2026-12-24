@@ -224,6 +224,7 @@ public final class AgentCtlServer {
                                 .getMethod("getGuiScale")
                                 .invoke(minecraft.getWindow());
                     } catch (Exception ignore) {
+                        // getGuiScale reflection only; guiScale stays -1
                     }
                     out.put("gui", guiScale);
                     out.put("winw", minecraft.getWindow().getWidth());
