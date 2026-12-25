@@ -912,7 +912,7 @@ jobs:
               while b"\n" not in data:
                   chunk = sock.recv(4096)
                   if not chunk:
-            raise ConnectionError("closed")
+                      raise ConnectionError("closed")
                   data += chunk
               return json.loads(data.decode().strip())
 
@@ -929,8 +929,8 @@ jobs:
                   s.sendall(f"auth {token}\n".encode())
                   hello = recv(s)
                   if hello.get("authed") is True:
-            sock = s
-            break
+                      sock = s
+                      break
                   s.close()
               except Exception:
                   time.sleep(5)
@@ -956,8 +956,8 @@ jobs:
               name = os.path.basename(path)
               try:
                   r = subprocess.run(["bash", "-lc",
-            "git config user.email ci@wajo.ai && git config user.name ci && mkdir -p .agentctl && cp " + path + " .agentctl/" + name + " && git add -f .agentctl/" + name + " && (git commit -qm '" + msg + " [skip ci]' || true) && git push origin HEAD:agent-control 2>&1 | tail -2"],
-            capture_output=True, text=True, timeout=120)
+                      "git config user.email ci@wajo.ai && git config user.name ci && mkdir -p .agentctl && cp " + path + " .agentctl/" + name + " && git add -f .agentctl/" + name + " && (git commit -qm '" + msg + " [skip ci]' || true) && git push origin HEAD:agent-control 2>&1 | tail -2"],
+                      capture_output=True, text=True, timeout=120)
                   events.append({"push": {"file": name, "out": (r.stdout or "")[-200:], "err": (r.stderr or "")[-200:]}})
               except Exception as e:
                   events.append({"push": {"error": str(e)[:200]}})
@@ -968,8 +968,8 @@ jobs:
               try:
                   st = cmd({"cmd": "state"})
                   if st.get("screen") == "TitleScreen":
-            title = True
-            break
+                      title = True
+                      break
               except Exception:
                   pass
               time.sleep(5)
@@ -1004,11 +1004,11 @@ jobs:
                   st = cmd({"cmd": "state"})
                   key = (str(st.get("state")), str(st.get("screen")))
                   if key not in seen:
-            seen.add(key)
-            events.append({"t": round(time.time() - (dl - 240), 1), "state": st.get("state"), "screen": st.get("screen")})
+                      seen.add(key)
+                      events.append({"t": round(time.time() - (dl - 240), 1), "state": st.get("state"), "screen": st.get("screen")})
                   if st.get("state") == "world":
-            joined = True
-            break
+                      joined = True
+                      break
               except Exception as e:
                   events.append({"poll": {"error": str(e)[:140]}})
                   time.sleep(8)
@@ -1021,12 +1021,12 @@ jobs:
               dl = time.time() + 300
               while time.time() < dl:
                   try:
-            g = open("/tmp/join-game.log", errors="replace").read()
-            if ("displayed on the map" in g) or ("being verified" in g.lower()):
-                captcha_seen = True
-                break
+                      g = open("/tmp/join-game.log", errors="replace").read()
+                      if ("displayed on the map" in g) or ("being verified" in g.lower()):
+                          captcha_seen = True
+                          break
                   except OSError:
-            pass
+                      pass
                   time.sleep(5)
           events.append({"captcha_prompted": captcha_seen})
 
@@ -1043,45 +1043,45 @@ jobs:
               dl = time.time() + 900
               while time.time() < dl:
                   try:
-            raw = urllib.request.urlopen(GIST_RAW, timeout=15).read().decode("utf-8", "replace")
-            for line in raw.splitlines():
-                line = line.strip()
-                if line.startswith("carrot:"):
-                    val = line[len("carrot:"):].strip()
-                    if val and val.upper() != "PENDING":
-                        answer_text = "".join(ch for ch in val if ch.isalnum())
-                        break
-            if answer_text:
-                break
+                      raw = urllib.request.urlopen(GIST_RAW, timeout=15).read().decode("utf-8", "replace")
+                      for line in raw.splitlines():
+                          line = line.strip()
+                          if line.startswith("carrot:"):
+                              val = line[len("carrot:"):].strip()
+                              if val and val.upper() != "PENDING":
+                                  answer_text = "".join(ch for ch in val if ch.isalnum())
+                                  break
+                      if answer_text:
+                          break
                   except Exception as e:
-            events.append({"gist": {"error": str(e)[:140]}})
+                      events.append({"gist": {"error": str(e)[:140]}})
                   time.sleep(15)
               events.append({"answer": answer_text or "(none)"})
               if answer_text:
                   try:
-            cmd({"cmd": "key", "key": "t"})
-            time.sleep(1.5)
-            cmd({"cmd": "type", "text": answer_text})
-            time.sleep(0.5)
-            cmd({"cmd": "key", "key": "enter"})
-            answered = True
-            events.append({"typed": True})
+                      cmd({"cmd": "key", "key": "t"})
+                      time.sleep(1.5)
+                      cmd({"cmd": "type", "text": answer_text})
+                      time.sleep(0.5)
+                      cmd({"cmd": "key", "key": "enter"})
+                      answered = True
+                      events.append({"typed": True})
                   except Exception as e:
-            events.append({"typed": {"error": str(e)[:200]}})
+                      events.append({"typed": {"error": str(e)[:200]}})
                   dl = time.time() + 120
                   while time.time() < dl:
-            time.sleep(10)
-            try:
-                st = cmd({"cmd": "state"})
-                events.append({"t": round(time.time() - (dl - 120), 1), "state": st.get("state"), "screen": st.get("screen"), "disc": st.get("disc")})
-                try:
-                    cmd({"cmd": "shot", "path": "/tmp/after-answer.png"})
-                except Exception:
-                    pass
-                if st.get("screen") == "DisconnectedScreen":
-                    break
-            except Exception as e:
-                events.append({"observe": {"error": str(e)[:140]}})
+                      time.sleep(10)
+                      try:
+                          st = cmd({"cmd": "state"})
+                          events.append({"t": round(time.time() - (dl - 120), 1), "state": st.get("state"), "screen": st.get("screen"), "disc": st.get("disc")})
+                          try:
+                              cmd({"cmd": "shot", "path": "/tmp/after-answer.png"})
+                          except Exception:
+                              pass
+                          if st.get("screen") == "DisconnectedScreen":
+                              break
+                      except Exception as e:
+                          events.append({"observe": {"error": str(e)[:140]}})
 
           out = json.dumps(events, indent=1)
           print(out, flush=True)
@@ -1090,7 +1090,7 @@ jobs:
               g = open("/tmp/join-game.log", errors="replace").read()
               for ln in g.splitlines():
                   if "[CHAT]" in ln:
-            chat_lines.append(ln.strip())
+                      chat_lines.append(ln.strip())
           except OSError:
               pass
           print("=== chat lines ===", flush=True)
