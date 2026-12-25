@@ -392,3 +392,8 @@ tasks.register<JavaExec>("worldgenServer") {
         properties.copyTo(dir.resolve("server.properties"))
     }
 }
+
+// The distribution copies some jars twice (jspecify arrives via two paths); keep one and move on.
+tasks.installDist {
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+}
