@@ -1033,7 +1033,7 @@ jobs:
           answered = False
           answer_text = ""
           if captcha_seen:
-              time.sleep(20.0)
+              time.sleep(2.0)
               try:
                   cmd({"cmd": "shot", "path": "/tmp/captcha.png"})
                   events.append({"shot": "ok"})
@@ -1055,7 +1055,7 @@ jobs:
                           break
                   except Exception as e:
                       events.append({"gist": {"error": str(e)[:140]}})
-                  time.sleep(15)
+                  time.sleep(2)
               events.append({"answer": answer_text or "(none)"})
               if answer_text:
                   try:
