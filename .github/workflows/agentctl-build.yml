@@ -697,7 +697,7 @@ jobs:
           fi
           pkill -f DesktopMain || true
       - name: Join CarrotCraft (diagnostic)
-        if: always() && vars.JOIN_DIAG == 'on'
+        if: always() && vars.JOIN_DIAG == 'on' && inputs.mode != 'join-captcha'
         run: |
           export DISPLAY=:99
           openssl rand -hex 16 > /tmp/agentctl.token
@@ -887,6 +887,248 @@ jobs:
           fi
           pkill -f DesktopMain || true
           true
+      - name: Join CarrotCraft (captcha relay)
+        if: always() && inputs.mode == 'join-captcha'
+        run: |
+          export DISPLAY=:99
+          openssl rand -hex 16 > /tmp/agentctl.token
+          cat > /tmp/join_captcha.py <<'PY'
+          import json, os, socket, time, subprocess, sys, urllib.request
+
+          GIST_RAW = "https://gist.githubusercontent.com/Sparticle62ops/5ee5aa1666a1359c5ff94dd3c86ec891/raw/captcha.txt"
+
+          def log_tail(n=2500):
+              try:
+                  return open("/tmp/join-game.log", errors="replace").read()[-n:]
+              except OSError:
+                  return "<no game log>"
+
+          def busy():
+              out = subprocess.run(["pgrep", "-f", "app-desktop:run|DesktopMain"], capture_output=True, text=True)
+              return bool(out.stdout.strip())
+
+          def recv(sock):
+              data = b""
+              while b"\n" not in data:
+                  chunk = sock.recv(4096)
+                  if not chunk:
+            raise ConnectionError("closed")
+                  data += chunk
+              return json.loads(data.decode().strip())
+
+          token = open("/tmp/agentctl.token").read().strip()
+          deadline = time.time() + 1800
+          sock = None
+          while time.time() < deadline:
+              if not busy():
+                  sys.stderr.write("game/gradle process gone\n" + log_tail())
+                  sys.exit(2)
+              try:
+                  s = socket.create_connection(("127.0.0.1", 4242), timeout=3)
+                  s.settimeout(20)
+                  s.sendall(f"auth {token}\n".encode())
+                  hello = recv(s)
+                  if hello.get("authed") is True:
+            sock = s
+            break
+                  s.close()
+              except Exception:
+                  time.sleep(5)
+          if sock is None:
+              sys.stderr.write("agent control never authed\n" + log_tail())
+              sys.exit(2)
+          s.settimeout(90)
+
+          def cmd(obj):
+              sock.sendall((json.dumps(obj) + "\n").encode())
+              return recv(sock)
+
+          events = []
+
+          def snap(label):
+              try:
+                  st = cmd({"cmd": "state"})
+                  events.append({label: {"state": st.get("state"), "screen": st.get("screen")}})
+              except Exception as e:
+                  events.append({label: {"error": str(e)[:140]}})
+
+          def push_file(path, msg):
+              name = os.path.basename(path)
+              try:
+                  r = subprocess.run(["bash", "-lc",
+            "git config user.email ci@wajo.ai && git config user.name ci && mkdir -p .agentctl && cp " + path + " .agentctl/" + name + " && git add -f .agentctl/" + name + " && (git commit -qm '" + msg + " [skip ci]' || true) && git push origin HEAD:agent-control 2>&1 | tail -2"],
+            capture_output=True, text=True, timeout=120)
+                  events.append({"push": {"file": name, "out": (r.stdout or "")[-200:], "err": (r.stderr or "")[-200:]}})
+              except Exception as e:
+                  events.append({"push": {"error": str(e)[:200]}})
+
+          title = None
+          dl = time.time() + 600
+          while time.time() < dl:
+              try:
+                  st = cmd({"cmd": "state"})
+                  if st.get("screen") == "TitleScreen":
+            title = True
+            break
+              except Exception:
+                  pass
+              time.sleep(5)
+          events.append({"title": bool(title)})
+
+          try:
+              c = cmd({"cmd": "connect", "address": "wss://eagler.carrot-craft.org"})
+              events.append({"connect": c})
+          except Exception as e:
+              events.append({"connect": {"error": str(e)[:200]}})
+          time.sleep(2.5)
+          snap("after_connect")
+          try:
+              st_after = cmd({"cmd": "state"})
+          except Exception as e:
+              st_after = {}
+              events.append({"after_state": {"error": str(e)[:200]}})
+          after_screen = st_after.get("screen") or ""
+          events.append({"after_connect": {"state": st_after.get("state"), "screen": after_screen}})
+          if "ConnectScreen" in after_screen or "DirectJoin" in after_screen:
+              try:
+                  j = cmd({"cmd": "clicktext", "text": "Join Server"})
+                  events.append({"click_join": j})
+              except Exception as e:
+                  events.append({"click_join": {"error": str(e)[:200]}})
+
+          seen = set()
+          joined = False
+          dl = time.time() + 240
+          while time.time() < dl:
+              try:
+                  st = cmd({"cmd": "state"})
+                  key = (str(st.get("state")), str(st.get("screen")))
+                  if key not in seen:
+            seen.add(key)
+            events.append({"t": round(time.time() - (dl - 240), 1), "state": st.get("state"), "screen": st.get("screen")})
+                  if st.get("state") == "world":
+            joined = True
+            break
+              except Exception as e:
+                  events.append({"poll": {"error": str(e)[:140]}})
+                  time.sleep(8)
+              time.sleep(4)
+
+          events.append({"joined_world": joined})
+
+          captcha_seen = False
+          if joined:
+              dl = time.time() + 300
+              while time.time() < dl:
+                  try:
+            g = open("/tmp/join-game.log", errors="replace").read()
+            if ("displayed on the map" in g) or ("being verified" in g.lower()):
+                captcha_seen = True
+                break
+                  except OSError:
+            pass
+                  time.sleep(5)
+          events.append({"captcha_prompted": captcha_seen})
+
+          answered = False
+          answer_text = ""
+          if captcha_seen:
+              time.sleep(20.0)
+              try:
+                  cmd({"cmd": "shot", "path": "/tmp/captcha.png"})
+                  events.append({"shot": "ok"})
+              except Exception as e:
+                  events.append({"shot": {"error": str(e)[:200]}})
+              push_file("/tmp/captcha.png", "captcha")
+              dl = time.time() + 900
+              while time.time() < dl:
+                  try:
+            raw = urllib.request.urlopen(GIST_RAW, timeout=15).read().decode("utf-8", "replace")
+            for line in raw.splitlines():
+                line = line.strip()
+                if line.startswith("carrot:"):
+                    val = line[len("carrot:"):].strip()
+                    if val and val.upper() != "PENDING":
+                        answer_text = "".join(ch for ch in val if ch.isalnum())
+                        break
+            if answer_text:
+                break
+                  except Exception as e:
+            events.append({"gist": {"error": str(e)[:140]}})
+                  time.sleep(15)
+              events.append({"answer": answer_text or "(none)"})
+              if answer_text:
+                  try:
+            cmd({"cmd": "key", "key": "t"})
+            time.sleep(1.5)
+            cmd({"cmd": "type", "text": answer_text})
+            time.sleep(0.5)
+            cmd({"cmd": "key", "key": "enter"})
+            answered = True
+            events.append({"typed": True})
+                  except Exception as e:
+            events.append({"typed": {"error": str(e)[:200]}})
+                  dl = time.time() + 120
+                  while time.time() < dl:
+            time.sleep(10)
+            try:
+                st = cmd({"cmd": "state"})
+                events.append({"t": round(time.time() - (dl - 120), 1), "state": st.get("state"), "screen": st.get("screen"), "disc": st.get("disc")})
+                try:
+                    cmd({"cmd": "shot", "path": "/tmp/after-answer.png"})
+                except Exception:
+                    pass
+                if st.get("screen") == "DisconnectedScreen":
+                    break
+            except Exception as e:
+                events.append({"observe": {"error": str(e)[:140]}})
+
+          out = json.dumps(events, indent=1)
+          print(out, flush=True)
+          chat_lines = []
+          try:
+              g = open("/tmp/join-game.log", errors="replace").read()
+              for ln in g.splitlines():
+                  if "[CHAT]" in ln:
+            chat_lines.append(ln.strip())
+          except OSError:
+              pass
+          print("=== chat lines ===", flush=True)
+          print("\n".join(chat_lines[-25:]), flush=True)
+          print("=== disc dump ===", flush=True)
+          print(open("/tmp/join_disc.txt").read() if os.path.exists("/tmp/join_disc.txt") else "(none)", flush=True)
+          try:
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+                  f.write("## CarrotCraft captcha relay\n\n")
+                  f.write("- joined world: " + str(joined) + "\n\n- captcha prompted: " + str(captcha_seen) + "\n\n- answer: " + (answer_text or "(none)") + "\n\n- answered: " + str(answered) + "\n\n```\n" + out[:2500] + "\n```\n\nChat lines:\n\n```\n" + "\n".join(chat_lines[-25:]) + "\n```\n")
+          except Exception as e:
+              print("summary write failed: " + str(e)[:200], flush=True)
+          if answered:
+              push_file("/tmp/after-answer.png", "after-answer")
+
+          PY
+          printf '[general]\ndrivers = null\n' > /tmp/alsoftrc
+          export ALSOFT_CONF=/tmp/alsoftrc
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export JAVA_TOOL_OPTIONS="-Dincari.agentctl=4242 -Dincari.agentctl.token=/tmp/agentctl.token"
+          pkill -f DesktopMain || true
+          pkill -f 'app-desktop:run' || true
+          for i in $(seq 1 15); do ss -ltn | grep -q ':4242 ' || break; sleep 1; done
+          (env SDL_VIDEO_FORCE_EGL=1 SDL_VIDEO_X11_FORCE_EGL=1 ./gradlew :app-desktop:run -Pincari.username=Fobo > /tmp/join-game.log 2>&1 || true) &
+          python3 /tmp/join_captcha.py
+          echo '--- relay game log tail ---'
+          tail -30 /tmp/join-game.log || true
+          pkill -f DesktopMain || true
+          true
+      - name: Upload captcha shots
+        if: always() && inputs.mode == 'join-captcha'
+        uses: actions/upload-artifact@v4
+        with:
+          name: captcha-shots
+          path: |
+            /tmp/captcha.png
+            /tmp/after-answer.png
+          if-no-files-found: ignore
       - name: Save decompiled tree
         if: always()
         uses: actions/cache/save@v4
