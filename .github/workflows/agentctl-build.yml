@@ -1034,6 +1034,12 @@ jobs:
           answer_text = ""
           if captcha_seen:
               time.sleep(2.0)
+              try:
+                  cmd({"cmd": "shot", "path": "/tmp/captcha.png"})
+                  events.append({"shot": "ok"})
+              except Exception as e:
+                  events.append({"shot": {"error": str(e)[:200]}})
+              push_file("/tmp/captcha.png", "captcha")
               dl = time.time() + 900
               while time.time() < dl:
                   try:
@@ -1076,12 +1082,6 @@ jobs:
                               break
                       except Exception as e:
                           events.append({"observe": {"error": str(e)[:140]}})
-              try:
-                  cmd({"cmd": "shot", "path": "/tmp/captcha.png"})
-                  events.append({"shot": "ok"})
-              except Exception as e:
-                  events.append({"shot": {"error": str(e)[:200]}})
-              push_file("/tmp/captcha.png", "captcha")
 
           out = json.dumps(events, indent=1)
           print(out, flush=True)
