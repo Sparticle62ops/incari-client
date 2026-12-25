@@ -286,14 +286,17 @@ public final class AgentCtlServer {
                     }
                     try {
                         StringBuilder tab = new StringBuilder();
-                        for (Object info : minecraft.getConnection().getOnlinePlayers()) {
-                            if (tab.length() > 0) {
-                                tab.append(',');
-                            }
-                            try {
-                                tab.append(playerName(info));
-                            } catch (Exception e) {
-                                tab.append(info);
+                        var conn = minecraft.getConnection();
+                        if (conn != null) {
+                            for (Object info : conn.getOnlinePlayers()) {
+                                if (tab.length() > 0) {
+                                    tab.append(',');
+                                }
+                                try {
+                                    tab.append(playerName(info));
+                                } catch (Exception e) {
+                                    tab.append(info);
+                                }
                             }
                         }
                         out.put("tab", tab.toString());
