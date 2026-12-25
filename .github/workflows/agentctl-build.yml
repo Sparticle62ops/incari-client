@@ -81,7 +81,7 @@ jobs:
         if: always()
         run: |
           cat > /tmp/dup.gradle <<'GR'
-          tasks.withType(org.gradle.api.tasks.AbstractCopyTask).configureEach { duplicatesStrategy = DuplicatesStrategy.INCLUDE }
+          gradle.rootProject { tasks.withType(org.gradle.api.tasks.AbstractCopyTask).configureEach { it.duplicatesStrategy = org.gradle.api.file.DuplicatesStrategy.INCLUDE } }
           GR
           ./gradlew -I /tmp/dup.gradle :app-desktop:installDist
           mkdir -p /tmp/localrun/app
