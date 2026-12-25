@@ -77,6 +77,36 @@ jobs:
         run: ./incari assets
       - name: Compile app-desktop
         run: ./gradlew :app-desktop:compileJava
+      - name: Package app for local run
+        if: always()
+        run: |
+          ./gradlew :app-desktop:installDist
+          mkdir -p /tmp/localrun/app
+          cp -a app-desktop/build/install/incari-desktop/. /tmp/localrun/app/
+          python3 - <<'PY'
+          import os, shutil
+          mc = [l.split("=", 1)[1].strip() for l in open("incari.properties") if l.startswith("minecraft.version")][0]
+          base = os.path.join("work", "cache", "versions", mc)
+          copied = 0
+          for line in open(os.path.join(base, "natives.txt")):
+              p = line.strip()
+              if p and os.path.isfile(p):
+                  shutil.copy2(p, "/tmp/localrun/app/lib/")
+                  copied += 1
+          print("native jars copied:", copied)
+          PY
+          cp -a work/cache/assets /tmp/localrun/assets
+          cp -a work/cache/versions /tmp/localrun/versions
+          mkdir -p /tmp/localrun/run /tmp/localrun/natives/lwjgl /tmp/localrun/natives/netty
+          tar -C /tmp/localrun -czf /tmp/localrun.tar.gz app assets versions run natives
+          du -sh /tmp/localrun.tar.gz
+      - name: Upload local run bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: localrun
+          path: /tmp/localrun.tar.gz
+          retention-days: 1
       # Smoke launch: the game under Xvfb with software GL, agent control enabled, driven over
       # loopback. Only figures (state, fps, memory) reach the summary; the screenshot and the
       # game itself stay on the runner and are never uploaded.
