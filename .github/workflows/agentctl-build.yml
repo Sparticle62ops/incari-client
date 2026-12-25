@@ -80,7 +80,10 @@ jobs:
       - name: Package app for local run
         if: always()
         run: |
-          ./gradlew :app-desktop:installDist
+          cat > /tmp/dup.gradle <<'GR'
+          tasks.withType(org.gradle.api.tasks.AbstractCopyTask).configureEach { duplicatesStrategy = DuplicatesStrategy.INCLUDE }
+          GR
+          ./gradlew -I /tmp/dup.gradle :app-desktop:installDist
           mkdir -p /tmp/localrun/app
           cp -a app-desktop/build/install/incari-desktop/. /tmp/localrun/app/
           python3 - <<'PY'
