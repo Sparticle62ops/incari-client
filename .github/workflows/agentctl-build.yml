@@ -426,9 +426,12 @@ jobs:
                       if slot_hit >= 0:
                           cmd({"cmd": "key", "key": str(slot_hit + 1)})
                           time.sleep(0.4)
-                          sname = (pstate().get("sel") or "").lower()
-                          if "dirt" in sname:
-                              surv["sel"] = sname[:40]
+                          picked_state = pstate()
+                          surv["sel_raw"] = (picked_state.get("sel") or "")[:40]
+                          surv["sel_slot"] = picked_state.get("slot")
+                          # the slot read proved reliable in swap; sel's item string raced empty
+                          if picked_state.get("slot") == slot_hit + 1 and "dirt" in (picked_state.get("hotbar") or "").lower():
+                              surv["sel"] = "slot%d" % (slot_hit + 1)
                       else:
                           surv["sel"] = "dirt not in hotbar"
                   # climb out of the hole: jump while backing up
@@ -490,7 +493,7 @@ jobs:
                   cmd({"cmd": "key", "key": "1"})
                   time.sleep(0.6)
                   s1 = pstate()
-                  game["swap"] = {"pass": s5.get("slot") == 4 and s1.get("slot") == 0, "slot5": s5.get("slot"), "slot1": s1.get("slot")}
+                  game["swap"] = {"pass": s5.get("slot") == 5 and s1.get("slot") == 1, "slot5": s5.get("slot"), "slot1": s1.get("slot")}
                   # craft gate, pure survival: scan for a tree trunk, punch one log loose,
                   # pick it up, craft planks in the 2x2 grid through the game's own
                   # container-click path, take the result, deposit, hotbar-select it.
