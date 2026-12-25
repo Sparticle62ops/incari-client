@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
@@ -90,8 +91,7 @@ public final class AgentCtlServer {
                 ? gameDirectory.resolve("agentctl.token")
                 : Path.of(tokenProperty);
         Thread.ofPlatform().name("Incari agent control").daemon().start(() -> {
-            try (ServerSocket server = new ServerSocket(
-                    Integer.parseInt(port), 1, InetAddress.getLoopbackAddress())) {
+            try (ServerSocket server = agentCtlSocket(Integer.parseInt(port))) {
                 LOGGER.info("Agent control on 127.0.0.1:{} (token {})", port, tokenFile);
                 Minecraft minecraft = waitForGame();
                 AgentCtlServer agent = new AgentCtlServer(minecraft);
@@ -110,6 +110,28 @@ public final class AgentCtlServer {
                 LOGGER.error("The agent control server stopped", e);
             }
         });
+    }
+
+    /** Binds the loopback control port, retrying while a previous game instance releases it. */
+    private static ServerSocket agentCtlSocket(int port) throws IOException {
+        ServerSocket server = new ServerSocket();
+        server.setReuseAddress(true);
+        IOException last = new IOException("agent control port " + port + " never freed");
+        for (int attempt = 0; attempt < 60; attempt++) {
+            try {
+                server.bind(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 1);
+                return server;
+            } catch (IOException e) {
+                last = e;
+                try {
+                    Thread.sleep(1000);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("interrupted waiting for the agent control port", ie);
+                }
+            }
+        }
+        throw last;
     }
 
     private void serve(Socket socket, Path tokenFile) throws IOException {

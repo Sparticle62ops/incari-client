@@ -379,6 +379,14 @@ jobs:
                       return sum(int(x.rsplit(":", 1)[-1]) for x in (st.get("items") or "").split(",") if x and name in x)
                   surv = {"mined": 0, "picked": "", "sel": "", "place_after": ""}
                   got = 0
+                  # dig the ground under the player, not whatever the aim gate left aimed
+                  for _ in range(10):
+                      cmd({"cmd": "mousemove", "dy": 60})
+                      time.sleep(0.2)
+                      ab = (pstate().get("block") or "").lower()
+                      if "dirt" in ab or "grass" in ab:
+                          surv["dug_aim"] = ab[:40]
+                          break
                   for rnd in range(3):
                       st_now = pstate()
                       got = count_item(st_now, "dirt")
@@ -430,7 +438,11 @@ jobs:
                   cmd({"cmd": "key", "key": "s", "action": "up"})
                   cmd({"cmd": "key", "key": "space", "action": "up"})
                   time.sleep(0.8)
-                  # the aim is still pitched down into the hole from the aim gate; place there
+                  # tilt back up so the place click hits the ground ahead, not the player's own feet
+                  for _ in range(4):
+                      cmd({"cmd": "mousemove", "dy": -25})
+                      time.sleep(0.15)
+                  # place there
                   cmd({"cmd": "mouse", "button": 3, "action": "click"})
                   time.sleep(1.2)
                   placed2 = pstate()
@@ -474,10 +486,10 @@ jobs:
                   game["inventory"] = {"pass": inv_open and inv_closed, "open": inv_open, "closed": inv_closed}
                   cmd({"cmd": "key", "key": "5"})
                   time.sleep(0.6)
-                  s5 = cmd({"cmd": "state"})
+                  s5 = pstate()
                   cmd({"cmd": "key", "key": "1"})
                   time.sleep(0.6)
-                  s1 = cmd({"cmd": "state"})
+                  s1 = pstate()
                   game["swap"] = {"pass": s5.get("slot") == 4 and s1.get("slot") == 0, "slot5": s5.get("slot"), "slot1": s1.get("slot")}
                   # craft gate, pure survival: scan for a tree trunk, punch one log loose,
                   # pick it up, craft planks in the 2x2 grid through the game's own
@@ -676,6 +688,7 @@ jobs:
             else
               echo '--- game log tail ---'
               tail -60 /tmp/game.log || true
+              kill_game
               exit 1
             fi
           fi
@@ -834,6 +847,9 @@ jobs:
           export LIBGL_ALWAYS_SOFTWARE=1
           export JAVA_TOOL_OPTIONS="-Dincari.agentctl=4242 -Dincari.agentctl.token=/tmp/agentctl.token"
           launch_join() {
+            pkill -f DesktopMain || true
+            pkill -f 'app-desktop:run' || true
+            for i in $(seq 1 15); do ss -ltn | grep -q ':4242 ' || break; sleep 1; done
             (env $1 ./gradlew :app-desktop:run -Pincari.username=Fobo > /tmp/join-game.log 2>&1 || true) &
             python3 /tmp/join.py || echo 'join probe ended (diagnostic)'
           }
