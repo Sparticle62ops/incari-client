@@ -280,7 +280,7 @@ public final class AgentCtlServer {
                         out.put("block", "");
                     }
                     try {
-                        out.put("dim", minecraft.level.dimension().location().toString());
+                        out.put("dim", minecraft.level.dimension().toString());
                     } catch (Throwable e) {
                         out.put("dim", "err:" + e);
                     }
@@ -291,8 +291,7 @@ public final class AgentCtlServer {
                                 tab.append(',');
                             }
                             try {
-                                tab.append(((com.mojang.authlib.GameProfile) info.getClass()
-                                        .getMethod("getProfile").invoke(info)).getName());
+                                tab.append(playerName(info));
                             } catch (Exception e) {
                                 tab.append(info);
                             }
@@ -547,7 +546,31 @@ public final class AgentCtlServer {
         };
     }
 
-private String chatTail(Object gui) throws Exception {
+private String playerName(Object info) throws Exception {
+        Object profile = null;
+        for (String name : List.of("getProfile", "profile")) {
+            try {
+                profile = info.getClass().getMethod(name).invoke(info);
+                break;
+            } catch (Exception ignored) {
+                // try the next candidate name
+            }
+        }
+        Object target = profile == null ? info : profile;
+        for (String name : List.of("getName", "name")) {
+            try {
+                Object value = target.getClass().getMethod(name).invoke(target);
+                if (value instanceof String s && !s.isEmpty()) {
+                    return s;
+                }
+            } catch (Exception ignored) {
+                // try the next candidate name
+            }
+        }
+        return String.valueOf(target);
+    }
+
+    private String chatTail(Object gui) throws Exception {
         Object comp = null;
         for (var field : gui.getClass().getDeclaredFields()) {
             if (field.getName().equals("chat")) {
