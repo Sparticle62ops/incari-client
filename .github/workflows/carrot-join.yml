@@ -50,7 +50,8 @@ jobs:
         run: |
           gh api repos/${{ github.repository }}/actions/artifacts/17838121587/zip > art.zip
           unzip -q art.zip -d client
-          ls client | head
+          if [ -f client/localrun.tar.gz ]; then tar xzf client/localrun.tar.gz -C client; fi
+          ls client | head -20
           APPDIR=$(dirname "$(dirname "$(find client -path '*/lib/*' -name '*.jar' | head -50 | xargs -n1 dirname | sort | uniq -c | sort -rn | head -1 | awk '{print $2}')")")
           ASSETSDIR=$(dirname "$(dirname "$(find client -name '36.json' | head -1)")")
           NATDIR=$(dirname "$(find client -type d -name 'lwjgl' | head -1)")
