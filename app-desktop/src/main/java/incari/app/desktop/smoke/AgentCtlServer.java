@@ -279,6 +279,33 @@ public final class AgentCtlServer {
                     } else {
                         out.put("block", "");
                     }
+                    try {
+                        out.put("dim", minecraft.level.dimension().location().toString());
+                    } catch (Throwable e) {
+                        out.put("dim", "err:" + e);
+                    }
+                    try {
+                        StringBuilder tab = new StringBuilder();
+                        for (Object info : minecraft.getConnection().getOnlinePlayers()) {
+                            if (tab.length() > 0) {
+                                tab.append(',');
+                            }
+                            try {
+                                tab.append(((com.mojang.authlib.GameProfile) info.getClass()
+                                        .getMethod("getProfile").invoke(info)).getName());
+                            } catch (Exception e) {
+                                tab.append(info);
+                            }
+                        }
+                        out.put("tab", tab.toString());
+                    } catch (Throwable e) {
+                        out.put("tab", "err:" + e);
+                    }
+                    try {
+                        out.put("chat", chatTail(minecraft.gui));
+                    } catch (Throwable e) {
+                        out.put("chat", "err:" + e);
+                    }
                     out.put("fps", framesPerSecond());
                     out.put("ticks", minecraft.level.getGameTime());
                     double guiScale = -1;
@@ -518,6 +545,57 @@ public final class AgentCtlServer {
             }
             default -> throw new IllegalArgumentException("Unknown command " + name);
         };
+    }
+
+private String chatTail(Object gui) throws Exception {
+        Object comp = null;
+        for (var field : gui.getClass().getDeclaredFields()) {
+            if (field.getName().equals("chat")) {
+                field.setAccessible(true);
+                comp = field.get(gui);
+            }
+        }
+        if (comp == null) {
+            return "";
+        }
+        for (String name : List.of("recentMessages", "chatStrings", "messages", "allMessages", "log")) {
+            try {
+                var field = comp.getClass().getDeclaredField(name);
+                field.setAccessible(true);
+                Object value = field.get(comp);
+                if (value instanceof java.util.List<?> list && !list.isEmpty()) {
+                    StringBuilder tail = new StringBuilder();
+                    for (int i = Math.max(0, list.size() - 10); i < list.size(); i++) {
+                        if (tail.length() > 0) {
+                            tail.append(" || ");
+                        }
+                        tail.append(chatText(list.get(i)));
+                    }
+                    return tail.toString();
+                }
+            } catch (NoSuchFieldException ignored) {
+                // try the next candidate name
+            }
+        }
+        return "";
+    }
+
+    private String chatText(Object entry) {
+        for (String name : List.of("message", "text", "component")) {
+            try {
+                var field = entry.getClass().getDeclaredField(name);
+                field.setAccessible(true);
+                Object value = field.get(entry);
+                if (value instanceof net.minecraft.network.chat.Component component) {
+                    String s = component.getString();
+                    return s.length() > 160 ? s.substring(0, 160) : s;
+                }
+            } catch (Exception ignored) {
+                // try the next candidate name
+            }
+        }
+        String s = String.valueOf(entry);
+        return s.length() > 160 ? s.substring(0, 160) : s;
     }
 
     private static void sleep(long millis) throws IOException {
