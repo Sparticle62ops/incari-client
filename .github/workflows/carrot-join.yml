@@ -1,0 +1,124 @@
+name: carrot-join
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: relay issue number
+        required: true
+        type: string
+      username:
+        description: mc username
+        required: true
+        type: string
+      password:
+        description: mc password
+        required: true
+        type: string
+      minutes:
+        description: minutes in world
+        required: false
+        default: '10'
+      joins:
+        description: max join attempts
+        required: false
+        default: '3'
+
+jobs:
+  join:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: system deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth libgl1 libegl1 mesa-utils unzip x11-utils
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: fetch client
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/17838121587/zip > art.zip
+          unzip -q art.zip -d client
+          ls client | head
+          APPDIR=$(dirname "$(dirname "$(find client -path '*/lib/*' -name '*.jar' | head -50 | xargs -n1 dirname | sort | uniq -c | sort -rn | head -1 | awk '{print $2}')")")
+          ASSETSDIR=$(dirname "$(dirname "$(find client -name '36.json' | head -1)")")
+          NATDIR=$(dirname "$(find client -type d -name 'lwjgl' | head -1)")
+          echo "APPDIR=$APPDIR" >> "$GITHUB_ENV"
+          echo "ASSETSDIR=$ASSETSDIR" >> "$GITHUB_ENV"
+          echo "NATDIR=$NATDIR" >> "$GITHUB_ENV"
+          echo "app=$APPDIR assets=$ASSETSDIR nat=$NATDIR"
+
+      - name: launch client
+        run: |
+          python3 -c "import secrets; print(secrets.token_hex(16))" > agentctl.token
+          chmod 600 agentctl.token
+          mkdir -p run
+          printf '[general]\ndrivers = null\n' > alsoftrc
+          Xvfb :99 -screen 0 1280x800x24 &
+          sleep 3
+          export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEO_FORCE_EGL=1 SDL_VIDEO_X11_FORCE_EGL=1 ALSOFT_CONF=$PWD/alsoftrc
+          java -Xms512m -Xmx1400m --enable-native-access=ALL-UNNAMED \
+            --add-exports java.base/jdk.internal.misc=ALL-UNNAMED \
+            -Dorg.lwjgl.system.SharedLibraryExtractPath=$NATDIR/lwjgl \
+            -Dio.netty.native.workdir=$NATDIR/netty \
+            -Dminecraft.launcher.brand=incari-dev \
+            -Dincari.agentctl=4242 -Dincari.agentctl.token=$PWD/agentctl.token \
+            -cp "$APPDIR/lib/*" incari.app.desktop.DesktopMain \
+            --version 26.4 --versionType incari-dev \
+            --gameDir $PWD/run --assetsDir $ASSETSDIR --assetIndex 36 \
+            --accessToken 0 --username ${{ inputs.username }} \
+            > client.log 2>&1 &
+          sleep 25
+          tail -5 client.log || true
+
+      - name: bridge wait
+        run: |
+          python3 - <<'PY'
+          import socket, time
+          tok = open('agentctl.token').read().strip()
+          ok = False
+          for i in range(90):
+              try:
+                  s = socket.create_connection(('127.0.0.1', 4242), timeout=3)
+                  s.sendall(('auth ' + tok + '\n').encode()); time.sleep(0.2)
+                  r = s.recv(4096).decode(); s.close()
+                  print('bridge auth', r[:80], flush=True)
+                  if 'authed' in r:
+                      ok = True; break
+              except Exception as e:
+                  print('bridge wait', repr(e)[:60], flush=True)
+              time.sleep(2)
+          if not ok:
+              raise SystemExit('bridge never came up')
+          PY
+
+      - name: join + captcha relay
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUM: ${{ inputs.issue }}
+          MCPW: ${{ inputs.password }}
+          STAY_MINUTES: ${{ inputs.minutes }}
+          MAX_JOINS: ${{ inputs.joins }}
+        run: |
+          python3 ci/ci_driver.py
+          echo "RESULT=$(cat driver_result.txt 2>/dev/null || echo none)" >> "$GITHUB_ENV"
+
+      - name: report
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue comment ${{ inputs.issue }} --body "CIJOIN RESULT ${RESULT:-none} (run ${{ github.run_id }})" || true
+          echo "--- client log tail:"
+          tail -20 client.log 2>/dev/null || true
