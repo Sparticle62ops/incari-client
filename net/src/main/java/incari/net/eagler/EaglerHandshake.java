@@ -430,9 +430,26 @@ public final class EaglerHandshake extends ChannelDuplexHandler {
     }
 
     private void flushHeld(ChannelHandlerContext ctx) {
-        while (!held.isEmpty() && state == State.PLAY) {
-            ctx.fireChannelRead(held.remove());
+        // One packet per event-loop task, never a synchronous burst: the game reconfigures its
+        // codec between configuration and play as it takes these, and a packet answered
+        // mid-swap hits an encoder with no outbound protocol (the join to CarrotCraft died on
+        // the first keep-alive's answer, Dec 24, before the world loaded).
+        if (held.isEmpty() || state != State.PLAY) {
+            return;
         }
+        ctx.executor().execute(() -> deliverHeld(ctx));
+    }
+
+    private void deliverHeld(ChannelHandlerContext ctx) {
+        if (state != State.PLAY) {
+            return;
+        }
+        ByteBuf buffer = held.poll();
+        if (buffer == null) {
+            return;
+        }
+        ctx.fireChannelRead(buffer);
+        flushHeld(ctx);
     }
 
     private void releaseHeld() {
