@@ -60,6 +60,14 @@ jobs:
           echo "NATDIR=$NATDIR" >> "$GITHUB_ENV"
           echo "app=$APPDIR assets=$ASSETSDIR nat=$NATDIR"
 
+      - name: stash client
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: localrun
+          path: client/localrun.tar.gz
+          retention-days: 90
+
       - name: launch client
         run: |
           python3 -c "import secrets; print(secrets.token_hex(16))" > agentctl.token
