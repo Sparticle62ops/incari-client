@@ -112,8 +112,7 @@ public final class ServerVersions {
      * last joined, else off.
      */
     public static int redirectChoice() {
-        ServerConnections.Join join = ServerConnections.lastJoin();
-        return join != null && usesVia(join.server()) ? AUTO : OFF;
+        return AUTO; // the re-dial must look like a normal join, not a version-pinned one
     }
 
     /**

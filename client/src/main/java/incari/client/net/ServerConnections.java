@@ -442,7 +442,7 @@ public final class ServerConnections {
 
     private static EaglerLogin eaglerLogin(String server, int protocol, boolean joining) {
         Minecraft minecraft = Minecraft.getInstance();
-        int capabilities = EaglerLogin.COOKIE | EaglerLogin.REDIRECT; // carrot redirect-cycles joins; drop voice + pause menu
+        int capabilities = EaglerLogin.COOKIE | EaglerLogin.REDIRECT | EaglerLogin.PAUSE_MENU | EaglerLogin.VOICE; // full caps: only shape carrot has ever completed the post-captcha move for
         byte[] cookie =
                 joining ? EaglerCookies.get(minecraft.gameDirectory.toPath()).cookie(server) : null;
         return new EaglerLogin(
