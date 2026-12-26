@@ -442,17 +442,14 @@ public final class ServerConnections {
 
     private static EaglerLogin eaglerLogin(String server, int protocol, boolean joining) {
         Minecraft minecraft = Minecraft.getInstance();
-        int capabilities = EaglerLogin.COOKIE | EaglerLogin.REDIRECT | EaglerLogin.PAUSE_MENU;
-        if (joining && EaglerVoice.supported()) {
-            capabilities |= EaglerLogin.VOICE;
-        }
+        int capabilities = 0; // act like a plain browser client: ask for no optional features
         byte[] cookie =
                 joining ? EaglerCookies.get(minecraft.gameDirectory.toPath()).cookie(server) : null;
         return new EaglerLogin(
                 minecraft.getUser().getName(),
                 protocol,
-                "Incari",
-                SharedConstants.getCurrentVersion().name(),
+                "eaglercraft",
+                "1.8",
                 "",
                 OwnSkin.load(minecraft.gameDirectory.toPath()).profileData(),
                 joining ? EaglerAuth.password(server) : null,
