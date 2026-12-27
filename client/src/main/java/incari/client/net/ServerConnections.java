@@ -440,12 +440,10 @@ public final class ServerConnections {
 
     private static EaglerLogin eaglerLogin(String server, int protocol, boolean joining) {
         Minecraft minecraft = Minecraft.getInstance();
-        // Match the old raw bot exactly: advertise ZERO capabilities. Carrot fired a
-        // SERVER_REDIRECT at the full-caps client the moment the captcha was accepted and
-        // then cut every session ~60s in; the zero-cap bot never got redirected and stayed
-        // connected. A no-REDIRECT-but-other-caps client was cut during verification, so
-        // go all the way to zero like the bot that worked.
-        int capabilities = 0;
+        // No REDIRECT advertised: honoring carrot's SERVER_REDIRECT costs the live connection
+        // (carrot closes it and the client re-dials fresh). Staying on the original connection
+        // like the old raw bot instead.
+        int capabilities = EaglerLogin.COOKIE | EaglerLogin.PAUSE_MENU | EaglerLogin.VOICE;
         byte[] cookie =
                 joining ? EaglerCookies.get(minecraft.gameDirectory.toPath()).cookie(server) : null;
         return new EaglerLogin(
