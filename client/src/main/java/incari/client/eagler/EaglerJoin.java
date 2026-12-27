@@ -61,14 +61,7 @@ public final class EaglerJoin implements EaglerSession {
             case EaglerMessages.S_SET_COOKIE -> setCookie(body);
             case EaglerMessages.S_REDIRECT -> {
                 String raddr = EaglerMessages.readShortAscii(body);
-                com.mojang.logging.LogUtils.getLogger().warn("S_REDIRECT received, address={}", raddr);
-                Thread rt = new Thread(() -> {
-                    try { Thread.sleep(60_000L); } catch (InterruptedException ignored) {}
-                    com.mojang.logging.LogUtils.getLogger().warn("following redirect after 60s delay, address={}", raddr);
-                    ServerRedirects.redirect(raddr);
-                }, "redirect-follow");
-                rt.setDaemon(true);
-                rt.start();
+                com.mojang.logging.LogUtils.getLogger().warn("S_REDIRECT received, not honoring it: staying on the original connection, address={}", raddr);
             }
             case EaglerMessages.S_CUSTOMIZE_PAUSE_MENU -> ServerPauseMenu.received(EaglerPauseMenu.read(body));
             case EaglerMessages.S_VOICE_ALLOWED,
