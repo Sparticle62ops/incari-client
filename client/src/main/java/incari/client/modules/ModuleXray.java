@@ -3,6 +3,7 @@ package incari.client.modules;
 import incari.client.render.mesher.Meshing;
 import incari.framework.game.Xray;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -49,15 +50,14 @@ final class ModuleXray {
         }
         if (xray.chests()) {
             Block[] chests = {
-                    Blocks.CHEST, Blocks.TRAPPED_CHEST, Blocks.ENDER_CHEST, Blocks.BARREL,
-                    Blocks.SHULKER_BOX, Blocks.WHITE_SHULKER_BOX, Blocks.ORANGE_SHULKER_BOX,
-                    Blocks.MAGENTA_SHULKER_BOX, Blocks.LIGHT_BLUE_SHULKER_BOX, Blocks.YELLOW_SHULKER_BOX,
-                    Blocks.LIME_SHULKER_BOX, Blocks.PINK_SHULKER_BOX, Blocks.GRAY_SHULKER_BOX,
-                    Blocks.LIGHT_GRAY_SHULKER_BOX, Blocks.CYAN_SHULKER_BOX, Blocks.PURPLE_SHULKER_BOX,
-                    Blocks.BLUE_SHULKER_BOX, Blocks.BROWN_SHULKER_BOX, Blocks.GREEN_SHULKER_BOX,
-                    Blocks.RED_SHULKER_BOX, Blocks.BLACK_SHULKER_BOX};
+                    Blocks.CHEST, Blocks.TRAPPED_CHEST, Blocks.ENDER_CHEST, Blocks.BARREL};
             for (Block chest : chests) {
                 visible.add(chest);
+            }
+            for (Block block : BuiltInRegistries.BLOCK) {
+                if (BuiltInRegistries.BLOCK.getKey(block).getPath().endsWith("shulker_box")) {
+                    visible.add(block);
+                }
             }
         }
         if (xray.spawners()) {

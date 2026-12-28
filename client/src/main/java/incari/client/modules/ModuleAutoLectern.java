@@ -11,12 +11,12 @@ import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.item.EnchantedBookItem;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -39,7 +39,7 @@ import java.util.List;
  * them to the module as {@link Trades}. Every packet the cycle sends is one the game sends for a
  * player doing the same things by hand.
  */
-final class ModuleAutoLectern {
+public final class ModuleAutoLectern {
 
     /** The cycle's steps. */
     private enum State {
@@ -184,8 +184,8 @@ final class ModuleAutoLectern {
             String label = sell.getHoverName().getString();
             String id = "";
             int level = 0;
-            if (sell.getItem() instanceof EnchantedBookItem) {
-                ItemEnchantments enchants = EnchantedBookItem.getEnchantments(sell);
+            ItemEnchantments enchants = sell.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+            if (!enchants.keySet().isEmpty()) {
                 for (Holder<Enchantment> enchant : enchants.keySet()) {
                     level = enchants.getLevel(enchant);
                     id = BuiltInRegistries.ENCHANTMENT.getKey(enchant.value()).toString();
