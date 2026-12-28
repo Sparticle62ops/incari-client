@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   build:
-    if: inputs.mode != 'live-session'
+    if: inputs.mode != 'live-session' && inputs.mode != 'windows'
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -1285,3 +1285,79 @@ jobs:
               break
             fi
           done
+
+
+  build-windows:
+    if: inputs.mode != 'live-session'
+    permissions:
+      contents: read
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Restore decompiled tree
+        uses: actions/cache/restore@v4
+        with:
+          path: work/decompiled
+          key: decompiled-26.4-${{ hashFiles('incari.properties') }}
+      - name: Cache gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-deps-
+      - name: Fresh clone to patched tree
+        run: |
+          for attempt in 1 2 3; do
+            if sh ./incari setup; then break; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            echo "setup attempt $attempt failed (429 backoff), sleeping 180s"
+            sleep 180
+          done
+      - name: Asset index
+        run: sh ./incari assets
+      - name: Compile app-desktop
+        run: sh ./gradlew :app-desktop:compileJava
+      - name: Package app for local run
+        if: always()
+        run: |
+          cat > /tmp/dup.gradle <<'GR'
+          gradle.rootProject { tasks.withType(org.gradle.api.tasks.AbstractCopyTask).configureEach { it.duplicatesStrategy = org.gradle.api.file.DuplicatesStrategy.INCLUDE } }
+          GR
+          sh ./gradlew -I /tmp/dup.gradle :app-desktop:installDist
+          mkdir -p /tmp/localrun/app /tmp/localrun/run /tmp/localrun/natives/lwjgl /tmp/localrun/natives/netty
+          cp -a app-desktop/build/install/incari-desktop/. /tmp/localrun/app/
+          python - <<'PY'
+          import os, shutil
+          mc = [l.split("=", 1)[1].strip() for l in open("incari.properties") if l.startswith("minecraft.version")][0]
+          base = os.path.join("work", "cache", "versions", mc)
+          copied = 0
+          for line in open(os.path.join(base, "natives.txt")):
+              p = line.strip()
+              if p and os.path.isfile(p):
+                  shutil.copy2(p, os.path.join("/tmp/localrun/app/lib", os.path.basename(p)))
+                  copied += 1
+          print("native jars copied:", copied)
+          PY
+          cp -a work/cache/assets /tmp/localrun/assets
+          cp -a work/cache/versions /tmp/localrun/versions
+          python -c "import shutil; shutil.make_archive('/tmp/localrun-windows', 'zip', '/tmp/localrun')"
+          du -sh /tmp/localrun-windows.zip
+      - name: Upload local run bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: localrun-windows
+          path: /tmp/localrun-windows.zip
+          retention-days: 1
