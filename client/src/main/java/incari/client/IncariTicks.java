@@ -5,6 +5,7 @@ import incari.client.eagler.EaglerVoice;
 import incari.client.legacy.LegacyRules;
 import incari.client.look.Looks;
 import incari.client.modules.IncariModules;
+import incari.client.modules.ModuleAutoLectern;
 import incari.client.net.ServerConnections;
 import incari.client.online.IncariOnline;
 import incari.client.profiler.Profiling;
@@ -45,6 +46,8 @@ public final class IncariTicks {
         IncariOnline.tick(minecraft);
         // Cosmetics read the service's emotes and what Incari players wear (ADR 0061).
         Cosmetics.tick(minecraft);
+        // The Auto Lectern cycle: dig, place, read, match.
+        ModuleAutoLectern.tick(minecraft);
         IncariModules.tick(minecraft);
         // After the modules: their keys may have paused or jumped the replay being watched (ADR 0078).
         incari.client.replay.Replays.tick(minecraft);

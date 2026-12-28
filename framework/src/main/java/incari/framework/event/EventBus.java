@@ -180,6 +180,18 @@ public final class EventBus {
         }
     }
 
+    /** Fires {@link Events#TRADES}. */
+    public void fireTrades(Trades trades) {
+        Object[] list = lists[Events.TRADES.index];
+        for (int i = 0; i < list.length; i += 2) {
+            try {
+                ((TradesListener) list[i + 1]).onTrades(trades);
+            } catch (RuntimeException e) {
+                failures.failed(list[i], Events.TRADES, e);
+            }
+        }
+    }
+
     /** Fires {@link Events#ATTACK}. */
     public void fireAttack(double reach) {
         Object[] list = lists[Events.ATTACK.index];

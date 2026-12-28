@@ -100,7 +100,13 @@ public final class Events {
      */
     public static final Channel<SlotSweepListener> SLOT_SWEEP = new Channel<>(16, "slot-sweep");
 
-    static final int COUNT = 17;
+    /**
+     * When a trade screen's offers arrive or change (Auto Lectern matches its goal against them).
+     * Game thread, as the screen's offers are read.
+     */
+    public static final Channel<TradesListener> TRADES = new Channel<>(17, "trades");
+
+    static final int COUNT = 18;
 
     private Events() {}
 }

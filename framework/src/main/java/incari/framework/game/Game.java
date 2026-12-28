@@ -152,6 +152,14 @@ public interface Game {
         public void overrideXray(@Nullable Xray xray) {}
 
         @Override
+        public @Nullable TargetBlock targetBlock() {
+            return null;
+        }
+
+        @Override
+        public void cycleLectern(@Nullable LecternJob job) {}
+
+        @Override
         public void predictBreaks(boolean crystals, boolean anchors) {}
 
         @Override
@@ -332,6 +340,19 @@ public interface Game {
      * with. Server-side nothing changes. Null draws the world whole again. Held until changed.
      */
     void overrideXray(@Nullable Xray xray);
+
+    /**
+     * The block under the player's crosshair, or null when nothing block-shaped is in reach.
+     */
+    @Nullable TargetBlock targetBlock();
+
+    /**
+     * Breaks the lectern at {@code job} and places it back, round after round, reading the trades
+     * of the villager beside it as {@link incari.framework.event.Events#TRADES} each round. The
+     * client works alone: only the game's own digging, placing and trading. Null stops. Held until
+     * changed.
+     */
+    void cycleLectern(@Nullable LecternJob job);
 
     /**
      * Takes away an end crystal the player hits ({@code crystals}), and a charged respawn anchor the

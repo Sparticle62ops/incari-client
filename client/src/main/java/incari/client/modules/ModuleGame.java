@@ -14,6 +14,8 @@ import incari.framework.game.Hitboxes;
 import incari.framework.game.ItemView;
 import incari.framework.game.NoRender;
 import incari.framework.game.Xray;
+import incari.framework.game.LecternJob;
+import incari.framework.game.TargetBlock;
 import incari.framework.game.Perspective;
 import incari.framework.game.PlayerView;
 import incari.framework.game.ThemeColors;
@@ -346,6 +348,16 @@ final class ModuleGame implements Game {
     @Override
     public void overrideXray(@Nullable Xray xray) {
         ModuleXray.hold(xray);
+    }
+
+    @Override
+    public @Nullable TargetBlock targetBlock() {
+        return ModuleAutoLectern.targetBlock();
+    }
+
+    @Override
+    public void cycleLectern(@Nullable LecternJob job) {
+        ModuleAutoLectern.hold(job);
     }
 
     @Override

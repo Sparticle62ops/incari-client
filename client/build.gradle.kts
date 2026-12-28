@@ -159,6 +159,7 @@ dependencies {
     api(project(":online"))
     implementation(project(":features:togglesprint"))
     implementation(project(":features:xray"))
+    implementation(project(":features:autolectern"))
     implementation(project(":features:lowfire"))
     implementation(project(":features:nohurtcam"))
     implementation(project(":features:clearchat"))

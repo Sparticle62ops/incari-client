@@ -10,6 +10,7 @@ Rust build has it (ADR 0068, 0069): its settings and HUD are the Rust client's o
 | --- | --- | --- | --- |
 | [1.7 Animations](oldanimations/README.md) | Visual | 1.7's block-hit swing and first-person poses | Ported |
 | [Armor & Potion View](armorpotionview/README.md) | HUD | Armor durability and active effects | Ported |
+| [Auto Lectern](autolectern/README.md) | Utility | Cycles a librarian's trades until it offers the book you want | Not yet |
 | [Block Outline](blockoutline/README.md) | Visual | Your own block outline colour and width | Ported |
 | [Clear Chat](clearchat/README.md) | HUD | No dark box behind chat | Ported |
 | [Cooldown Indicator](cooldownindicator/README.md) | Combat | Attack cooldown as a bar, ring or percentage | Ported |
@@ -47,7 +48,7 @@ Rust build has it (ADR 0068, 0069): its settings and HUD are the Rust client's o
 | [Toggle Sprint](togglesprint/README.md) | Movement | Latch sprint and sneak | Ported |
 | [Waypoints](waypoints/README.md) | Utility | Marked places over the world | Ported |
 | [Weather Changer](weatherchanger/README.md) | Visual | Your own weather and time of day | Ported |
-| [X-Ray](xray/README.md) | Visual | The world see-through to what you name: ores, lava, chests | Ported |
+| [X-Ray](xray/README.md) | Visual | The world see-through to what you name: ores, lava, chests | Not yet |
 | [Zoom](zoom/README.md) | Visual | Hold C to zoom in, as OptiFine's | Ported |
 
 Test one module with `./gradlew :features:<name>:check`.
