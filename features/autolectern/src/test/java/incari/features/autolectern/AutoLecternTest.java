@@ -13,7 +13,7 @@ class AutoLecternTest {
 
     @Test
     void defaultsMatchAnyBookAtFortyEmeralds() {
-        assertThat(module.book.get()).isEqualTo("Any");
+        assertThat(module.book.get()).isEqualTo(AutoLecternModule.Book.ANY);
         assertThat(module.level.get()).isZero();
         assertThat(module.price.get()).isEqualTo(40);
         assertThat(module.wait.get()).isEqualTo(100);
