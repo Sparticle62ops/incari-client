@@ -655,10 +655,10 @@ public final class SmokeTest {
         });
     }
 
-    /** A flat preset world: fixed ground at spawn, no biome or terrain surprises on a runner. */
+    /** A world for the agentctl smoke: its probes are read-only and spawn-agnostic, so terrain shape doesn't matter. */
     private void newFlatWorld() {
         onGameThread(() -> {
-            String name = "incari-flat-" + System.currentTimeMillis();
+            String name = "incari-agentctl-" + System.currentTimeMillis();
             LevelSettings settings = new LevelSettings(
                     name,
                     GameType.SURVIVAL,
@@ -671,14 +671,14 @@ public final class SmokeTest {
                             name,
                             settings,
                             new WorldOptions(SEED, true, false),
-                            WorldPresets::createFlatWorldDimensions,
+                            WorldPresets::createNormalWorldDimensions,
                             new TitleScreen());
             return null;
         });
     }
 
     /**
-     * The CI smoke path: a flat world loaded, then the game parked in world so the agentctl
+     * The CI smoke path: a world loaded, then the game parked in world so the agentctl
      * bridge can be probed from outside. The assertions the workflow makes are the bridge's
      * auth and its player op; nothing here walks, breaks or depends on where the player spawns.
      */
@@ -686,7 +686,7 @@ public final class SmokeTest {
         waitForTitle();
         newFlatWorld();
         boolean loaded = waitUntil(Duration.ofMinutes(3), () -> inWorld() && player().tickCount > 60);
-        report.check("agentctl: flat world", loaded, loaded ? "flat world loaded" : stateDescription());
+        report.check("agentctl: world", loaded, loaded ? "world loaded" : stateDescription());
         if (!loaded) {
             screenshot("fail-agentctl-world");
             return;
