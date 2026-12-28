@@ -13,7 +13,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Holder;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -27,6 +26,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -86,7 +86,7 @@ public final class ModuleAutoLectern {
     }
 
     /** Hook ({@code IncariTicks.tick}, game thread): the cycle's step for this tick. */
-    static void tick(Minecraft minecraft) {
+    public static void tick(Minecraft minecraft) {
         LecternJob current = job;
         State step = state;
         BlockPos at = pos;
@@ -154,13 +154,13 @@ public final class ModuleAutoLectern {
                     }
                 } else {
                     reading = villager.getId();
-                    mode.interact(player, villager, InteractionHand.MAIN_HAND);
+                    mode.interact(player, villager, new EntityHitResult(villager), InteractionHand.MAIN_HAND);
                     state = State.SCREEN;
                     timer = 0;
                 }
             }
             case SCREEN -> {
-                if (minecraft.screen instanceof MerchantScreen screen) {
+                if (minecraft.gui.screen() instanceof MerchantScreen screen) {
                     read(minecraft, screen);
                 } else if (++timer > 100) {
                     if (++tries > 3) {
@@ -188,8 +188,8 @@ public final class ModuleAutoLectern {
             if (!enchants.keySet().isEmpty()) {
                 for (Holder<Enchantment> enchant : enchants.keySet()) {
                     level = enchants.getLevel(enchant);
-                    id = BuiltInRegistries.ENCHANTMENT.getKey(enchant.value()).toString();
-                    label = enchant.value().getFullname(level).getString();
+                    id = enchant.unwrapKey().map(k -> k.location().toString()).orElse("");
+                    label = Enchantment.getFullname(enchant, level).getString();
                 }
             }
             list.add(new Trades.TradeOffer(label, id, price, level));
@@ -226,7 +226,10 @@ public final class ModuleAutoLectern {
     /** Stops the cycle and says why. */
     private static void stop(Minecraft minecraft, String reason) {
         halt();
-        minecraft.gui.getChat().addMessage(Component.literal("[Auto Lectern] " + reason));
+        LocalPlayer messenger = minecraft.player;
+        if (messenger != null) {
+            messenger.sendSystemMessage(Component.literal("[Auto Lectern] " + reason));
+        }
     }
 
     /** Stops the cycle quietly: the dig's hand off the block, the trade screen closed. */
@@ -240,7 +243,7 @@ public final class ModuleAutoLectern {
         }
         digging = false;
         LocalPlayer player = minecraft.player;
-        if (player != null && minecraft.screen instanceof MerchantScreen) {
+        if (player != null && minecraft.gui.screen() instanceof MerchantScreen) {
             player.closeContainer();
         }
     }

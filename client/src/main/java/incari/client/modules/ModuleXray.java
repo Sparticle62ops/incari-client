@@ -76,7 +76,7 @@ final class ModuleXray {
                 try {
                     levelRenderer.getClass().getMethod(name).invoke(levelRenderer);
                     return;
-                } catch (NoSuchMethodException ignored) {
+                } catch (ReflectiveOperationException ignored) {
                     // the next candidate
                 }
             }
