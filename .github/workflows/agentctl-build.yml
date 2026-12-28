@@ -182,6 +182,39 @@ jobs:
               rtt.setdefault(obj.get("cmd", "?"), []).append(round((time.time() - t0) * 1000, 1))
               return r
 
+          if os.environ.get("AGENTCTL_SMOKE") == "1":
+              dl = time.time() + 480
+              player = None
+              while time.time() < dl:
+                  if not busy():
+                      sys.stderr.write("game/gradle process gone\n" + log_tail())
+                      sys.exit(2)
+                  try:
+                      player = cmd({"cmd": "player"})
+                      if player.get("ok") and player.get("inWorld"):
+                          break
+                  except Exception:
+                      player = None
+                  time.sleep(10)
+              if player is None or not (player.get("ok") and player.get("inWorld")):
+                  sys.stderr.write("player op never showed in world\n" + log_tail())
+                  sys.exit(2)
+              if not player.get("hp", 0) > 0:
+                  sys.stderr.write("player hp not positive: %s\n%s" % (json.dumps(player)[:400], log_tail()))
+                  sys.exit(2)
+              print("SMOKE_PLAYER", json.dumps(player)[:900], flush=True)
+              for name in ("ents", "blocks", "inv"):
+                  try:
+                      r = cmd({"cmd": name})
+                  except Exception as e:
+                      sys.stderr.write("%s op failed: %s\n%s" % (name, e, log_tail()))
+                      sys.exit(2)
+                  if not r.get("ok"):
+                      sys.stderr.write("%s op not ok: %s\n%s" % (name, json.dumps(r)[:400], log_tail()))
+                      sys.exit(2)
+                  print("SMOKE_OP", name, json.dumps(r)[:600], flush=True)
+              print("AGENTCTL_SMOKE_PASS", json.dumps(rtt)[:400], flush=True)
+              sys.exit(0)
           state = None
           tries = 0
           dl = time.time() + 420
@@ -699,7 +732,8 @@ jobs:
           printf '[general]\ndrivers = null\n' > /tmp/alsoftrc
           export ALSOFT_CONF=/tmp/alsoftrc
           export LIBGL_ALWAYS_SOFTWARE=1
-          export JAVA_TOOL_OPTIONS="-Dincari.agentctl=4242 -Dincari.agentctl.token=/tmp/agentctl.token"
+          export JAVA_TOOL_OPTIONS="-Dincari.agentctl=4242 -Dincari.agentctl.token=/tmp/agentctl.token -Dincari.smoke=agentctl"
+          export AGENTCTL_SMOKE=1
           launch_and_probe() {
             (env $1 ./gradlew :app-desktop:run -Pincari.username=AgentSmoke > /tmp/game.log 2>&1 || true) &
             python3 /tmp/probe.py

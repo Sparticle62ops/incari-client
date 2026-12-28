@@ -184,6 +184,8 @@ public final class SmokeTest {
                 cosmeticsScenario();
             } else if (mode.equals("mesher")) {
                 mesherScenario();
+            } else if (mode.equals("agentctl")) {
+                agentctlScenario();
             } else if (mode.startsWith("online:")) {
                 String rest = mode.substring("online:".length());
                 int colon = rest.indexOf(':');
@@ -651,6 +653,46 @@ public final class SmokeTest {
                             new TitleScreen());
             return null;
         });
+    }
+
+    /** A flat preset world: fixed ground at spawn, no biome or terrain surprises on a runner. */
+    private void newFlatWorld() {
+        onGameThread(() -> {
+            String name = "incari-flat-" + System.currentTimeMillis();
+            LevelSettings settings = new LevelSettings(
+                    name,
+                    GameType.SURVIVAL,
+                    new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false),
+                    true,
+                    WorldDataConfiguration.DEFAULT);
+            minecraft
+                    .createWorldOpenFlows()
+                    .createFreshLevel(
+                            name,
+                            settings,
+                            new WorldOptions(SEED, true, false),
+                            WorldPresets::createFlatWorldDimensions,
+                            new TitleScreen());
+            return null;
+        });
+    }
+
+    /**
+     * The CI smoke path: a flat world loaded, then the game parked in world so the agentctl
+     * bridge can be probed from outside. The assertions the workflow makes are the bridge's
+     * auth and its player op; nothing here walks, breaks or depends on where the player spawns.
+     */
+    private void agentctlScenario() throws Exception {
+        waitForTitle();
+        newFlatWorld();
+        boolean loaded = waitUntil(Duration.ofMinutes(3), () -> inWorld() && player().tickCount > 60);
+        report.check("agentctl: flat world", loaded, loaded ? "flat world loaded" : stateDescription());
+        if (!loaded) {
+            screenshot("fail-agentctl-world");
+            return;
+        }
+        // Park in world until the smoke watchdog ends the run; the probe drives the bridge meanwhile.
+        waitUntil(Duration.ofMinutes(9), () -> false);
     }
 
     /**

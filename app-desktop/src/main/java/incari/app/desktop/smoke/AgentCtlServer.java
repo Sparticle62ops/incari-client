@@ -342,6 +342,121 @@ public final class AgentCtlServer {
                         hotbar.append(i).append(':').append(inv.getItem(i).isEmpty() ? "" : inv.getItem(i).getItem());
                     }
                     out.put("hotbar", hotbar.toString());
+                    try {
+                        var vehicle = minecraft.player.getVehicle();
+                        out.put("riding", vehicle != null);
+                        if (vehicle != null) {
+                            out.put("mount", entityName(vehicle));
+                        }
+                    } catch (Throwable e) {
+                        out.put("riding", "err:" + e);
+                    }
+                    try {
+                        long dayTime = minecraft.level.getDayTime();
+                        out.put("time", dayTime);
+                        out.put("daytime", dayTime % 24000L);
+                    } catch (Throwable e) {
+                        out.put("time", -1L);
+                    }
+                    return out;
+                });
+                yield reply(live);
+            }
+            case "ents" -> {
+                Map<String, Object> live = onGameThread(() -> {
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    List<Map<String, Object>> found = new ArrayList<>();
+                    if (minecraft.level != null && minecraft.player != null) {
+                        int limit = (int) Math.max(1, Math.min(60, Json.num(command, "limit", 40)));
+                        double px = minecraft.player.getX();
+                        double py = minecraft.player.getY();
+                        double pz = minecraft.player.getZ();
+                        for (var entity : minecraft.level.entitiesForRendering()) {
+                            if (entity == minecraft.player || found.size() >= limit) {
+                                continue;
+                            }
+                            Map<String, Object> row = new LinkedHashMap<>();
+                            row.put("id", entity.getId());
+                            row.put("name", entityName(entity));
+                            double dx = entity.getX() - px;
+                            double dy = entity.getY() - py;
+                            double dz = entity.getZ() - pz;
+                            row.put("dx", r2(dx));
+                            row.put("dy", r2(dy));
+                            row.put("dz", r2(dz));
+                            row.put("dist", r2(Math.sqrt(dx * dx + dy * dy + dz * dz)));
+                            if (entity instanceof net.minecraft.world.entity.LivingEntity living) {
+                                row.put("hp", r2(living.getHealth()));
+                            }
+                            found.add(row);
+                        }
+                    }
+                    out.put("ents", found);
+                    return out;
+                });
+                yield reply(live);
+            }
+            case "blocks" -> {
+                Map<String, Object> live = onGameThread(() -> {
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    List<Map<String, Object>> found = new ArrayList<>();
+                    if (minecraft.level != null && minecraft.player != null) {
+                        int radius = (int) Math.max(1, Math.min(4, Json.num(command, "r", 3)));
+                        int bx = (int) Math.floor(minecraft.player.getX());
+                        int by = (int) Math.floor(minecraft.player.getY());
+                        int bz = (int) Math.floor(minecraft.player.getZ());
+                        for (int dy = -radius; dy <= radius; dy++) {
+                            for (int ddx = -radius; ddx <= radius; ddx++) {
+                                for (int ddz = -radius; ddz <= radius; ddz++) {
+                                    var pos = new net.minecraft.core.BlockPos(bx + ddx, by + dy, bz + ddz);
+                                    var state = minecraft.level.getBlockState(pos);
+                                    if (state.isAir()) {
+                                        continue;
+                                    }
+                                    Map<String, Object> row = new LinkedHashMap<>();
+                                    row.put("x", bx + ddx);
+                                    row.put("y", by + dy);
+                                    row.put("z", bz + ddz);
+                                    row.put("dx", ddx);
+                                    row.put("dy", dy);
+                                    row.put("dz", ddz);
+                                    row.put("name", blockId(state));
+                                    found.add(row);
+                                }
+                            }
+                        }
+                    }
+                    out.put("blocks", found);
+                    return out;
+                });
+                yield reply(live);
+            }
+            case "inv" -> {
+                Map<String, Object> live = onGameThread(() -> {
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    List<Map<String, Object>> slots = new ArrayList<>();
+                    if (minecraft.player != null && minecraft.level != null) {
+                        var inv = minecraft.player.getInventory();
+                        for (int i = 0; i < inv.getContainerSize(); i++) {
+                            var stack = inv.getItem(i);
+                            Map<String, Object> row = new LinkedHashMap<>();
+                            row.put("slot", i);
+                            row.put("where", i < 9 ? "hotbar" : i < 36 ? "main" : i < 40 ? "armor" : "offhand");
+                            if (stack.isEmpty()) {
+                                row.put("id", "");
+                                row.put("count", 0);
+                            } else {
+                                row.put("id", itemId(stack));
+                                row.put("count", stack.getCount());
+                                if (stack.isDamageableItem()) {
+                                    row.put("max", stack.getMaxDamage());
+                                    row.put("dmg", stack.getDamageValue());
+                                }
+                            }
+                            slots.add(row);
+                        }
+                    }
+                    out.put("slots", slots);
                     return out;
                 });
                 yield reply(live);
@@ -883,6 +998,33 @@ private String playerName(Object info) throws Exception {
 
     private static String blockName(BlockState state) {
         return state.getBlock().getName().getString();
+    }
+
+    /** The block's registry id, like minecraft:lava, rather than its display name. */
+    private static String blockId(BlockState state) {
+        try {
+            return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        } catch (Throwable e) {
+            return blockName(state);
+        }
+    }
+
+    /** The item's registry id, like minecraft:iron_pickaxe. */
+    private static String itemId(net.minecraft.world.item.ItemStack stack) {
+        try {
+            return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        } catch (Throwable e) {
+            return stack.getItem().toString();
+        }
+    }
+
+    /** The entity type's registry id, like minecraft:enderman. */
+    private static String entityName(net.minecraft.world.entity.Entity entity) {
+        try {
+            return net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
+        } catch (Throwable e) {
+            return entity.getName().getString();
+        }
     }
 
     private static double r2(double value) {
