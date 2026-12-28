@@ -50,6 +50,7 @@ include(":online")
 // The module framework (ADR 0046) and the features built on it, one project each.
 include(":framework")
 include(":features:togglesprint")
+include(":features:xray")
 include(":features:lowfire")
 include(":features:nohurtcam")
 include(":features:clearchat")

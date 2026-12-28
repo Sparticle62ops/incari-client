@@ -47,6 +47,7 @@ Rust build has it (ADR 0068, 0069): its settings and HUD are the Rust client's o
 | [Toggle Sprint](togglesprint/README.md) | Movement | Latch sprint and sneak | Ported |
 | [Waypoints](waypoints/README.md) | Utility | Marked places over the world | Ported |
 | [Weather Changer](weatherchanger/README.md) | Visual | Your own weather and time of day | Ported |
+| [X-Ray](xray/README.md) | Visual | The world see-through to what you name: ores, lava, chests | Ported |
 | [Zoom](zoom/README.md) | Visual | Hold C to zoom in, as OptiFine's | Ported |
 
 Test one module with `./gradlew :features:<name>:check`.

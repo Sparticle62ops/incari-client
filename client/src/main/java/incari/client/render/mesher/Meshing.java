@@ -28,6 +28,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.renderer.SectionBufferBuilderPack;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
+import java.util.function.Predicate;
+
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.client.renderer.block.FluidStateModelSet;
 import net.minecraft.client.renderer.chunk.RenderSectionRegion;
 import net.minecraft.client.renderer.chunk.SectionCompiler;
@@ -96,6 +99,14 @@ public final class Meshing {
     private static volatile int tablesGeneration;
 
     private static volatile boolean failed;
+
+    /** The X-Ray filter, set by the X-Ray module: which blocks stay meshed, null the world whole. */
+    private static volatile @Nullable Predicate<BlockState> xray;
+
+    /** Sets which blocks stay meshed for X-Ray ({@code null} draws the world whole again). */
+    public static void xray(@Nullable Predicate<BlockState> shows) {
+        xray = shows;
+    }
 
     private static @Nullable WorkerPool pool;
     private static boolean poolStarted;
@@ -387,7 +398,13 @@ public final class Meshing {
             SectionBufferBuilderPack buffers) {
         Mode current = mode;
         if (current == Mode.VANILLA || failed) {
-            return compiler.compile(section, region, sorting, buffers);
+            // X-Ray rides Incari's mesher even when it isn't the default: the game's compiler can't
+            // leave blocks unmeshed, ours just leaves them out of the snapshot. With no filter, or
+            // when the mesher failed, the game's compiler draws as usual.
+            if (failed || xray == null) {
+                return compiler.compile(section, region, sorting, buffers);
+            }
+            current = Mode.INCARI;
         }
         Settings s = settings;
         MeshTables t = tablesFor(compiler);
@@ -397,7 +414,9 @@ public final class Meshing {
         Local local = LOCAL.get();
         List<BlockEntity> blockEntities = new ArrayList<>();
         boolean supported =
-                local.builder.fill(local.snapshot, t, s.colors(), s.fluids(), region, section, camera, blockEntities);
+                local.builder.fill(
+                        local.snapshot, t, s.colors(), s.fluids(), region, section, camera, blockEntities,
+                        current == Mode.VERIFY ? null : xray);
         if (!supported) {
             // Blocks the tables can't describe: the game's compiler meshes the section.
             return compiler.compile(section, region, sorting, buffers);

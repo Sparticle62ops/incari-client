@@ -27,6 +27,8 @@ import net.minecraft.world.level.lighting.LayerLightEventListener;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import java.util.function.Predicate;
+
 /**
  * Fills a {@link Snapshot} from the game's copy of a section's surroundings (a
  * {@code RenderSectionRegion}): block states and light for the section and two blocks around it,
@@ -112,7 +114,8 @@ final class SnapshotBuilder {
             RenderSectionRegion region,
             SectionPos section,
             Vec3 camera,
-            List<BlockEntity> blockEntities) {
+            List<BlockEntity> blockEntities,
+            @Nullable Predicate<BlockState> xray) {
         s.clearLists();
         int ox = section.minBlockX();
         int oy = section.minBlockY();
@@ -135,7 +138,7 @@ final class SnapshotBuilder {
         // aren't used again for other light (ADR 0086).
         long lightRead = LightArrays.readStarted();
         try {
-            return fillRead(s, tables, colors, fluidModels, region, section, sky, blockLight, blockEntities);
+            return fillRead(s, tables, colors, fluidModels, region, section, sky, blockLight, blockEntities, xray);
         } finally {
             LightArrays.readFinished(lightRead);
         }
@@ -150,7 +153,8 @@ final class SnapshotBuilder {
             SectionPos section,
             LayerLightEventListener sky,
             LayerLightEventListener blockLight,
-            List<BlockEntity> blockEntities) {
+            List<BlockEntity> blockEntities,
+            @Nullable Predicate<BlockState> xray) {
         int ox = s.originX;
         int oy = s.originY;
         int oz = s.originZ;
@@ -174,6 +178,12 @@ final class SnapshotBuilder {
                     pos.set(ox + x, oy + y, oz + z);
                     BlockState state = direct ? stateAt(x, y, z) : region.getBlockState(pos);
                     int id = id(state);
+                    if (xray != null && !xray.test(state)) {
+                        // X-Ray: what the player didn't name isn't meshed, so the world shows
+                        // through to what they did. Id 0 is air: the block goes unmeshed and its
+                        // neighbours draw their faces to it.
+                        id = 0;
+                    }
                     int index = Snapshot.index(x, y, z);
                     states[index] = (char) id;
                     light[index] = wholeLight

@@ -158,6 +158,7 @@ dependencies {
     // screens and feeds it the world.
     api(project(":online"))
     implementation(project(":features:togglesprint"))
+    implementation(project(":features:xray"))
     implementation(project(":features:lowfire"))
     implementation(project(":features:nohurtcam"))
     implementation(project(":features:clearchat"))

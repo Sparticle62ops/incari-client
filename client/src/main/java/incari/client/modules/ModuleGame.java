@@ -13,6 +13,7 @@ import incari.framework.game.GameOption;
 import incari.framework.game.Hitboxes;
 import incari.framework.game.ItemView;
 import incari.framework.game.NoRender;
+import incari.framework.game.Xray;
 import incari.framework.game.Perspective;
 import incari.framework.game.PlayerView;
 import incari.framework.game.ThemeColors;
@@ -340,6 +341,11 @@ final class ModuleGame implements Game {
     @Override
     public void overrideNoRender(@Nullable NoRender noRender) {
         ModuleNoRender.hold(noRender);
+    }
+
+    @Override
+    public void overrideXray(@Nullable Xray xray) {
+        ModuleXray.hold(xray);
     }
 
     @Override

@@ -38,6 +38,7 @@ import incari.features.shulkertooltips.ShulkerTooltips;
 import incari.features.theme.ThemeEditor;
 import incari.features.togglesprint.ToggleSprint;
 import incari.features.waypoints.WaypointsModule;
+import incari.features.xray.XrayModule;
 import incari.features.weatherchanger.WeatherChanger;
 import incari.features.zoom.Zoom;
 import incari.framework.Module;
@@ -77,6 +78,7 @@ final class Features {
                 new LowShield(),
                 new ShortItems(),
                 new WeatherChanger(),
+                new XrayModule(),
                 new Fullbright(),
                 new NoFog(),
                 new MotionBlurModule(),

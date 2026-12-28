@@ -149,6 +149,9 @@ public interface Game {
         public void overrideNoRender(@Nullable NoRender noRender) {}
 
         @Override
+        public void overrideXray(@Nullable Xray xray) {}
+
+        @Override
         public void predictBreaks(boolean crystals, boolean anchors) {}
 
         @Override
@@ -321,6 +324,14 @@ public interface Game {
      * next one made); null draws everything again. Held until changed.
      */
     void overrideNoRender(@Nullable NoRender noRender);
+
+    /**
+     * Draws the world see-through to what {@code xray} names ({@code ores, lava, chests,
+     * spawners}), on this client only: what's named stays meshed and everything else goes
+     * unmeshed, so it shows through the rest. What's hidden is still there, to mine and collide
+     * with. Server-side nothing changes. Null draws the world whole again. Held until changed.
+     */
+    void overrideXray(@Nullable Xray xray);
 
     /**
      * Takes away an end crystal the player hits ({@code crystals}), and a charged respawn anchor the
