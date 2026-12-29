@@ -208,6 +208,9 @@ public final class ModuleAutoLectern {
 
     /** The villager alive nearest the lectern, or null with none. */
     private static @Nullable Villager nearest(Minecraft minecraft, BlockPos at) {
+        if (minecraft.level == null) {
+            return null;
+        }
         List<Villager> villagers =
                 minecraft.level.getEntitiesOfClass(Villager.class, new AABB(at).inflate(8), Villager::isAlive);
         Villager best = null;
