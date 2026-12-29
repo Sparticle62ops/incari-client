@@ -70,6 +70,32 @@ class PlayerNameTest {
     }
 
     @Test
+    void anOfflineModeSwitchIgnoresTheSavedAccount() throws IOException {
+        save("Chosen_1");
+        saveMicrosoftAccount();
+        Files.createDirectories(gameDirectory.resolve("incari"));
+        Files.writeString(gameDirectory.resolve("incari/auth.properties"), "mode=offline\n");
+        User launched = launched("Player123", "0");
+        User user = PlayerName.user(launched, gameDirectory.toFile());
+        assertThat(user.getName()).isEqualTo("Chosen_1");
+        assertThat(user.getAccessToken()).isEqualTo("0");
+        assertThat(PlayerName.editable()).isTrue();
+        assertThat(PlayerName.name()).isEqualTo("Chosen_1");
+        // The account file stays: the switch is a launch's choice, not a sign-out.
+        assertThat(gameDirectory.resolve("incari/microsoft-account.json")).exists();
+    }
+
+    @Test
+    void anMsaModeSwitchPlaysTheAccount() throws IOException {
+        saveMicrosoftAccount();
+        Files.createDirectories(gameDirectory.resolve("incari"));
+        Files.writeString(gameDirectory.resolve("incari/auth.properties"), "# Fo's launch\nmode=msa\n");
+        User user = PlayerName.user(launched("Player123", "0"), gameDirectory.toFile());
+        assertThat(user.getName()).isEqualTo("Notch");
+        assertThat(PlayerName.editable()).isFalse();
+    }
+
+    @Test
     void aBrokenAccountFileIsIgnored() throws IOException {
         Files.createDirectories(gameDirectory.resolve("incari"));
         Files.writeString(gameDirectory.resolve("incari/microsoft-account.json"), "{\"version\":1,\"name\":\"\"}");

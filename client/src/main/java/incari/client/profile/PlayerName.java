@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.Random;
 import net.minecraft.client.User;
@@ -48,6 +49,24 @@ public final class PlayerName {
     /** The access token offline launches pass. */
     private static final String OFFLINE_TOKEN = "0";
 
+    /**
+     * How a launch treats Incari's own Microsoft sign-in, said in {@code incari/auth.properties}
+     * ({@code mode=offline} or {@code mode=msa}; no file, or anything else, is {@link Mode#AUTO}).
+     * A headless launch names the player there instead of clicking through the profile screen.
+     */
+    public enum Mode {
+        /** The saved Microsoft account, if there is one, plays: today's behaviour. */
+        AUTO,
+        /** Incari's own sign-in is out: the offline player stands, whatever is saved. */
+        OFFLINE,
+        /** The Microsoft account is the player; without one, no name is chosen. */
+        MSA
+    }
+
+    private static final String AUTH_FILE = "auth.properties";
+    /** The launch's mode, read once; null until the first question, which reads as {@link Mode#AUTO}. */
+    private static volatile @Nullable Mode mode;
+
     private static volatile boolean fixedAtLaunch;
 
     // Set once, on the first question (in the game's constructor).
@@ -69,6 +88,38 @@ public final class PlayerName {
     }
 
     /**
+     * How this launch treats Incari's own Microsoft sign-in, from {@code incari/auth.properties}:
+     * {@code mode=offline} keeps the sign-in out entirely, {@code mode=msa} makes the account the
+     * player even before it is saved, and anything else is {@link Mode#AUTO}. Read once, cached.
+     */
+    public static Mode mode(Path gameDirectory) {
+        Mode resolved = mode;
+        if (resolved == null) {
+            resolved = readMode(gameDirectory.resolve("incari").resolve(AUTH_FILE));
+            mode = resolved;
+        }
+        return resolved;
+    }
+
+    private static synchronized Mode readMode(Path file) {
+        if (!Files.isRegularFile(file)) {
+            return Mode.AUTO;
+        }
+        Properties properties = new Properties();
+        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            properties.load(reader);
+        } catch (IOException e) {
+            LOGGER.warn("Couldn't read {}", file, e);
+            return Mode.AUTO;
+        }
+        return switch (properties.getProperty("mode", "").strip().toLowerCase(Locale.ROOT)) {
+            case "offline" -> Mode.OFFLINE;
+            case "msa", "microsoft" -> Mode.MSA;
+            default -> Mode.AUTO;
+        };
+    }
+
+    /**
      * Hook ({@code Minecraft.getUser}): the player, as {@code launched} or under the name they
      * chose. Called often; after the first call it's a field read.
      */
@@ -77,9 +128,10 @@ public final class PlayerName {
         if (user == null) {
             user = first(launchedUser, gameDirectory.toPath());
         }
-        // Signed in with Microsoft (ADR 0070): that account, whatever the launch said.
+        // Signed in with Microsoft (ADR 0070): that account, whatever the launch said, unless the
+        // launch switched the sign-in off.
         User microsoft = MicrosoftAccounts.user();
-        return microsoft != null ? microsoft : user;
+        return microsoft != null && mode(gameDirectory.toPath()) != Mode.OFFLINE ? microsoft : user;
     }
 
     private static synchronized User first(User launchedUser, Path gameDirectory) {
@@ -89,7 +141,7 @@ public final class PlayerName {
         }
         launched = launchedUser;
         file = gameDirectory.resolve("incari").resolve("profile.properties");
-        if (offline(launchedUser)) {
+        if (offline(launchedUser) && mode(gameDirectory) != Mode.OFFLINE) {
             MicrosoftAccounts.load(gameDirectory);
         }
         String saved = fixedAtLaunch || !offline(launchedUser) ? null : read(file);
@@ -100,6 +152,12 @@ public final class PlayerName {
 
     /** Whether the player can choose their name: they play offline, not signed in with Microsoft. */
     public static boolean editable() {
+        if (mode == Mode.OFFLINE) {
+            return launchedOffline();
+        }
+        if (mode == Mode.MSA) {
+            return false;
+        }
         return launchedOffline() && MicrosoftAccounts.user() == null;
     }
 
@@ -112,7 +170,7 @@ public final class PlayerName {
     /** The name the player plays under. */
     public static String name() {
         User microsoft = MicrosoftAccounts.user();
-        if (microsoft != null) {
+        if (microsoft != null && mode != Mode.OFFLINE) {
             return microsoft.getName();
         }
         User user = current;
@@ -122,7 +180,8 @@ public final class PlayerName {
     /** Plays as {@code name} from now on, and keeps it for the next start. */
     public static synchronized void set(String name) {
         User user = launched;
-        if (!isValid(name) || user == null || !offline(user) || MicrosoftAccounts.user() != null) {
+        boolean microsoftPlays = MicrosoftAccounts.user() != null && mode != Mode.OFFLINE;
+        if (!isValid(name) || user == null || !offline(user) || microsoftPlays || mode == Mode.MSA) {
             throw new IllegalArgumentException("Can't play as " + name);
         }
         current = named(user, name);
@@ -197,6 +256,7 @@ public final class PlayerName {
         launched = null;
         file = null;
         current = null;
+        mode = null;
     }
 
     private static boolean offline(User user) {
