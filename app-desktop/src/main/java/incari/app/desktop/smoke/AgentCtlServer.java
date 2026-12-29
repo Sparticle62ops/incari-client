@@ -1312,37 +1312,36 @@ private String playerName(Object info) throws Exception {
         }
 
         private static void writeValue(StringBuilder out, Object value) {
-            if (value == null) {
-                out.append("null");
-            } else if (value instanceof String text) {
-                out.append('"').append(escape(text)).append('"');
-            } else if (value instanceof Boolean flag) {
-                out.append(flag);
-            } else if (value instanceof Map<?, ?> nested) {
-                out.append('{');
-                boolean first = true;
-                for (Map.Entry<?, ?> entry : nested.entrySet()) {
-                    if (!first) {
-                        out.append(',');
+            switch (value) {
+                case null -> out.append("null");
+                case String text -> out.append('"').append(escape(text)).append('"');
+                case Boolean flag -> out.append(flag);
+                case Map<?, ?> nested -> {
+                    out.append('{');
+                    boolean first = true;
+                    for (Map.Entry<?, ?> entry : nested.entrySet()) {
+                        if (!first) {
+                            out.append(',');
+                        }
+                        first = false;
+                        out.append('"').append(escape(String.valueOf(entry.getKey()))).append("\":");
+                        writeValue(out, entry.getValue());
                     }
-                    first = false;
-                    out.append('"').append(escape(String.valueOf(entry.getKey()))).append("\":");
-                    writeValue(out, entry.getValue());
+                    out.append('}');
                 }
-                out.append('}');
-            } else if (value instanceof Iterable<?> list) {
-                out.append('[');
-                boolean first = true;
-                for (Object item : list) {
-                    if (!first) {
-                        out.append(',');
+                case Iterable<?> list -> {
+                    out.append('[');
+                    boolean first = true;
+                    for (Object item : list) {
+                        if (!first) {
+                            out.append(',');
+                        }
+                        first = false;
+                        writeValue(out, item);
                     }
-                    first = false;
-                    writeValue(out, item);
+                    out.append(']');
                 }
-                out.append(']');
-            } else {
-                out.append(value);
+                default -> out.append(value);
             }
         }
 
