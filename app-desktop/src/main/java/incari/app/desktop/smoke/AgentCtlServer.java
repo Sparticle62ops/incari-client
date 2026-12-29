@@ -353,9 +353,11 @@ public final class AgentCtlServer {
                     }
                     try {
                         // 26.4 reads the day clock through the clock manager (ModuleSky's route).
-                        long dayTime = minecraft.level.dimensionType().defaultClock()
-                                .map(d -> minecraft.level.clockManager().getInstance(d).totalTicks())
-                                .orElse(-1L);
+                        var level = minecraft.level;
+                        long dayTime = level == null ? -1L
+                                : level.dimensionType().defaultClock()
+                                        .map(d -> level.clockManager().getInstance(d).totalTicks())
+                                        .orElse(-1L);
                         out.put("time", dayTime);
                         out.put("daytime", dayTime < 0 ? -1L : Math.floorMod(dayTime, 24000L));
                     } catch (Throwable e) {
