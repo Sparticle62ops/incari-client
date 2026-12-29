@@ -195,6 +195,7 @@ dependencies {
     implementation(project(":features:schematics"))
     implementation(project(":features:norender"))
     implementation(project(":features:fastcrystal"))
+    implementation(project(":features:stopwatch"))
     implementation(project(":features:oldanimations"))
     implementation(project(":features:shulkertooltips"))
     implementation(project(":features:shiftdrag"))
