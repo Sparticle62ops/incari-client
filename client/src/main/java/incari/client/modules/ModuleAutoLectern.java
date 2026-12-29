@@ -188,7 +188,7 @@ public final class ModuleAutoLectern {
             if (!enchants.keySet().isEmpty()) {
                 for (Holder<Enchantment> enchant : enchants.keySet()) {
                     level = enchants.getLevel(enchant);
-                    id = enchant.unwrapKey().map(k -> k.location().toString()).orElse("");
+                    id = enchant.unwrapKey().map(k -> k.identifier().toString()).orElse("");
                     label = Enchantment.getFullname(enchant, level).getString();
                 }
             }

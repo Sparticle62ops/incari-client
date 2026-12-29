@@ -1317,6 +1317,8 @@ jobs:
           key: gradle-deps-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle/libs.versions.toml') }}
           restore-keys: |
             gradle-deps-
+      - name: Normalize patch line endings
+        run: find patches -type f -print0 | xargs -0 sed -i 's/\r$//'
       - name: Fresh clone to patched tree
         run: |
           for attempt in 1 2 3; do
