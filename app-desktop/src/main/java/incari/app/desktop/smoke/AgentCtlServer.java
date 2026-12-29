@@ -377,7 +377,7 @@ public final class AgentCtlServer {
                         double py = minecraft.player.getY();
                         double pz = minecraft.player.getZ();
                         for (var entity : minecraft.level.entitiesForRendering()) {
-                            if (entity == minecraft.player || found.size() >= limit) {
+                            if (java.util.Objects.equals(entity, minecraft.player) || found.size() >= limit) {
                                 continue;
                             }
                             Map<String, Object> row = new LinkedHashMap<>();
