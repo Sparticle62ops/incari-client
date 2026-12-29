@@ -1347,7 +1347,7 @@ private String playerName(Object info) throws Exception {
         }
 
         private static String escape(String text) {
-            return text.replace("\\", "\\\\").replace("\"", "\\"")
+            return text.replace("\\", "\\\\").replace("\"", "\\\"")
                 .replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t");
         }
     }
