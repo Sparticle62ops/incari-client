@@ -1305,17 +1305,50 @@ private String playerName(Object info) throws Exception {
                     out.append(',');
                 }
                 first = false;
-                out.append('"').append(field.getKey()).append("\":");
-                Object value = field.getValue();
-                if (value instanceof String text) {
-                    out.append('"').append(text.replace("\\", "\\\\").replace("\"", "\\\"")).append('"');
-                } else if (value instanceof Boolean flag) {
-                    out.append(flag);
-                } else {
-                    out.append(value);
-                }
+                out.append('"').append(escape(field.getKey())).append("\":");
+                writeValue(out, field.getValue());
             }
             return out.append('}').toString();
+        }
+
+        private static void writeValue(StringBuilder out, Object value) {
+            if (value == null) {
+                out.append("null");
+            } else if (value instanceof String text) {
+                out.append('"').append(escape(text)).append('"');
+            } else if (value instanceof Boolean flag) {
+                out.append(flag);
+            } else if (value instanceof Map<?, ?> nested) {
+                out.append('{');
+                boolean first = true;
+                for (Map.Entry<?, ?> entry : nested.entrySet()) {
+                    if (!first) {
+                        out.append(',');
+                    }
+                    first = false;
+                    out.append('"').append(escape(String.valueOf(entry.getKey()))).append("\":");
+                    writeValue(out, entry.getValue());
+                }
+                out.append('}');
+            } else if (value instanceof Iterable<?> list) {
+                out.append('[');
+                boolean first = true;
+                for (Object item : list) {
+                    if (!first) {
+                        out.append(',');
+                    }
+                    first = false;
+                    writeValue(out, item);
+                }
+                out.append(']');
+            } else {
+                out.append(value);
+            }
+        }
+
+        private static String escape(String text) {
+            return text.replace("\\", "\\\\").replace("\"", "\\"")
+                .replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t");
         }
     }
 }

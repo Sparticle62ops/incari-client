@@ -1338,8 +1338,8 @@ jobs:
           gradle.rootProject { tasks.withType(org.gradle.api.tasks.AbstractCopyTask).configureEach { it.duplicatesStrategy = org.gradle.api.file.DuplicatesStrategy.INCLUDE } }
           GR
           sh ./gradlew -I /tmp/dup.gradle :app-desktop:installDist
-          mkdir -p /tmp/localrun/app /tmp/localrun/run /tmp/localrun/natives/lwjgl /tmp/localrun/natives/netty
-          cp -a app-desktop/build/install/incari-desktop/. /tmp/localrun/app/
+          mkdir -p localrun/app localrun/run localrun/natives/lwjgl localrun/natives/netty
+          cp -a app-desktop/build/install/incari-desktop/. localrun/app/
           python - <<'PY'
           import os, shutil
           mc = [l.split("=", 1)[1].strip() for l in open("incari.properties") if l.startswith("minecraft.version")][0]
@@ -1348,18 +1348,18 @@ jobs:
           for line in open(os.path.join(base, "natives.txt")):
               p = line.strip()
               if p and os.path.isfile(p):
-                  shutil.copy2(p, os.path.join("/tmp/localrun/app/lib", os.path.basename(p)))
+                  shutil.copy2(p, os.path.join("localrun/app/lib", os.path.basename(p)))
                   copied += 1
           print("native jars copied:", copied)
           PY
-          cp -a work/cache/assets /tmp/localrun/assets
-          cp -a work/cache/versions /tmp/localrun/versions
-          python -c "import shutil; shutil.make_archive('/tmp/localrun-windows', 'zip', '/tmp/localrun')"
-          du -sh /tmp/localrun-windows.zip
+          cp -a work/cache/assets localrun/assets
+          cp -a work/cache/versions localrun/versions
+          python -c "import shutil; shutil.make_archive('localrun-windows', 'zip', 'localrun')"
+          du -sh localrun-windows.zip
       - name: Upload local run bundle
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: localrun-windows
-          path: /tmp/localrun-windows.zip
+          path: localrun-windows.zip
           retention-days: 1
