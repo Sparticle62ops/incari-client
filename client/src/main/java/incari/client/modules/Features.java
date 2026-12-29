@@ -35,6 +35,7 @@ import incari.features.shieldtotem.ShieldTotem;
 import incari.features.shiftdrag.ShiftDrag;
 import incari.features.shortitems.ShortItems;
 import incari.features.shulkertooltips.ShulkerTooltips;
+import incari.features.stopwatch.Stopwatch;
 import incari.features.theme.ThemeEditor;
 import incari.features.togglesprint.ToggleSprint;
 import incari.features.waypoints.WaypointsModule;
@@ -98,6 +99,7 @@ final class Features {
                 new SchematicsModule(),
                 new ReplayModule(),
                 new ShulkerTooltips(),
-                new ShiftDrag());
+                new ShiftDrag(),
+                new Stopwatch());
     }
 }
