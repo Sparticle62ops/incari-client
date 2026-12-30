@@ -763,7 +763,7 @@ public final class AgentCtlServer {
                     }
                     return out;
                 });
-                yield md;
+                yield reply(md);
             }
             case "watch" -> {
                 watch(command);
