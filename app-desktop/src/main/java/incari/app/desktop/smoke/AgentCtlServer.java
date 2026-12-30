@@ -665,7 +665,7 @@ public final class AgentCtlServer {
                         int bestSlot = -1;
                         try {
                             Object sel = minecraft.player.getInventory().getSelectedItem();
-                            if (sel != null && sel.getClass().getName().toLowerCase().contains("mapitem")) {
+                            if (sel != null && sel.getClass().getName().toLowerCase(java.util.Locale.ROOT).contains("mapitem")) {
                                 best = sel;
                                 bestSlot = -2;
                             }
@@ -679,7 +679,7 @@ public final class AgentCtlServer {
                                 if (items instanceof List<?> list) {
                                     for (int i = 0; i < Math.min(9, list.size()); i++) {
                                         Object s = list.get(i);
-                                        if (s != null && s.getClass().getName().toLowerCase().contains("mapitem")) {
+                                        if (s != null && s.getClass().getName().toLowerCase(java.util.Locale.ROOT).contains("mapitem")) {
                                             best = s;
                                             bestSlot = i;
                                             break;
@@ -740,6 +740,7 @@ public final class AgentCtlServer {
                                                 }
                                             }
                                         } catch (Throwable ignored) {
+                                            // map data not reachable via this field
                                         }
                                     }
                                 }
