@@ -670,6 +670,7 @@ public final class AgentCtlServer {
                                 bestSlot = -2;
                             }
                         } catch (Exception ignored) {
+                            // no held item or not readable
                         }
                         if (best == null) {
                             try {
@@ -686,6 +687,7 @@ public final class AgentCtlServer {
                                     }
                                 }
                             } catch (Exception ignored) {
+                                // no map in the hotbar
                             }
                         }
                         out.put("slot", bestSlot);
