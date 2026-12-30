@@ -652,6 +652,119 @@ public final class AgentCtlServer {
                 yield reply(Map.of("width", Integer.parseInt(size[0]), "height", Integer.parseInt(size[1])));
             }
             case "snapshot" -> reply(Map.of("png", snapshotBase64()));
+            case "mapdata" -> {
+                Map<String, Object> md = onGameThread(() -> {
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    try {
+                        if (minecraft.level == null || minecraft.player == null) {
+                            out.put("inWorld", false);
+                            return out;
+                        }
+                        out.put("inWorld", true);
+                        Object best = null;
+                        int bestSlot = -1;
+                        try {
+                            Object sel = minecraft.player.getInventory().getSelectedItem();
+                            if (sel != null && sel.getClass().getName().toLowerCase().contains("mapitem")) {
+                                best = sel;
+                                bestSlot = -2;
+                            }
+                        } catch (Exception ignored) {
+                        }
+                        if (best == null) {
+                            try {
+                                Object inv = minecraft.player.getInventory();
+                                Object items = inv.getClass().getField("items").get(inv);
+                                if (items instanceof List<?> list) {
+                                    for (int i = 0; i < Math.min(9, list.size()); i++) {
+                                        Object s = list.get(i);
+                                        if (s != null && s.getClass().getName().toLowerCase().contains("mapitem")) {
+                                            best = s;
+                                            bestSlot = i;
+                                            break;
+                                        }
+                                    }
+                                }
+                            } catch (Exception ignored) {
+                            }
+                        }
+                        out.put("slot", bestSlot);
+                        if (best == null) {
+                            out.put("err", "no map item in hand or hotbar");
+                            return out;
+                        }
+                        Class<?> msd = Class.forName("net.minecraft.world.level.saveddata.maps.MapItemSavedData");
+                        Object data = null;
+                        StringBuilder trail = new StringBuilder();
+                        try {
+                            Class<?> mi = Class.forName("net.minecraft.world.item.MapItem");
+                            data = mi.getMethod("getMapData", best.getClass(), minecraft.level.getClass())
+                                    .invoke(null, best, minecraft.level);
+                            trail.append("r1 ");
+                        } catch (Throwable t1) {
+                            trail.append("r1:").append(t1.getClass().getSimpleName()).append(' ');
+                            try {
+                                Object comp = Class.forName("net.minecraft.core.component.DataComponents")
+                                        .getField("MAP_ID").get(null);
+                                Object idObj = best.getClass().getMethod("get", comp.getClass().getInterfaces()[0])
+                                        .invoke(best, comp);
+                                trail.append("id:").append(idObj == null ? "null" : idObj.getClass().getSimpleName()).append(' ');
+                                if (idObj != null) {
+                                    data = minecraft.level.getClass().getMethod("getMapData", idObj.getClass())
+                                            .invoke(minecraft.level, idObj);
+                                    trail.append("r2 ");
+                                }
+                            } catch (Throwable t2) {
+                                trail.append("r2:").append(t2.getClass().getSimpleName()).append(' ');
+                                try {
+                                    Object nbt = best.getClass().getMethod("getTag").invoke(best);
+                                    Object idInt = nbt.getClass().getMethod("getInt", String.class).invoke(nbt, "map");
+                                    if (idInt instanceof Integer n && n >= 0) {
+                                        data = minecraft.level.getClass().getMethod("getMapData", String.class)
+                                                .invoke(minecraft.level, "map_" + n);
+                                        trail.append("r3 ");
+                                    }
+                                } catch (Throwable t3) {
+                                    trail.append("r3:").append(t3.getClass().getSimpleName()).append(' ');
+                                    for (java.lang.reflect.Field f : minecraft.level.getClass().getFields()) {
+                                        try {
+                                            Object v = f.get(minecraft.level);
+                                            if (v instanceof Map<?, ?> m && !m.isEmpty()) {
+                                                Object first = m.values().iterator().next();
+                                                if (msd.isInstance(first)) {
+                                                    data = first;
+                                                    trail.append("r4:").append(f.getName()).append(' ');
+                                                    break;
+                                                }
+                                            }
+                                        } catch (Throwable ignored) {
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        out.put("trail", trail.toString());
+                        if (data == null) {
+                            out.put("err", "no map data resolved");
+                            return out;
+                        }
+                        byte[] colors;
+                        try {
+                            colors = (byte[]) msd.getField("colors").get(data);
+                        } catch (NoSuchFieldException nf) {
+                            java.lang.reflect.Field f = msd.getDeclaredField("colors");
+                            f.setAccessible(true);
+                            colors = (byte[]) f.get(data);
+                        }
+                        out.put("size", colors.length);
+                        out.put("colors", Base64.getEncoder().encodeToString(colors));
+                    } catch (Throwable t) {
+                        out.put("err", String.valueOf(t));
+                    }
+                    return out;
+                });
+                yield md;
+            }
             case "watch" -> {
                 watch(command);
                 yield reply(Map.of());
