@@ -102,7 +102,7 @@ public final class AgentCtlServer {
                 while (true) {
                     try (Socket socket = server.accept()) {
                         agent.serve(socket, tokenFile);
-                    } catch (IOException e) {
+                    } catch (Exception e) {
                         LOGGER.warn("An agent-control session ended in an error", e);
                     }
                 }
